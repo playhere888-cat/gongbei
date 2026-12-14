@@ -1,0 +1,73 @@
+"""訊號績效看板：把每天的訊號結果累積起來，依「訊號類型 × 多空 × 時段」算勝率、平均、期望值。
+
+來源（都是每天自動存的）：
+- data/flow/D.json：大單打入（flow）、盤中選股（pick）每則訊號到收盤的報酬（已扣約 flow_cost_pct 成本）
+- data/reviews/D.json：做多候選、竭盡缺口做空的盤後檢討（每檔 1 張，netPct 已扣手續費與稅）
+輸出 docs/data/signals.json（網站「訊號績效」表）。"""
+import json
+import os
+
+FLOW_DIR = os.path.join("data", "flow")
+REVIEW_DIR = os.path.join("data", "reviews")
+LABEL = {"flow": "大單打入", "pick": "盤中選股", "long": "做多候選", "gap": "竭盡缺口做空"}
+BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
+
+
+def _load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def stats(rets):
+    """報酬（%）清單 → 筆數、勝率、平均（＝每筆期望值）、平均賺、平均賠、獲利因子。"""
+    if not rets:
+        return {"n": 0}
+    w, l = [r for r in rets if r > 0], [r for r in rets if r <= 0]
+    return {"n": len(rets), "win": round(len(w) / len(rets) * 100), "avg": round(sum(rets) / len(rets), 2),
+            "avgWin": round(sum(w) / len(w), 2) if w else None, "avgLoss": round(sum(l) / len(l), 2) if l else None,
+            "pf": round(sum(w) / -sum(l), 2) if l and sum(l) < 0 else None, "sum": round(sum(rets), 2)}
+
+
+def collect(days=60):
+    """最近 days 個交易日的每筆訊號：[{date, kind, side, t, ret}]（ret 為扣成本後 %）。"""
+    rows = []
+    fdays = sorted(f[:-5] for f in (os.listdir(FLOW_DIR) if os.path.isdir(FLOW_DIR) else []) if f.endswith(".json"))
+    for d in fdays[-days:]:
+        for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
+            if e.get("ret") is not None and e.get("type") in ("flow", "pick"):
+                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": e["ret"]})
+    rdays = sorted(f[:-5] for f in (os.listdir(REVIEW_DIR) if os.path.isdir(REVIEW_DIR) else []) if f.endswith(".json"))
+    for d in rdays[-days:]:
+        r = _load(os.path.join(REVIEW_DIR, d + ".json")) or {}
+        for x in r.get("longs") or []:
+            if x.get("netPct") is not None:
+                rows.append({"date": d, "kind": "long", "side": "long", "t": "", "ret": x["netPct"]})
+        if r.get("gapMode") == "exhaust":   # 舊的開盤跳空做空不併進竭盡缺口的統計
+            for x in r.get("gapShorts") or []:
+                if x.get("netPct") is not None:
+                    rows.append({"date": d, "kind": "gap", "side": "short", "t": "", "ret": x["netPct"]})
+    return rows
+
+
+def build(out_dir="docs", days=60, recent=20):
+    rows = collect(days)
+    dates = sorted({r["date"] for r in rows})
+    cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
+    out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
+    for kind in ("long", "gap", "pick", "flow"):
+        for side in ("long", "short"):
+            rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
+            if not rs:
+                continue
+            g = {"kind": kind, "label": LABEL[kind], "side": side, "all": stats([r["ret"] for r in rs]),
+                 "recent": stats([r["ret"] for r in rs if r["date"] >= cut])}
+            if kind in ("flow", "pick"):
+                g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
+            out["groups"].append(g)
+    os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)
+    with open(os.path.join(out_dir, "data", "signals.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    return out
