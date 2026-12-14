@@ -139,3 +139,37 @@ def run(cfg, sectors, dates=None, load=store.load, progress=None):
                    (f"（現行平均每筆 {base['avg']:+.2f}%）" if base["avg"] is not None else "")
         out[side] = {"base": base, "variants": vs, "best": best, "note": note}
     return out
+
+
+def _cur(cfg, key):
+    """設定裡目前的值（key 形如 long.chg_min／criteria.max_picks）。"""
+    node = cfg
+    for k in key.split("."):
+        node = (node or {}).get(k) if isinstance(node, dict) else None
+    return node
+
+
+def notify_text(doc, prev=None, cfg=None):
+    """每晚策略優化結果的 Discord 通知：現行平均、各年；有建議時列出現行 vs 建議（同一個建議連續出現會標註）。"""
+    yrs = lambda s: "、".join(f"{y} {v['avg']:+.2f}" for y, v in sorted((s.get("years") or {}).items()))
+    L = [f"🧪 **策略優化（{doc.get('from', '')}～{doc.get('to', '')} 回測）**"]
+    for side, lab in (("long", "做多"), ("short", "做空")):
+        o = doc.get(side)
+        if not o:
+            continue
+        b, best = o["base"], o.get("best")
+        L.append(f"{lab}現行：平均每筆 {b['avg']:+.2f}%（{b['n']} 筆、勝率 {b['win']}%；{yrs(b)}；近 60 日 "
+                 f"{(b.get('recent') or {}).get('avg', 0):+.2f}%）")
+        if best:
+            same = bool(prev and ((prev.get(side) or {}).get("best") or {}).get("key") == best["key"]
+                        and prev[side]["best"].get("value") == best["value"])
+            cur = _cur(cfg or {}, best["key"])
+            L.append(f"💡 建議 `{best['key']}` {'' if cur is None else f'{cur} → '}{best['value']}："
+                     f"{b['avg']:+.2f}% → {best['avg']:+.2f}%（{best['n']} 筆、勝率 {best['win']}%；{yrs(best)}）"
+                     + ("（連續第 2 晚以上相同建議）" if same else "")
+                     + ("\n　仍是負的，只能少虧" if best["avg"] < 0 else ""))
+        else:
+            L.append("　沒有更好的單一參數調整，維持現行")
+    if any((doc.get(s) or {}).get("best") for s in ("long", "short")):
+        L.append("建議不會自動套用；要改請跟 Claude 說，確認後開 PR 回「合併」才生效")
+    return "\n".join(L)

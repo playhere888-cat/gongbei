@@ -661,17 +661,25 @@ def cmd_optimize(cfg, args):
     from dt import optimize
     run = Run("optimize")
     sectors = S.load_sectors(run, cfg)
+    doc = prev = None
     with run.step("backtest") as st:
         doc = optimize.run(cfg, sectors, progress=lambda i, n: print(f"  {i}/{n}", flush=True))
         for side in [k for k in ("long", "short") if k in doc]:
             st.info(("做多" if side == "long" else "做空") + "現行", doc[side]["base"])
             st.info(("做多" if side == "long" else "做空") + "結論", doc[side]["note"])
         os.makedirs(os.path.join("docs", "data"), exist_ok=True)
-        with open(os.path.join("docs", "data", "optimize.json"), "w", encoding="utf-8") as f:
+        path = os.path.join("docs", "data", "optimize.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                prev = json.load(f)
+        except (OSError, ValueError):
+            prev = None
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    for side in [k for k in ("long", "short") if k in doc]:
+    for side in [k for k in ("long", "short") if k in (doc or {})]:
         run.note(("做多：" if side == "long" else "做空：") + doc[side]["note"])
-    return finish(run)
+    text = None if not doc or getattr(args, "no_notify", False) else optimize.notify_text(doc, prev, cfg)
+    return finish(run, notify_text=text)
 
 
 def main():
@@ -691,7 +699,7 @@ def main():
     sub.add_parser("afternoon")
     p = sub.add_parser("backtest"); p.add_argument("--days", type=int)
     p = sub.add_parser("backfill-inst"); p.add_argument("--days", type=int, default=130)
-    sub.add_parser("optimize")
+    p = sub.add_parser("optimize"); p.add_argument("--no-notify", action="store_true")
     sub.add_parser("rereview")
     p = sub.add_parser("diary"); p.add_argument("--date"); p.add_argument("--session", choices=["day", "night"], default="day")
     args = ap.parse_args()

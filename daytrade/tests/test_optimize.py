@@ -31,3 +31,15 @@ def test_trade_pct_pessimistic_stop():
     p = optimize._trade_pct(r, rc, short=False)
     assert -2.5 < p < 2.0   # 推估賺、悲觀賠，取平均
     assert optimize._trade_pct({"result": "miss"}, rc, short=False) is None
+
+
+def test_optimize_notify_text():
+    from dt import optimize
+    s = lambda a: {"n": 10, "avg": a, "win": 40, "years": {"2025": {"avg": a}}, "recent": {"avg": a}}
+    doc = {"from": "2023-01-01", "to": "2026-12-11", "long": {"base": s(-0.6), "best": {**s(-0.4), "key": "criteria.max_picks", "value": 5}}}
+    t = optimize.notify_text(doc, None, {"criteria": {"max_picks": 8}})
+    assert "8 → 5" in t and "-0.60% → -0.40%" in t and "連續" not in t and "確認後開 PR" in t
+    assert "連續" in optimize.notify_text(doc, doc, {})
+    doc["long"]["best"] = None
+    t = optimize.notify_text(doc, None, {})
+    assert "維持現行" in t and "確認後開 PR" not in t

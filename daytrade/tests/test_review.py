@@ -158,3 +158,4 @@ def test_exhaust_gap_short():
     assert screen.gap_picks(g, q)[1] == [] and not screen.gap_active(g)
     d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "gap": g}, {"quotes": q}, RC)
     assert d["gapShorts"] == [] and d["gapPaused"]
+
