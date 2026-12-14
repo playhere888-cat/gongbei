@@ -967,6 +967,7 @@ function render() {
   app.appendChild(themeBar());
   app.appendChild(h("p", {class: "note"}, "僅依公開資料與固定規則計算，不是投資建議；進場價為「昨高上方一檔」，未使用今日試撮價。"));
   app.appendChild(sourceLine());
+  app.appendChild(debugBar());
   if (LIVE && LIVE.index) applyLiveIndex(LIVE.index);
 }
 
@@ -1080,6 +1081,66 @@ function applyLiveIndex(ix) {
   }
 }
 // 頁面最下方的資料來源
+// ---------- 偵錯包：一鍵下載（各步驟除錯紀錄＋網站資料狀態＋瀏覽器錯誤），有問題時傳給 Claude 分析 ----------
+var JS_ERRORS = [];
+window.addEventListener("error", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: String(e.message || e), src: e.filename, line: e.lineno}); if (JS_ERRORS.length > 50) JS_ERRORS.shift(); });
+window.addEventListener("unhandledrejection", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: "promise: " + String(e.reason && e.reason.message || e.reason)}); });
+var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "optimize", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
+
+function trimRun(d) {
+  // 回補類報告很大（上千個步驟）：只留摘要與有問題的步驟
+  if (!d || !Array.isArray(d.steps) || d.steps.length <= 80) return d;
+  var bad = d.steps.filter(function (s) { return s.status !== "ok" || (s.warnings || []).length; });
+  return Object.assign({}, d, {steps: bad.slice(0, 80), stepsTotal: d.steps.length, stepsTrimmed: true});
+}
+
+async function debugBundle(btn) {
+  var old = btn.textContent;
+  btn.textContent = "打包中…"; btn.disabled = true;
+  try {
+    var runs = {};
+    await Promise.all(DEBUG_RUNS.map(async function (n) {
+      try { var r = await fetch("debug-" + n + ".json", {cache: "no-cache"}); runs[n] = r.ok ? trimRun(await r.json()) : {missing: r.status}; }
+      catch (e) { runs[n] = {error: String(e)}; }
+    }));
+    var cnt = function (arr, key) { var o = {}; (arr || []).forEach(function (x) { o[x[key]] = (o[x[key]] || 0) + 1; }); return o; };
+    var L = LIVE || {};
+    var pack = {
+      kind: "gongbei-debug-bundle", createdAt: new Date().toISOString(),
+      page: {url: location.href, app: (document.querySelector('script[src^="app.js"]') || {}).src || null, tab: state.tab,
+             ua: navigator.userAgent, screen: screen.width + "x" + screen.height + "@" + (window.devicePixelRatio || 1),
+             theme: document.documentElement.getAttribute("data-theme") || "auto", online: navigator.onLine},
+      jsErrors: JS_ERRORS,
+      market: MARKET ? {updated: MARKET.updated, dataDate: MARKET.dataDate, days: (MARKET.dates || []).length, stocks: (MARKET.stocks || []).length,
+                        loaded: STOCKS.length, asof: MARKET.asof, dispDate: MARKET.dispDate} : null,
+      picks: PICKS ? {tradeDate: PICKS.tradeDate, generatedAt: PICKS.generatedAt, picks: (PICKS.picks || []).map(function (x) { return x.symbol; }),
+                      gap: PICKS.gap ? {rules: PICKS.gap.rules, regime: PICKS.gap.regime, universe: (PICKS.gap.universe || []).length} : null} : null,
+      live: LIVE ? {date: L.date, ts: L.index && L.index.ts, events: (L.events || []).length, byType: cnt(L.events, "type"),
+                    quotes: Object.keys(L.quotes || {}).length, twse: L.index && L.index.twse, fut: L.index && L.index.fut && {last: L.index.fut.last, sess: L.index.fut.sess, ticks: (L.index.fut.ticks || []).length}} : null,
+      review: REVIEW ? (REVIEW.days || []).slice(0, 10).map(function (d) { return {date: d.date, provisional: !!d.provisional, gapMode: d.gapMode, regime: d.regime && d.regime.label, sum: d.sum}; }) : null,
+      optimize: OPT ? {generatedAt: OPT.generatedAt, long: OPT.long && OPT.long.note, short: OPT.short && OPT.short.note} : null,
+      signals: SIG ? {from: SIG.from, to: SIG.to, days: SIG.days, groups: (SIG.groups || []).map(function (g) { return {kind: g.kind, side: g.side, all: g.all}; })} : null,
+      runs: runs
+    };
+    var blob = new Blob([JSON.stringify(pack, null, 1)], {type: "application/json"});
+    var a = document.createElement("a"), ts = new Date();
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    a.href = URL.createObjectURL(blob);
+    a.download = "debug-" + ts.getFullYear() + pad(ts.getMonth() + 1) + pad(ts.getDate()) + "-" + pad(ts.getHours()) + pad(ts.getMinutes()) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    btn.textContent = "✅ 已下載（" + Math.round(blob.size / 1024) + " KB）";
+  } catch (e) {
+    btn.textContent = "打包失敗：" + e.message;
+  }
+  setTimeout(function () { btn.textContent = old; btn.disabled = false; }, 4000);
+}
+
+function debugBar() {
+  return h("p", {class: "note"}, h("button", {class: "btn", onclick: function (ev) { debugBundle(ev.currentTarget); }}, "🧰 下載偵錯包"),
+    " 網站或通知有問題時下載，傳給 Claude 分析（只含公開的執行紀錄與資料狀態，沒有個人資料）。");
+}
+
 function sourceLine() {
   var A = MARKET.asof || {}, parts = [["行情", MARKET.dataDate], ["法人", A.inst], ["融資", A.margin], ["本益比", A.val],
     ["營收", A.revenue], ["EPS", A.eps], ["千張大戶", A.tdcc], ["處置／注意", MARKET.dispDate]];
