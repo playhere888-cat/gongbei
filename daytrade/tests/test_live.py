@@ -394,6 +394,7 @@ class FutNight(unittest.TestCase):
         self.assertEqual(doc["index"]["fut"]["sess"], "night")
         self.assertEqual(doc["index"]["fut"]["last"], 37000)
         self.assertGreaterEqual(len(doc["index"]["fut"]["ticks"]), 2)
+        self.assertLessEqual(clock[0], datetime(2026, 12, 11, 15, 0, tzinfo=TZ) + timedelta(minutes=345 + 30))   # 6 小時上限前收尾
 
 
 class CloseTime(unittest.TestCase):
