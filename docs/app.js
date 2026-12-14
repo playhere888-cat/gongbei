@@ -754,9 +754,11 @@ function lineVolChart(pts, opt) {
   // x 軸標籤
   var xn = opt.xn || 6, ev = Math.max(1, Math.floor(n / xn));
   el("line", {x1: L, x2: W - R + 4, y1: H1, y2: H1, class: "bl"});
-  for (var i = 0; i < n; i += ev) {
+  // 從最新一天往回每 ev 根標一次（最新日期一定有）；太靠左邊界的不標，避免第一個標籤和第二個疊在一起（例如「09/1509/29」）
+  for (var i = n - 1; i >= 0; i -= ev) {
+    if (X(i) - L < 22) break;
     el("line", {x1: X(i), x2: X(i), y1: H1, y2: H1 + 4, class: "bl"});
-    el("text", {x: X(i), y: H1 + 16, class: "ax", "text-anchor": i === 0 ? "start" : "middle"}, pts[i].x);
+    el("text", {x: X(i), y: H1 + 16, class: "ax", "text-anchor": "middle"}, pts[i].x);
   }
   // 量柱
   var vb = H1 + GAP, vstep = niceStep(vmx / 3);

@@ -1,10 +1,8 @@
 {
  "tradeDate": "2026-12-15",
- "generatedAt": "2026-12-14T15:52:54+08:00",
+ "generatedAt": "2026-12-14T17:36:30+08:00",
  "reason": null,
- "warnings": [
-  "法人資料未取得，法人加分停用"
- ],
+ "warnings": [],
  "picks": [
   {
    "market": "TWSE",
@@ -15,9 +13,9 @@
    "stopPrice": 107.5,
    "targetPrice": 112.0,
    "riskReward": 0.8,
-   "volumeRatio": 11.71,
+   "volumeRatio": 11.92,
    "changePct": 7.82,
-   "turnoverYi": 2.58,
+   "turnoverYi": 2.62,
    "amp5": 3.14,
    "sector": "資訊服務",
    "tags": [
@@ -25,10 +23,10 @@
     "爆量",
     "營收成長"
    ],
-   "reason": "量11.7倍、成交2.6億、5日振幅3.1%、資訊服務同族群4檔發動、月營收年增36%",
+   "reason": "量11.9倍、成交2.6億、5日振幅3.1%、資訊服務同族群4檔發動、月營收年增36%",
    "posMax": [
-    71,
-    141
+    72,
+    143
    ],
    "prevClose": 107.5,
    "openMin": 107.5,
@@ -45,20 +43,21 @@
    "stopPrice": 62.1,
    "targetPrice": 70.2,
    "riskReward": 0.98,
-   "volumeRatio": 2.28,
+   "volumeRatio": 2.29,
    "changePct": 9.98,
-   "turnoverYi": 4.59,
+   "turnoverYi": 4.51,
    "amp5": 8.77,
    "sector": "通信網路",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.3倍、成交4.6億、5日振幅8.8%、通信網路同族群2檔發動、月營收年增24%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量2.3倍、成交4.5億、5日振幅8.8%、通信網路同族群2檔發動、外資買超、月營收年增24%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    257,
-    515
+    256,
+    512
    ],
    "prevClose": 66.1,
    "openMin": 66.1,
@@ -75,9 +74,9 @@
    "stopPrice": 57.2,
    "targetPrice": 65.7,
    "riskReward": 0.98,
-   "volumeRatio": 2.21,
+   "volumeRatio": 2.22,
    "changePct": 9.84,
-   "turnoverYi": 9.81,
+   "turnoverYi": 9.37,
    "amp5": 9.93,
    "sector": "數位雲端",
    "tags": [
@@ -85,10 +84,10 @@
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.2倍、成交9.8億、5日振幅9.9%、數位雲端同族群2檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量2.2倍、成交9.4億、5日振幅9.9%、數位雲端同族群2檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    433,
-    867
+    424,
+    849
    ],
    "prevClose": 61.4,
    "openMin": 61.4,
@@ -105,19 +104,20 @@
    "stopPrice": 579.0,
    "targetPrice": 634.0,
    "riskReward": 0.96,
-   "volumeRatio": 2.24,
+   "volumeRatio": 2.36,
    "changePct": 3.69,
-   "turnoverYi": 2.28,
+   "turnoverYi": 2.37,
    "amp5": 6.55,
    "sector": "數位雲端",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.2倍、成交2.3億、5日振幅6.6%、數位雲端同族群2檔發動、月營收年增43%",
+   "reason": "量2.4倍、成交2.4億、5日振幅6.6%、數位雲端同族群2檔發動、外資買超、月營收年增43%",
    "posMax": [
-    130,
-    260
+    132,
+    264
    ],
    "prevClose": 590.0,
    "openMin": 590.0,
@@ -134,54 +134,26 @@
    "stopPrice": 298.0,
    "targetPrice": 324.5,
    "riskReward": 0.96,
-   "volumeRatio": 2.17,
+   "volumeRatio": 2.23,
    "changePct": 9.01,
-   "turnoverYi": 6.67,
+   "turnoverYi": 6.79,
    "amp5": 6.15,
    "sector": "資訊服務",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.2倍、成交6.7億、5日振幅6.1%、資訊服務同族群4檔發動、月營收年增288%",
+   "reason": "量2.2倍、成交6.8億、5日振幅6.1%、資訊服務同族群4檔發動、外資買超、月營收年增288%",
    "posMax": [
-    311,
-    622
+    313,
+    627
    ],
    "prevClose": 308.5,
    "openMin": 308.5,
    "openMax": 317.5,
    "openHi": 311.0,
    "rank": 5
-  },
-  {
-   "market": "TWSE",
-   "symbol": "2610",
-   "name": "華航",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 22.5,
-   "stopPrice": 22.0,
-   "targetPrice": 22.95,
-   "riskReward": 0.9,
-   "volumeRatio": 2.35,
-   "changePct": 7.51,
-   "turnoverYi": 15.87,
-   "amp5": 3.17,
-   "sector": "航運業",
-   "tags": [
-    "族群帶頭",
-    "營收成長"
-   ],
-   "reason": "量2.4倍、成交15.9億、5日振幅3.2%、航運業同族群2檔發動、月營收年增28%",
-   "posMax": [
-    843,
-    1685
-   ],
-   "prevClose": 22.2,
-   "openMin": 22.2,
-   "openMax": 22.85,
-   "openHi": 22.45,
-   "rank": 6
   },
   {
    "market": "TWSE",
@@ -192,24 +164,56 @@
    "stopPrice": 187.5,
    "targetPrice": 197.0,
    "riskReward": 0.9,
-   "volumeRatio": 2.15,
+   "volumeRatio": 2.23,
    "changePct": 7.39,
-   "turnoverYi": 2.21,
+   "turnoverYi": 2.27,
    "amp5": 3.42,
    "sector": "資訊服務",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.2倍、成交2.2億、5日振幅3.4%、資訊服務同族群4檔發動、月營收年增36%",
+   "reason": "量2.2倍、成交2.3億、5日振幅3.4%、資訊服務同族群4檔發動、外資買超、月營收年增36%",
    "posMax": [
-    101,
-    203
+    103,
+    205
    ],
    "prevClose": 189.0,
    "openMin": 189.0,
    "openMax": 194.5,
    "openHi": 192.0,
+   "rank": 6
+  },
+  {
+   "market": "TWSE",
+   "symbol": "2610",
+   "name": "華航",
+   "tradeDate": "2026-12-15",
+   "entryPrice": 22.5,
+   "stopPrice": 22.0,
+   "targetPrice": 22.95,
+   "riskReward": 0.9,
+   "volumeRatio": 2.36,
+   "changePct": 7.51,
+   "turnoverYi": 15.87,
+   "amp5": 3.17,
+   "sector": "航運業",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "投信買超",
+    "營收成長"
+   ],
+   "reason": "量2.4倍、成交15.9億、5日振幅3.2%、航運業同族群2檔發動、外資買超、投信買超、月營收年增28%",
+   "posMax": [
+    843,
+    1685
+   ],
+   "prevClose": 22.2,
+   "openMin": 22.2,
+   "openMax": 22.85,
+   "openHi": 22.45,
    "rank": 7
   },
   {
@@ -221,15 +225,16 @@
    "stopPrice": 38.95,
    "targetPrice": 42.9,
    "riskReward": 0.97,
-   "volumeRatio": 2.4,
+   "volumeRatio": 2.42,
    "changePct": 6.45,
-   "turnoverYi": 3.88,
+   "turnoverYi": 3.89,
    "amp5": 6.86,
    "sector": "資訊服務",
    "tags": [
-    "族群帶頭"
+    "族群帶頭",
+    "外資買超"
    ],
-   "reason": "量2.4倍、成交3.9億、5日振幅6.9%、資訊服務同族群4檔發動",
+   "reason": "量2.4倍、成交3.9億、5日振幅6.9%、資訊服務同族群4檔發動、外資買超",
    "posMax": [
     192,
     384
