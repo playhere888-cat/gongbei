@@ -13,7 +13,7 @@ import json
 import os
 import re
 import time
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 from . import sources as S
 from .debug import TZ, die
@@ -717,7 +717,6 @@ def options_plan(spot, bias, wave_fc, fib_fc, txo, pcr):
     ress = sorted([z["mid"] for z in zones if z["mid"] > spot])
     sup2 = sups[1] if len(sups) > 1 else None
     res2 = ress[1] if len(ress) > 1 else None
-    days = txo["days"] if txo else None
     def profit_put_spread():
         t1 = f"指數跌到 {sup:,.0f} 支撐共振區（賣腳 {sup_k:,.0f} 附近）" if sup else "指數跌到支撐區"
         return [f"第一目標：{t1} 時，價差價值接近最大獲利，先平一半鎖利。",

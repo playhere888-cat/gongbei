@@ -89,8 +89,8 @@ class T(unittest.TestCase):
 
     def test_unexpected_exception_has_traceback(self):
         run = Run("t")
-        with run.step("boom") as st:
-            1 / 0
+        with run.step("boom"):
+            raise ZeroDivisionError("division by zero")
         self.assertEqual(run.steps[0].status, "error"); self.assertIn("ZeroDivisionError", run.steps[0].error)
 
     def test_fetch_first_fallback(self):

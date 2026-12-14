@@ -79,6 +79,11 @@ def test_provisional_then_final(tmp_path, monkeypatch):
     review.provisional({}, dict(doc, tradeDate="2026-12-11"), {"1111": q(99, 105, 99, 103)}, out_dir="docs")
     out = review.build({}, out_dir="docs")
     assert [x["date"] for x in out["days"]] == ["2026-12-11", "2026-12-10"]
+    # 正式檢討算過就凍結：之後收盤價（或策略）變了也不改寫；force 才重算
+    monkeypatch.setattr(review.store, "load", lambda d: {"quotes": {"1111": q(99, 99.5, 90, 91)}})
+    before = out["days"][1]["sum"]
+    assert review.build({}, out_dir="docs")["days"][1]["sum"] == before
+    assert review.build({}, out_dir="docs", force=True)["days"][1]["sum"] != before
 
 
 def test_archive_keeps_premarket_version(tmp_path, monkeypatch):

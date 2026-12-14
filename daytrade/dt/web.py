@@ -957,7 +957,6 @@ function render() {
   app.appendChild(view());
   app.appendChild(bottomNav());
   app.appendChild(themeBar());
-  app.appendChild(h("p", {class: "note"}, h("a", {href: "diary.html"}, "📒 複盤日記（期貨實際成交，需密碼）")));
   app.appendChild(h("p", {class: "note"}, "僅依公開資料與固定規則計算，不是投資建議；進場價為「昨高上方一檔」，未使用今日試撮價。"));
   app.appendChild(sourceLine());
   if (LIVE && LIVE.index) applyLiveIndex(LIVE.index);
@@ -2240,8 +2239,6 @@ function toggleWatch(code) {
   var w = lsGet("dt_watch");
   lsSet("dt_watch", w.indexOf(code) >= 0 ? w.filter(function (c) { return c !== code; }) : w.concat([code]));
 }
-function alertMuted(code) { return lsGet("dt_alert_mute").indexOf(code) >= 0; }
-function toggleMute(code) { var m = lsGet("dt_alert_mute"); lsSet("dt_alert_mute", m.indexOf(code) >= 0 ? m.filter(function (c) { return c !== code; }) : m.concat([code])); }
 function levelsJS(s) {
   var p = s && s.p; if (!p || !p.c || p.c.length < 6) return [];
   var L = p.c.length - 1, hi = p.h[L], lo = p.l[L], cl = p.c[L], P = (hi + lo + cl) / 3, lv = [];

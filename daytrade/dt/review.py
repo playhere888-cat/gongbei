@@ -75,7 +75,7 @@ def _walk(pts, en, sp, tp):
 
 def _walk_from_open(pts, sp, tp):
     """開盤就進場：從開盤沿路徑看先碰停損還是目標。"""
-    for a, b in zip(pts, pts[1:]):
+    for b in pts[1:]:
         if b <= sp:
             return "stop", sp
         if b >= tp:
@@ -145,7 +145,7 @@ def simulate_gap(p, q, rc):
 
 
 def review_day(doc, snap, rc, gap_rules=None):
-    """做多候選＋跳空做空（竭盡缺口：昨漲停、開高、跌回昨收放空），全部每檔 1 張。gap_rules：現行跳空規則（策略調整後，過去的日子也用新規則重算）。
+    """做多候選＋跳空做空（竭盡缺口：昨漲停、開高、跌回昨收放空），全部每檔 1 張。gap_rules：產生檢討當下的跳空規則（檢討算完就凍結，之後策略調整不改寫）。
     舊做空候選與跳空跌深買進已刪除，不再列入。"""
     from .screen import gap_picks, gap_active
     qs = (snap or {}).get("quotes", {})
@@ -169,9 +169,10 @@ def review_day(doc, snap, rc, gap_rules=None):
     return out
 
 
-def build(cfg, out_dir="docs"):
-    """最近 keep_days 個有候選、也有正式收盤快照的日子，每次都用現行規則重算（策略調整後檢討跟著更新），
-    輸出 docs/data/review.json（新到舊）。"""
+def build(cfg, out_dir="docs", force=False):
+    """最近 keep_days 個有候選、也有正式收盤快照的日子產生盤後檢討，輸出 docs/data/review.json（新到舊）。
+    正式檢討（data/reviews/日期.json）算過一次就凍結：之後策略更新不再改寫過去的檢討（保留當時規則的結果）；
+    只有 force=True 或 rereview 刪掉該日檔案時才重算。"""
     from .screen import gap_cfg
     rc = review_cfg(cfg)
     grules = {k: v for k, v in gap_cfg(cfg).items() if k not in ("enabled", "price_min", "value20_min")}
@@ -182,7 +183,7 @@ def build(cfg, out_dir="docs"):
     for f in files[-rc["keep_days"]:]:
         d = f[:-5]
         rp = os.path.join(REVIEW_DIR, f)
-        if d not in have:
+        if d not in have or (os.path.exists(rp) and not force):
             continue
         doc, snap = _load(os.path.join(PICK_DIR, f)), store.load(d)
         if (snap.get("meta") or {}).get("provisional") if snap else True:

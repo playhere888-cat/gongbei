@@ -645,17 +645,6 @@ def cmd_rereview(cfg, args):
     return finish(run)
 
 
-def cmd_diary(cfg, args):
-    """複盤日記：富邦 API 抓期貨實際成交＋1 分 K，加密存 docs/data/diary（網站 diary.html 輸入密碼看）。"""
-    from dt import diary
-    run = Run("diary")
-    with run.step("diary") as st:
-        entry = diary.run(cfg, day=args.date, session=args.session, log=lambda m: (print(m), run.note(m)))
-        if entry:
-            st.info("成交筆數", entry["fills"]); st.info("配對交易", entry["summary"]["trades"]); st.info("K 線", len(entry["candles"]))
-    return finish(run)
-
-
 def cmd_optimize(cfg, args):
     """盤後策略優化：3 年回測現行參數與單一參數變體，建議寫進 docs/data/optimize.json（不自動改設定）。"""
     from dt import optimize
@@ -701,12 +690,11 @@ def main():
     p = sub.add_parser("backfill-inst"); p.add_argument("--days", type=int, default=130)
     p = sub.add_parser("optimize"); p.add_argument("--no-notify", action="store_true")
     sub.add_parser("rereview")
-    p = sub.add_parser("diary"); p.add_argument("--date"); p.add_argument("--session", choices=["day", "night"], default="day")
     args = ap.parse_args()
     cfg = load_cfg()
     fn = {"snapshot": cmd_snapshot, "screen": cmd_screen, "diagnose": cmd_diagnose,
           "backfill": cmd_backfill, "explain": cmd_explain, "web": cmd_web, "extra": cmd_extra, "live": cmd_live,
-          "futnight": cmd_futnight, "afternoon": cmd_afternoon, "diary": cmd_diary,
+          "futnight": cmd_futnight, "afternoon": cmd_afternoon,
           "backtest": cmd_backtest, "backfill-inst": cmd_backfill_inst, "optimize": cmd_optimize, "rereview": cmd_rereview}[args.cmd]
     sys.exit(fn(cfg, args))
 
