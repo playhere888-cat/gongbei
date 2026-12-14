@@ -129,32 +129,42 @@ def _sum(rows):
 
 
 def simulate_gap(p, q, rc):
-    """開盤跳空單：開盤價進場、收盤價出場（做多買→賣；做空賣→買）。跟其他候選一樣每檔 1 張（rc["shares"] 股）。"""
+    """跳空單：開盤價（竭盡缺口＝昨收）進場、收盤價出場（做多買→賣；做空賣→買）。跟其他候選一樣每檔 1 張（rc["shares"] 股）。"""
     o, c = (q or {}).get("open"), (q or {}).get("close")
     base = {"symbol": p["symbol"], "name": p["name"], "gap": p.get("gap"), "prevClose": p.get("prevClose"),
             "open": o, "high": (q or {}).get("high"), "low": (q or {}).get("low"), "close": c}
     if not (isinstance(o, (int, float)) and isinstance(c, (int, float)) and o > 0 and c > 0):
         return {**base, "result": "nodata"}
     n = rc["shares"]
-    buy, sell = (o * n, c * n) if p["side"] == "long" else (c * n, o * n)
+    e = p.get("entryAt") or o          # 竭盡缺口：跌回昨收時在昨收價進場；其他：開盤價
+    buy, sell = (e * n, c * n) if p["side"] == "long" else (c * n, e * n)
     gross = round(sell - buy)
     net = gross - _cost(buy, sell, rc)
-    return {**base, "result": "close", "entry": o, "exit": c, "gross": gross, "net": net,
-            "pct": round(((c / o) if p["side"] == "long" else (o / c)) * 100 - 100, 2), "netPct": round(net / (o * n) * 100, 2)}
+    return {**base, "result": "close", "entry": e, "exit": c, "gross": gross, "net": net,
+            "pct": round(((c / e) if p["side"] == "long" else (e / c)) * 100 - 100, 2), "netPct": round(net / (e * n) * 100, 2)}
 
 
 def review_day(doc, snap, rc, gap_rules=None):
-    """做多候選＋開盤跳空做空，全部每檔 1 張。gap_rules：現行開盤跳空規則（策略調整後，過去的日子也用新規則重算）。
+    """做多候選＋跳空做空（竭盡缺口：昨漲停、開高、跌回昨收放空），全部每檔 1 張。gap_rules：現行跳空規則（策略調整後，過去的日子也用新規則重算）。
     舊做空候選與跳空跌深買進已刪除，不再列入。"""
-    from .screen import gap_picks
+    from .screen import gap_picks, gap_active
     qs = (snap or {}).get("quotes", {})
     longs = [{**simulate(p, qs.get(p["symbol"]), rc), "rank": p.get("rank")} for p in doc.get("picks", [])]
     out = {"date": doc["tradeDate"], "mode": 3, "longs": longs, "shorts": [], "sumLong": _sum(longs)}
     gS = []
     if doc.get("gap"):
         g = {**doc["gap"], "rules": {**doc["gap"].get("rules", {}), **(gap_rules or {})}}
-        gS = [simulate_gap(p, qs.get(p["symbol"]), rc) for p in gap_picks(g, qs)[1]]
-        out.update(gapShorts=gS, sumGapShort=_sum(gS), **({"gapRefilled": True} if doc.get("gapRefilled") else {}))
+        if "regime" not in g:   # 舊存檔沒有行情判斷：用當天之前的收盤資料補算
+            from .regime import regime_for
+            try:
+                g["regime"] = regime_for(doc["tradeDate"])
+            except Exception:  # noqa: BLE001
+                g["regime"] = None
+        ex = g["rules"].get("short_mode") == "exhaust"
+        gS = [simulate_gap({**p, **({"entryAt": p["prevClose"]} if ex else {})}, qs.get(p["symbol"]), rc) for p in gap_picks(g, qs)[1]]
+        out.update(gapShorts=gS, sumGapShort=_sum(gS), gapMode="exhaust" if ex else "open", regime=g.get("regime"),
+                   gapPaused=not gap_active(g),
+                   **({"gapRefilled": True} if doc.get("gapRefilled") else {}))
     out["sum"] = _sum(longs + gS)
     return out
 

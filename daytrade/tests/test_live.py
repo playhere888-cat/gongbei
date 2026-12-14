@@ -570,27 +570,66 @@ class TGapWatch(unittest.TestCase):
         self.assertEqual([p["symbol"] for p in new], ["D"])        # 跌深買進停用：只剩做空
         self.assertEqual(live.GapWatch(None, None).scan(M(), datetime(2026, 12, 14, 9, 1, tzinfo=TZ)), [])
 
+    def test_exhaust_arm_and_trigger(self):
+        gap = {"rules": {"short_mode": "exhaust", "short_min": 5.0, "short_max": 9.5, "max_per_side": 5, "skip_regimes": ["多頭趨勢"]},
+               "regime": {"label": "盤整", "dist": 0.3},
+               "universe": [{"symbol": c, "name": c, "market": "TWSE", "prevClose": 100.0, "canShort": True, "prevLimitUp": True}
+                            for c in ("A", "B", "C")]}
+        px = {"A": ["106", "106"], "B": ["108", "108"], "C": ["103", "103"]}   # [開盤, 現價]
+
+        class M:
+            def fetch(self, exch):
+                cs = [e.split("_")[1][:-3] for e in exch]
+                return b"", [{"c": c, "n": c, "o": px[c][0], "z": px[c][1], "l": px[c][1], "y": "100", "v": "10"} for c in cs]
+        gw = live.GapWatch(gap, None)
+        self.assertTrue(gw.exhaust and gw.active)
+        self.assertEqual(gw.scan(M(), datetime(2026, 12, 14, 9, 0, 30, tzinfo=TZ)), [])
+        self.assertEqual([u["symbol"] for u in gw.armed], ["B", "A"])       # C 只開 +3% 不上膛
+        self.assertIn("監控中", gw.armed_text())
+        self.assertEqual(gw.watch(M(), datetime(2026, 12, 14, 9, 30, tzinfo=TZ)), [])
+        px["A"][1] = "99.5"
+        new = gw.watch(M(), datetime(2026, 12, 14, 10, 0, tzinfo=TZ))
+        self.assertEqual([p["symbol"] for p in new], ["A"]); self.assertEqual(new[0]["entry"], 100.0)
+        self.assertIn("竭盡缺口做空觸發", live.GapWatch.text(new))
+        self.assertEqual(gw.watch(M(), datetime(2026, 12, 14, 10, 1, tzinfo=TZ)), [])   # 同檔不重複
+        px["B"][1] = "100"
+        self.assertEqual(gw.watch(M(), datetime(2026, 12, 14, 13, 5, tzinfo=TZ)), [])   # 13:00 後不進場
+        gap["regime"] = {"label": "多頭趨勢", "dist": 4.0}
+        gw = live.GapWatch(gap, None)
+        gw.scan(M(), datetime(2026, 12, 14, 9, 0, 30, tzinfo=TZ))
+        self.assertEqual(gw.armed, []); self.assertIn("暫停", gw.armed_text())
+
 
 class TIntradayPick(unittest.TestCase):
     def test_pick_strong_weak_once(self):
         lc = live.live_cfg({})
         mon = live.Monitor({}, lc)
         mon.uinfo = {"A": {"avgVal": 1e9, "name": "甲"}, "B": {"avgVal": 1e9, "name": "乙", "dt": True},
-                     "C": {"avgVal": 1e9, "name": "丙", "x": True}}
-        ts = datetime(2026, 12, 14, 10, 0, tzinfo=TZ).timestamp()   # 已過 60 分（進度 60/270）
-        # 成交值 = 3000 張 × 1000 × 105 = 3.15 億 ≥ 10 億 × 60/270 × 1.5 = 3.33 億？不夠 → 不發
-        q = {"code": "A", "z": 105.0, "y": 100.0, "o": 101.0, "h": 105.2, "l": 100.5, "v": 3000}
-        self.assertIsNone(mon.pick(q, ts))
-        q["v"] = 4000
-        k, text = mon.pick(q, ts)
-        self.assertEqual(k, "long"); self.assertIn("A 甲", text)
-        self.assertIsNone(mon.pick(q, ts))                         # 每檔每天一次
-        qb = {"code": "B", "z": 95.0, "y": 100.0, "o": 99.0, "h": 99.5, "l": 94.9, "v": 5000}
-        self.assertEqual(mon.pick(qb, ts)[0], "short")
-        qc = {"code": "C", "z": 105.0, "y": 100.0, "o": 101.0, "h": 105.0, "l": 100.5, "v": 9000}
-        self.assertIsNone(mon.pick(qc, ts))                        # 排除股不發
-        early = datetime(2026, 12, 14, 9, 10, tzinfo=TZ).timestamp()
-        self.assertIsNone(live.Monitor({}, lc).pick(dict(q, code="A"), early))   # 09:30 前不發
+                     "C": {"avgVal": 1e9, "name": "丙", "x": True}, "D": {"avgVal": 1e9, "name": "丁"}}
+        # 平均每 5 分鐘成交值 = 10 億 ÷ 54 ≈ 1852 萬；量比 3 ≈ 5556 萬 ≈ 530 張 × 105
+        bk = lambda b, a: {"bid": [[b, 1]], "ask": [[a, 1]]}
+        t0 = datetime(2026, 12, 14, 10, 0, tzinfo=TZ).timestamp()
+        def run(code, rows, z0=105.0, y=100.0, o=101.0):
+            out = None
+            for i, (v, z, b, a) in enumerate(rows):
+                out = mon.pick({"code": code, "z": z, "y": y, "o": o, "v": v, "book": bk(b, a)}, t0 + 60 * i)
+            return out
+        # 外盤（成交價 ≥ 上一輪委賣）為主、量比夠 → 強
+        self.assertIsNone(run("A", [(1000, 104.9, 104.9, 105.0), (1200, 105.0, 104.9, 105.0)]))   # 量比不夠
+        k, text = run("A", [(1500, 105.0, 104.9, 105.0), (1900, 105.0, 104.9, 105.0)])
+        self.assertEqual(k, "long"); self.assertIn("A 甲", text); self.assertIn("量比", text); self.assertIn("主動買", text)
+        self.assertIsNone(run("A", [(2500, 105.0, 104.9, 105.0)]))                                 # 每檔每天一次
+        # 內盤為主、跌、在開盤之下、可當沖 → 弱
+        k, _ = run("B", [(1000, 95.1, 95.0, 95.1), (1300, 95.0, 95.0, 95.1), (1700, 95.0, 95.0, 95.1)], o=99.0)
+        self.assertEqual(k, "short")
+        self.assertIsNone(run("C", [(1000, 105.0, 104.9, 105.0), (1500, 105.0, 104.9, 105.0), (2000, 105.0, 104.9, 105.0)]))  # 排除股
+        # 量大但買賣各半（外盤／內盤交錯）→ 不發
+        self.assertIsNone(run("D", [(1000, 105.0, 104.9, 105.0), (1400, 105.0, 104.9, 105.0), (1800, 104.9, 104.9, 105.0)]))
+        early = datetime(2026, 12, 14, 9, 5, tzinfo=TZ).timestamp()
+        m2 = live.Monitor({}, lc); m2.uinfo = mon.uinfo
+        for i, v in enumerate((1000, 1500, 2000)):
+            r = m2.pick({"code": "A", "z": 105.0, "y": 100.0, "o": 101.0, "v": v, "book": bk(104.9, 105.0)}, early + 30 * i)
+        self.assertIsNone(r)                                                                         # 09:10 前不發
         mon.quotes = {"A": {"p": 106.0}, "B": {"p": 94.0}}
         ev = mon.flow_eval("pick")
         self.assertEqual(ev["long"]["n"], 1); self.assertEqual(ev["short"]["n"], 1)

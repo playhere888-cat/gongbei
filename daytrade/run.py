@@ -613,8 +613,9 @@ def cmd_rereview(cfg, args):
             with open(path, encoding="utf-8") as fh:
                 doc = json.load(fh)
             td = doc.get("tradeDate")
-            need_short = not doc.get("shorts") or doc.get("shortsRefilled")   # 當天有推播的做空候選就照原名單檢討，不改歷史
-            need_gap = not doc.get("gap")
+            need_short = screen.short_cfg(cfg)["enabled"] and (not doc.get("shorts") or doc.get("shortsRefilled"))   # 當天有推播的做空候選就照原名單檢討，不改歷史
+            gu = (doc.get("gap") or {}).get("universe") or []
+            need_gap = not doc.get("gap") or doc.get("gapRefilled") or (gu and "prevLimitUp" not in gu[0])   # 舊格式（沒有昨漲停欄位）也用現行規則重算
             if not (need_short or need_gap):
                 continue
             prev = [d for d in dates if d < td][-(screen.SHORT_LOOK + 1):]
@@ -630,7 +631,7 @@ def cmd_rereview(cfg, args):
                     doc["shorts"], doc["shortsRefilled"], changed = new, True, True
                     st.info(td + " 做空", {"原本": old, "補算": [p["symbol"] for p in new]})
             if need_gap:
-                g = screen.gap_universe(cfg, snaps, {}, load_ext())
+                g = screen.gap_universe(cfg, snaps, {}, load_ext(), td)
                 if g:
                     doc["gap"], doc["gapRefilled"], changed = g, True, True
                     st.info(td + " 開盤跳空", f"候選池 {len(g['universe'])} 檔（事後補算）")

@@ -56,10 +56,10 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 "flow": True, "flow_ratio": 0.05, "flow_min": 30_000_000, "flow_max": 500_000_000, "flow_start_min": 5,
                 "flow_pct_min": 1.0, "flow_pct_max": 7.5, "flow_cooldown_sec": 1800, "flow_max_per_code": 3, "flow_max_lines": 8,
                 "flow_cost_pct": 0.35,
-                # 盤中選股訊號（收錄清單、約每分鐘一輪）：09:30～12:30，漲 3%～8% 站在當日最高附近、在開盤價之上、
-                # 成交值進度 ≥ 近5日均成交值 × 已過時間比例 × pick_pace → 強勢；跌幅對稱、在當日最低附近 → 弱勢（可當沖才發）。每檔每天一次。
-                "pick": True, "pick_start_min": 30, "pick_end_min": 210, "pick_pct_min": 3.0, "pick_pct_max": 8.0,
-                "pick_hl_pct": 0.5, "pick_pace": 1.5, "pick_max_lines": 8,
+                # 盤中選股訊號（量比＋主動買賣比，收錄清單、約每分鐘一輪）：09:10～12:30，近 5 分鐘量比 ≥ pick_ratio、
+                # 主動買（外盤）占 ≥ pick_share、漲 1%～8%、在開盤價之上 → 強；主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次。
+                "pick": True, "pick_start_min": 10, "pick_end_min": 210, "pick_pct_min": 1.0, "pick_pct_max": 8.0,
+                "pick_ratio": 3.0, "pick_share": 0.65, "pick_win_sec": 300, "pick_max_lines": 8,
                 "watch": [], "near_pct": 0.5, "price_alerts": [], "max_failures": 20, "report_every_min": 30}
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
       "Accept-Language": "zh-TW,zh;q=0.9", "Referer": "https://mis.twse.com.tw/stock/index?lang=zhHant"}
@@ -162,34 +162,53 @@ class Monitor:
                       f"{round(dt)}秒成交 {val / 1e8:.2f} 億（門檻 {thr * dt / 60 / 1e8:.2f} 億）")
 
     def pick(self, q, now_ts):
-        """盤中選股訊號：強勢創高／弱勢破底＋量增（未回測，收盤後自動算到收盤的結果）。q 是同一輪的即時報價。"""
+        """盤中選股訊號（量比＋主動買賣比，ezquant 的「量比 ≥ 3 是戰場，跟主動力量強的那邊」）：
+        每輪（約 1 分鐘）把成交量增量依上一輪最佳買賣價分成外盤（主動買）／內盤（主動賣）；
+        量比＝近 5 分鐘成交值 ÷ 近 5 日平均每 5 分鐘成交值（均成交值 ÷ 54）。
+        量比 ≥ pick_ratio 且主動買占 ≥ pick_share、漲 pick_pct_min～pick_pct_max、在開盤價之上 → 強；
+        主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次（未回測，收盤後自動算到收盤的結果）。"""
         lc, code, z, y = self.lc, q.get("code"), q.get("z"), q.get("y")
-        if not lc.get("pick") or not code or not z or not y or q.get("est") or not q.get("o") or not q.get("v"):
+        if not lc.get("pick") or not code or not z or not y or q.get("est") or not q.get("v"):
             return None
-        mins = self._mins(now_ts)
-        if not lc["pick_start_min"] <= mins < lc["pick_end_min"]:
-            return None
-        info = self.uinfo.get(code) or {}
         u = self.ustate.setdefault(code, {})
-        if info.get("x") or u.get("picked") or not info.get("avgVal"):
+        bk = q.get("book") or {}
+        cur = {"v": q["v"], "z": z, "ts": now_ts,
+               "bb": bk["bid"][0][0] if bk.get("bid") and bk["bid"][0][0] else None,
+               "ba": bk["ask"][0][0] if bk.get("ask") and bk["ask"][0][0] else None}
+        prev, u["pk"] = u.get("pk"), cur
+        ab = u.setdefault("ab", [])
+        if prev and q["v"] > prev["v"] and now_ts - prev["ts"] <= 150:
+            ab.append((now_ts, (q["v"] - prev["v"]) * 1000 * z, self._side(z, prev)))
+        win = lc["pick_win_sec"]
+        while ab and ab[0][0] <= now_ts - win:
+            ab.pop(0)
+        mins = self._mins(now_ts)
+        info = self.uinfo.get(code) or {}
+        if (not lc["pick_start_min"] <= mins < lc["pick_end_min"] or info.get("x") or u.get("picked")
+                or not info.get("avgVal") or not q.get("o") or len(ab) < 2):
             return None
-        pct, o, h, l = (z - y) / y * 100, q["o"], q.get("h") or z, q.get("l") or z
-        val = q["v"] * 1000 * z
-        pace = val / (info["avgVal"] * min(1.0, mins / 270))
-        if pace < lc["pick_pace"]:
+        tot = sum(a[1] for a in ab)
+        ratio = tot / (info["avgVal"] / (270 * 60 / win))
+        if ratio < lc["pick_ratio"]:
             return None
-        band = lc["pick_hl_pct"] / 100
-        if lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z >= h * (1 - band) and z > o:
-            kind = "long"
-        elif -lc["pick_pct_max"] <= pct <= -lc["pick_pct_min"] and z <= l * (1 + band) and z < o and info.get("dt", True) and not info.get("dts"):
-            kind = "short"
+        buy, sell = sum(a[1] for a in ab if a[2] > 0), sum(a[1] for a in ab if a[2] < 0)
+        if buy + sell <= 0:
+            return None
+        share = buy / (buy + sell)
+        pct, o = (z - y) / y * 100, q["o"]
+        if share >= lc["pick_share"] and lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o:
+            kind, sh = "long", share
+        elif (1 - share) >= lc["pick_share"] and -lc["pick_pct_max"] <= pct <= -lc["pick_pct_min"] and z < o \
+                and info.get("dt", True) and not info.get("dts"):
+            kind, sh = "short", 1 - share
         else:
             return None
         u["picked"] = True
         name = q.get("name") or info.get("name") or ""
-        self._event(now_ts, type="pick", code=code, name=name, side=kind, z=z, pct=round(pct, 2), pace=round(pace, 1))
+        self._event(now_ts, type="pick", code=code, name=name, side=kind, z=z, pct=round(pct, 2),
+                    ratio=round(ratio, 1), share=round(sh * 100))
         return (kind, f"{'🟥強' if kind == 'long' else '🟩弱'} {code} {name} {z:g}（{pct:+.1f}%）"
-                      f"{'貼近最高' if kind == 'long' else '貼近最低'}，量 {pace:.1f} 倍")
+                      f"量比 {ratio:.1f}、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
 
     def flow_eval(self, etype="flow"):
         """收盤後：每則大單（或盤中選股）訊號從訊號價到最後成交價的報酬（多：收/訊號−1；空：訊號/收−1），扣約 flow_cost_pct 成本。"""
@@ -951,41 +970,95 @@ def hm(s, base):
 
 
 class GapWatch:
-    """開盤跳空做空：開盤後抓候選池的開盤價，漲 7%～9.5% 的推播（開盤賣、收盤買回），13:20 提醒收盤出場。"""
+    """跳空做空。
+    竭盡缺口（short_mode=exhaust，預設）：開盤抓昨漲停股的開盤價，漲 5%～9.5% 的「上膛」；盤中跌回昨收（補掉缺口）
+    就推播在昨收放空、收盤買回。大盤在暫停行情（多頭趨勢）就整天不做。
+    open 模式（舊）：開盤漲 7%～9.5% 直接開盤放空。13:20 提醒收盤出場。"""
 
     def __init__(self, gap, today):
+        from .screen import gap_active
         self.gap = gap if gap and gap.get("universe") else None
         self.opens, self.picked, self.done, self.reminded, self.today = {}, [], False, False, today
         self.pending = [u["symbol"] for u in (self.gap or {}).get("universe", [])]
         self.ex = {u["symbol"]: ("tse" if u["market"] == "TWSE" else "otc") for u in (self.gap or {}).get("universe", [])}
+        self.exhaust = ((self.gap or {}).get("rules") or {}).get("short_mode") == "exhaust"
+        self.active = gap_active(self.gap) if self.gap else False
+        self.armed, self.announced, self.closed = [], False, False
 
-    def scan(self, mis, now):
-        """抓還沒開盤價的；回傳新入選的單。"""
-        from .screen import gap_picks
-        if not self.gap or self.done:
-            return []
-        todo = [c for c in self.pending if c not in self.opens]
-        for i in range(0, len(todo), 40):
+    def _fetch(self, mis, codes):
+        out = {}
+        for i in range(0, len(codes), 40):
             try:
-                _raw, arr = mis.fetch([f"{self.ex[c]}_{c}.tw" for c in todo[i:i + 40]])
+                _raw, arr = mis.fetch([f"{self.ex[c]}_{c}.tw" for c in codes[i:i + 40]])
             except Exception:  # noqa: BLE001
                 continue
             for m in arr or []:
                 q = parse_msg(m)
-                if q.get("code") and q.get("o"):
-                    self.opens[q["code"]] = {"open": q["o"]}
+                if q.get("code"):
+                    out[q["code"]] = q
+        return out
+
+    def scan(self, mis, now):
+        """開盤：抓還沒開盤價的。open 模式回傳新入選的單；exhaust 模式更新 self.armed、回傳 []。"""
+        from .screen import gap_picks, exhaust_armed
+        if not self.gap or self.done:
+            return []
+        todo = [c for c in self.pending if c not in self.opens]
+        for c, q in self._fetch(mis, todo).items():
+            if q.get("o"):
+                self.opens[c] = {"open": q["o"]}
+        if now.strftime("%H:%M") >= "09:02" or len(self.opens) >= len(self.pending):
+            self.done = True
+        if self.exhaust:
+            self.armed = exhaust_armed(self.gap, self.opens) if self.active else []
+            return []
         gl, gs = gap_picks(self.gap, self.opens)
         have, n, new = {p["symbol"] for p in self.picked}, self.gap["rules"]["max_per_side"], []
         for side, lst in (("long", gl), ("short", gs)):
             room = n - sum(p["side"] == side for p in self.picked)
             new += [p for p in lst if p["symbol"] not in have][:max(0, room)]
         self.picked += new
-        if now.strftime("%H:%M") >= "09:02" or len(self.opens) >= len(self.pending):
-            self.done = True
         return new
+
+    def watch(self, mis, now):
+        """竭盡缺口：上膛的股票跌到昨收（含以下）就觸發；最多 max_per_side 檔，13:00 後不再進場。"""
+        if not self.armed or self.closed:
+            return []
+        if now.strftime("%H:%M") >= "13:00":
+            self.closed = True
+            return []
+        have = {p["symbol"] for p in self.picked}
+        wait = [u for u in self.armed if u["symbol"] not in have]
+        room = self.gap["rules"]["max_per_side"] - len(self.picked)
+        if not wait or room <= 0:
+            self.closed = room <= 0
+            return []
+        qs = self._fetch(mis, [u["symbol"] for u in wait])
+        new = []
+        for u in wait:
+            q = qs.get(u["symbol"]) or {}
+            z, lo = q.get("z"), q.get("l")
+            if (z and z <= u["prevClose"]) or (lo and lo <= u["prevClose"]):
+                new.append({**u, "entry": u["prevClose"], "px": z})
+        new = new[:room]
+        self.picked += new
+        return new
+
+    def armed_text(self):
+        reg = (self.gap or {}).get("regime") or {}
+        if not self.active:
+            return f"🎯 竭盡缺口做空：大盤{reg.get('label', '')}（離 20 日線 {reg.get('dist', 0):+.1f}%），今天暫停"
+        if not self.armed:
+            return "🎯 竭盡缺口做空：今天沒有「昨漲停、開盤漲 5%～9.5%」的股票，今天不做"
+        rows = [f"　{u['symbol']} {u['name']} 開 {u['open']:g}（{u['gap']:+.2f}%）→ 跌到 {u['prevClose']:g} 才空" for u in self.armed]
+        return (f"🎯 竭盡缺口做空・監控中（大盤{reg.get('label', '—')}）：昨漲停、開高 5%～9.5%，盤中跌回昨收就通知\n" + "\n".join(rows))
 
     @staticmethod
     def text(picks, late=False):
+        if picks and picks[0].get("entry") is not None:   # 竭盡缺口觸發
+            rows = [f"🟩 {p['symbol']} {p['name']} 跌回昨收 {p['prevClose']:g}（開盤 {p['gap']:+.2f}%，現價 {p.get('px') or '—'}）" for p in picks]
+            return ("🎯 竭盡缺口做空觸發：在昨收附近放空、13:25～13:30 收盤買回（每檔 1 張）\n" + "\n".join(rows)
+                    + "\n3 年回測（非多頭行情）每筆約 +1.1%、勝率 61%；單筆仍可能虧，請控制部位")
         row = lambda p: f"{p['symbol']} {p['name']} 開 {p['open']:g}（{p['gap']:+.2f}%，昨收 {p['prevClose']:g}）"
         return ("🎯 開盤跳空做空" + ("（補充：較晚開出）" if late else "") + "：開盤漲 7%～9.5% → 開盤賣、收盤買回（每檔 1 張，13:25～13:30 收盤集合競價出場）\n"
                 + "\n".join("🟩 " + row(p) for p in picks)
@@ -1014,7 +1087,8 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             from .screen import gap_cfg
             _g = {**_g, "rules": {**_g.get("rules", {}), **{k: v for k, v in gap_cfg(cfg).items() if k not in ("enabled", "price_min", "value20_min")}}}
         gw = GapWatch(_g, today)
-        st.info("開盤跳空候選池", len(gw.pending))
+        st.info("跳空候選池", len(gw.pending))
+        st.info("跳空模式／行情", {"模式": "竭盡缺口" if gw.exhaust else "開盤", "行情": ((_g or {}).get("regime") or {}).get("label"), "啟用": gw.active})
         st.info("大單門檻（萬元）", {c: round(Monitor(T, lc).thr(c, "big") / 1e4) for c in T})
         st.info("候選日期", picks.get("tradeDate"))
         st.info("監控檔數", len(T))
@@ -1080,7 +1154,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             f"📡 即時監控啟動：{len(T)} 檔（做多 {sum(1 for t in T.values() if t['side'] == 'long')}、做空 "
             f"{sum(1 for t in T.values() if t['side'] == 'short')}、自訂 {sum(1 for t in T.values() if not t['side'])}），"
             f"到 {lc['end']}。通知：接近進場／進場／停損／目標、漲跌幅 ±{'/'.join(map(str, lc['pct_steps']))}%、"
-            f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:30～12:30 盤中選股訊號（強勢貼近最高／弱勢貼近最低＋量增）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
+            f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:10～12:30 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
     last_report, quiet_polls, streak, alerted = now_fn(), 0, 0, False
     while now_fn() < end:
         t0 = now_fn()
@@ -1142,16 +1216,29 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
                     dc_send(GapWatch.text(new, late), stats)
-                elif gw.done and not gw.picked:
+                elif gw.exhaust and gw.done and not gw.announced:
+                    gw.announced = True
+                    dc_send(gw.armed_text(), stats)
+                elif not gw.exhaust and gw.done and not gw.picked:
                     dc_send("🎯 開盤跳空做空：今天沒有開盤漲 7%～9.5% 的股票，今天不做", stats)
+            if gw.exhaust and gw.armed and not gw.closed:
+                new = gw.watch(mis, now_fn())
+                for p in new:
+                    T[p["symbol"]] = {"name": p["name"], "side": "gap", "ex": gw.ex[p["symbol"]]}
+                    mon._event(ts, type="gap", code=p["symbol"], name=p["name"], side="short", z=p["entry"], pct=p["gap"], px=p.get("px"))
+                if new:
+                    exch = resolve_ex(T)
+                    stats["alerts"] += 1
+                    dc_send(GapWatch.text(new), stats)
             if gw.picked and not gw.reminded and now_fn() >= hm("13:20", today):
                 gw.reminded = True
                 rows = []
                 for p in gw.picked:
                     z = (mon.state.get(p["symbol"]) or {}).get("z") or (mon.quotes.get(p["symbol"]) or {}).get("p")
-                    r = ((z / p["open"] - 1) * 100 if p["side"] == "long" else (p["open"] / z - 1) * 100) if z else None
-                    rows.append(f"{'空' if p['side'] == 'short' else '買'} {p['symbol']} {p['name']} 開 {p['open']:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
-                dc_send("⏰ 開盤跳空做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats)
+                    e = p.get("entry") or p["open"]
+                    r = ((z / e - 1) * 100 if p["side"] == "long" else (e / z - 1) * 100) if z else None
+                    rows.append(f"{'空' if p['side'] == 'short' else '買'} {p['symbol']} {p['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
+                dc_send("⏰ " + ("竭盡缺口" if gw.exhaust else "開盤跳空") + "做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats)
             if stats["polls"] % 2 == 1:   # 台指期約每 30 秒抓一次（網站即時圖用）
                 mon.feed_fut(fetch_fut_quote(cfg), ts)
             if stats["polls"] % 4 == 3:   # 到價提醒清單約每分鐘同步一次（盤中新增即生效）
@@ -1221,7 +1308,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["alerts"] += 1
                     stats["picks"] = stats.get("picks", 0) + len(ups)
                     n = lc["pick_max_lines"]
-                    text = ("📈 盤中選股訊號（強勢貼近最高／弱勢貼近最低＋量增，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
+                    text = ("📈 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
                             + (f"\n…另 {len(ups) - n} 檔見網站" if len(ups) > n else ""))
                     dc_send(text, stats)
                     print("🔔", text)

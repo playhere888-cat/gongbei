@@ -116,8 +116,10 @@ def test_gap_universe_picks_and_review():
     hist = [s({c: dict(base) for c in ("A", "B", "C", "D", "E")}) for _ in range(12)]
     latest = s({c: dict(base) for c in ("A", "B", "C", "D", "E")})
     latest["quotes"]["E"]["close"] = 5.0                     # 太便宜
-    g = screen.gap_universe({}, hist + [latest], {"twse_punish": {"D"}}, {"C": {"dt": False}})
+    oc = {"gap": {"short_mode": "open"}}
+    g = screen.gap_universe(oc, hist + [latest], {"twse_punish": {"D"}}, {"C": {"dt": False}})
     assert [u["symbol"] for u in g["universe"]] == ["A", "B"]
+    g["regime"] = {"label": "盤整"}
     q = {"A": {"open": 92.0, "high": 96, "low": 91, "close": 95.0}, "B": {"open": 90.0, "high": 91, "low": 90, "close": 90.0}}
     gl, gs = screen.gap_picks(g, q)
     assert gl == [] and gs == []                                # 跌深買進已停用
@@ -132,3 +134,27 @@ def test_gap_universe_picks_and_review():
     d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "shorts": [], "gap": g}, {"quotes": q2}, RC)
     r = d["gapShorts"][0]
     assert r["entry"] == 108.0 and r["exit"] == 105.0 and 2600 < r["net"] < 2700 and d["sum"]["trades"] == 1
+
+
+def test_exhaust_gap_short():
+    from dt import screen
+    def s(qs): return {"quotes": qs}
+    base = {"name": "x", "market": "TWSE", "value": 3e8, "close": 100.0, "high": 100.0, "change": 0.0}
+    hist = [s({c: dict(base) for c in ("A", "B", "C")}) for _ in range(12)]
+    latest = s({c: dict(base) for c in ("A", "B", "C")})
+    latest["quotes"]["A"].update(close=110.0, high=110.0, change=10.0)    # 昨漲停
+    latest["quotes"]["B"].update(close=110.0, high=110.0, change=10.0)
+    g = screen.gap_universe({}, hist + [latest])                           # 預設竭盡模式：只收昨漲停
+    assert [u["symbol"] for u in g["universe"]] == ["A", "B"] and all(u["prevLimitUp"] for u in g["universe"])
+    g["regime"] = {"label": "盤整"}
+    q = {"A": {"open": 117.0, "high": 118, "low": 109.5, "close": 108.0},  # 開 +6.4%、跌回昨收 → 空在 110
+         "B": {"open": 117.0, "high": 119, "low": 112.0, "close": 113.0}}  # 沒跌回昨收 → 不做
+    assert [p["symbol"] for p in screen.gap_picks(g, q)[1]] == ["A"]
+    assert [u["symbol"] for u in screen.exhaust_armed(g, q)] == ["A", "B"]
+    d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "gap": g}, {"quotes": q}, RC)
+    r = d["gapShorts"][0]
+    assert d["gapMode"] == "exhaust" and r["entry"] == 110.0 and r["exit"] == 108.0 and r["net"] > 0 and not d["gapPaused"]
+    g["regime"] = {"label": "多頭趨勢"}                                     # 多頭趨勢暫停
+    assert screen.gap_picks(g, q)[1] == [] and not screen.gap_active(g)
+    d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "gap": g}, {"quotes": q}, RC)
+    assert d["gapShorts"] == [] and d["gapPaused"]
