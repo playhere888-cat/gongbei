@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-14",
- "generatedAt": "2026-12-12T07:14:33+08:00",
+ "generatedAt": "2026-12-14T08:36:11+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -982,6 +982,13 @@
     "canShort": true
    },
    {
+    "symbol": "3105",
+    "name": "穩懋",
+    "market": "TPEX",
+    "prevClose": 509.0,
+    "canShort": true
+   },
+   {
     "symbol": "3147",
     "name": "大綜",
     "market": "TPEX",
@@ -993,6 +1000,13 @@
     "name": "正達",
     "market": "TWSE",
     "prevClose": 53.5,
+    "canShort": true
+   },
+   {
+    "symbol": "3163",
+    "name": "波若威",
+    "market": "TPEX",
+    "prevClose": 379.5,
     "canShort": true
    },
    {
@@ -1514,6 +1528,13 @@
     "canShort": true
    },
    {
+    "symbol": "6140",
+    "name": "訊達",
+    "market": "TPEX",
+    "prevClose": 38.35,
+    "canShort": true
+   },
+   {
     "symbol": "6147",
     "name": "頎邦",
     "market": "TPEX",
@@ -1952,6 +1973,13 @@
     "name": "中華資安",
     "market": "TWSE",
     "prevClose": 416.0,
+    "canShort": true
+   },
+   {
+    "symbol": "7767",
+    "name": "仁大資訊",
+    "market": "TPEX",
+    "prevClose": 68.6,
     "canShort": true
    },
    {
