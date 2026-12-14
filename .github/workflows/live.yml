@@ -20,7 +20,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Skip late manual run
+        # 手動觸發若排隊到收盤後才開始，會把當天盤中紀錄蓋成空的：13:25 以後直接跳過
+        id: late
+        run: |
+          now=$(TZ=Asia/Taipei date +%H%M)
+          if [ "$now" -ge 1325 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "::warning::已過 13:25（$now），不再啟動盤中監控"; fi
       - name: Wait for today's picks
+        if: steps.late.outputs.skip != '1'
         # 07:35 的選股常因 GitHub 排程延遲而晚完成：等它把今天的候選推上來（最多 80 分鐘），不然會監控到昨天的名單
         run: |
           today=$(TZ=Asia/Taipei date +%F)
@@ -33,10 +40,12 @@ jobs:
           done
           echo "::warning::今天的候選還沒產生，先用現有名單監控"
       - name: Live monitor
+        if: steps.late.outputs.skip != '1'
         working-directory: daytrade
         # 盤中每 2 分鐘把訊號紀錄（live_events.json，含即時指數與台指期）推上去，網站白天即時更新
         run: |
-          python run.py live &
+          set +e   # 盤中推送（git）失敗不影響監控結果；只看 python 的結束碼
+          python -u run.py live &
           pid=$!
           git config user.name "dt-bot"
           git config user.email "dt-bot@users.noreply.github.com"
@@ -52,7 +61,11 @@ jobs:
               fi
             fi
           done
+          git rebase --abort 2>/dev/null
           wait $pid
+          rc=$?
+          echo "live 結束碼：$rc"
+          exit $rc
       - name: Upload debug artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,7 +75,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Commit debug report
-        if: always()
+        if: always() && steps.late.outputs.skip != '1'
         run: |
           mkdir -p docs
           git config user.name "dt-bot"
