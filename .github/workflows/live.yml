@@ -1,10 +1,12 @@
 name: Daytrade Live
 on:
   schedule:
-    - cron: "5 0 * * 1-5"     # 08:05 啟動（程式會等到 08:55 才開始）；GitHub 排程常延遲，提早排
+    - cron: "55 23 * * 0-4"   # 07:55（週一～五）第一次機會：GitHub 排程常延遲 1 小時以上，排兩個時間增加準時機率
+    - cron: "5 0 * * 1-5"     # 08:05 啟動（程式會等到 08:55 才開始）；前一個已在跑時這個會排隊，收盤後啟動會被「13:25 後跳過」擋掉
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write   # 收盤後直接觸發 13:40 盤後更新（排程常延遲 1 小時以上）
 concurrency:
   group: dt-live
   cancel-in-progress: false
@@ -89,3 +91,16 @@ jobs:
             sleep 3
           done
           exit 1
+      - name: Trigger afternoon update
+        # 13:40 的盤後暫定更新排程常延遲或沒觸發（12/14 到 15:00 都沒跑）：監控收盤結束後直接觸發一次；排程照留當備援（重跑一次只會再更新暫定快照，無害）
+        if: always() && steps.late.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(TZ=Asia/Taipei date +%H%M); dow=$(TZ=Asia/Taipei date +%u)
+          if [ "$now" -ge 1328 ] && [ "$dow" -le 5 ]; then
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/dt.yml/dispatches" -f ref=main -f "inputs[command]=afternoon" \
+              && echo "已觸發盤後更新" || echo "::warning::觸發盤後更新失敗，等 13:40 排程"
+          else
+            echo "還沒收盤（$now），不觸發"
+          fi

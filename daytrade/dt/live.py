@@ -866,6 +866,8 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     """夜盤即時監控：15:00～05:00 每 30 秒抓台指期夜盤，寫即時檔供網站更新（不發 Discord）。"""
     run = Run("futnight")
     now = now_fn()
+    # GitHub 單一 job 最長 6 小時，超過會被強制取消（顯示 cancelled、最後的提交也不會跑）：自己在 5 小時 45 分收尾，下一段接力
+    hard_stop = now + timedelta(minutes=(cfg.get("live") or {}).get("night_max_min", 345))
     end = night_end(now)
     if end is None:
         # 提早啟動（排程設在開盤前 5 分鐘）：等到下一個夜盤起點再開始，開盤即更新
@@ -893,6 +895,9 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
         run.note(f"已接續夜盤分K {len(ticks)} 根")
     stats = {"polls": 0, "fail": 0}
     day = now.strftime("%Y-%m-%d")
+    if hard_stop < end:
+        run.note(f"本段最多跑到 {hard_stop.strftime('%H:%M')}（之後由下一段接力）")
+        end = hard_stop
     while now_fn() < end:
         t0 = now_fn()
         q = fetch_fut_quote(cfg, "night")
