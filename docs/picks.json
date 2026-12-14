@@ -1,39 +1,9 @@
 {
  "tradeDate": "2026-12-15",
- "generatedAt": "2026-12-14T17:36:30+08:00",
+ "generatedAt": "2026-12-14T17:56:10+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
-  {
-   "market": "TWSE",
-   "symbol": "6183",
-   "name": "關貿",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 110.0,
-   "stopPrice": 107.5,
-   "targetPrice": 112.0,
-   "riskReward": 0.8,
-   "volumeRatio": 11.92,
-   "changePct": 7.82,
-   "turnoverYi": 2.62,
-   "amp5": 3.14,
-   "sector": "資訊服務",
-   "tags": [
-    "族群帶頭",
-    "爆量",
-    "營收成長"
-   ],
-   "reason": "量11.9倍、成交2.6億、5日振幅3.1%、資訊服務同族群4檔發動、月營收年增36%",
-   "posMax": [
-    72,
-    143
-   ],
-   "prevClose": 107.5,
-   "openMin": 107.5,
-   "openMax": 110.5,
-   "openHi": 109.5,
-   "rank": 1
-  },
   {
    "market": "TPEX",
    "symbol": "3564",
@@ -63,37 +33,7 @@
    "openMin": 66.1,
    "openMax": 68.0,
    "openHi": 66.1,
-   "rank": 2
-  },
-  {
-   "market": "TWSE",
-   "symbol": "6614",
-   "name": "資拓宏宇",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 61.5,
-   "stopPrice": 57.2,
-   "targetPrice": 65.7,
-   "riskReward": 0.98,
-   "volumeRatio": 2.22,
-   "changePct": 9.84,
-   "turnoverYi": 9.37,
-   "amp5": 9.93,
-   "sector": "數位雲端",
-   "tags": [
-    "族群帶頭",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量2.2倍、成交9.4億、5日振幅9.9%、數位雲端同族群2檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    424,
-    849
-   ],
-   "prevClose": 61.4,
-   "openMin": 61.4,
-   "openMax": 63.2,
-   "openHi": 61.4,
-   "rank": 3
+   "rank": 1
   },
   {
    "market": "TPEX",
@@ -123,7 +63,7 @@
    "openMin": 590.0,
    "openMax": 607.0,
    "openHi": 606.0,
-   "rank": 4
+   "rank": 2
   },
   {
    "market": "TPEX",
@@ -153,7 +93,7 @@
    "openMin": 308.5,
    "openMax": 317.5,
    "openHi": 311.0,
-   "rank": 5
+   "rank": 3
   },
   {
    "market": "TWSE",
@@ -183,7 +123,7 @@
    "openMin": 189.0,
    "openMax": 194.5,
    "openHi": 192.0,
-   "rank": 6
+   "rank": 4
   },
   {
    "market": "TWSE",
@@ -214,7 +154,7 @@
    "openMin": 22.2,
    "openMax": 22.85,
    "openHi": 22.45,
-   "rank": 7
+   "rank": 5
   },
   {
    "market": "TPEX",
@@ -243,6 +183,64 @@
    "openMin": 39.6,
    "openMax": 40.75,
    "openHi": 40.75,
+   "rank": 6
+  },
+  {
+   "market": "TWSE",
+   "symbol": "1795",
+   "name": "美時",
+   "tradeDate": "2026-12-15",
+   "entryPrice": 142.0,
+   "stopPrice": 133.5,
+   "targetPrice": 150.0,
+   "riskReward": 0.94,
+   "volumeRatio": 2.09,
+   "changePct": 7.34,
+   "turnoverYi": 11.83,
+   "amp5": 8.2,
+   "sector": "生技醫療",
+   "tags": [
+    "外資買超",
+    "營收成長"
+   ],
+   "reason": "量2.1倍、成交11.8億、5日振幅8.2%、外資買超、月營收年增185%",
+   "posMax": [
+    731,
+    1463
+   ],
+   "prevClose": 139.0,
+   "openMin": 139.0,
+   "openMax": 143.0,
+   "openHi": 141.5,
+   "rank": 7
+  },
+  {
+   "market": "TWSE",
+   "symbol": "3149",
+   "name": "正達",
+   "tradeDate": "2026-12-15",
+   "entryPrice": 58.9,
+   "stopPrice": 56.7,
+   "targetPrice": 61.0,
+   "riskReward": 0.95,
+   "volumeRatio": 2.06,
+   "changePct": 9.91,
+   "turnoverYi": 3.31,
+   "amp5": 5.21,
+   "sector": "光電",
+   "tags": [
+    "外資買超",
+    "昨日漲停"
+   ],
+   "reason": "量2.1倍、成交3.3億、5日振幅5.2%、外資買超、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    193,
+    386
+   ],
+   "prevClose": 58.8,
+   "openMin": 58.8,
+   "openMax": 60.5,
+   "openHi": 58.8,
    "rank": 8
   }
  ],
@@ -291,22 +289,6 @@
     "name": "瑞祺電通",
     "market": "TWSE",
     "prevClose": 133.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6614",
-    "name": "資拓宏宇",
-    "market": "TWSE",
-    "prevClose": 61.4,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7765",
-    "name": "中華資安",
-    "market": "TWSE",
-    "prevClose": 457.5,
     "canShort": true,
     "prevLimitUp": true
    },
