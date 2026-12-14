@@ -1,34 +1,33 @@
 {
  "run": "live",
- "run_id": "20261211-122013",
- "started": "2026-12-11T12:20:13.939423+08:00",
- "summary": "✅2 ⚠️1 ❌0",
- "notes": [
-  "暫定盤後檢討：進場 0/5，淨損益 +0 元（每檔 1 張）"
- ],
+ "run_id": "20261214-093828",
+ "started": "2026-12-14T09:38:28.968796+08:00",
+ "summary": "✅3 ⚠️0 ❌0",
+ "notes": [],
  "funnel": [],
  "steps": [
   {
    "name": "load_targets",
    "status": "ok",
    "critical": true,
-   "ms": 121,
+   "ms": 93,
    "infos": {
+    "開盤跳空候選池": 282,
     "大單門檻（萬元）": {
-     "2345": 50000,
-     "1569": 3000,
-     "8046": 45709,
-     "2376": 9577,
-     "3044": 15587
+     "3564": 3000,
+     "8088": 3000,
+     "5475": 5228,
+     "6221": 3000,
+     "6425": 3000
     },
-    "候選日期": "2026-12-11",
+    "候選日期": "2026-12-14",
     "監控檔數": 5,
     "名單": {
-     "2345": "short",
-     "1569": "short",
-     "8046": "short",
-     "2376": "short",
-     "3044": "short"
+     "3564": "long",
+     "8088": "long",
+     "5475": "long",
+     "6221": "long",
+     "6425": "long"
     }
    },
    "warnings": [],
@@ -39,57 +38,67 @@
    "name": "mis_probe",
    "status": "ok",
    "critical": true,
-   "ms": 3355,
+   "ms": 3515,
    "infos": {
     "連線過程": [
      "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
      "cookie 失敗: <urlopen error [Errno -5] No address associated with hostname>",
-     "cookie 失敗: HTTP 404 https://mis.twse.com.tw/stock/index.jsp"
+     "cookie 失敗: HTTP 404 https://mis.twse.com.tw/stock/index.jsp",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant"
     ],
     "回傳筆數": 7,
     "第一筆（欄位）": {
-     "@": "2345.tw",
+     "@": "3564.tw",
      "tv": "-",
      "ps": "-",
-     "pid": "20.tse.tw|1694053",
+     "pid": "20.otc.tw|362251",
      "pz": "-",
      "bp": "0",
-     "m%": "082615",
-     "^": "20261211",
-     "key": "tse_2345.tw_20261211",
-     "a": "1565.0000_1570.0000_1575.0000_1580.0000_1585.0000_",
-     "b": "1560.0000_1555.0000_1550.0000_1545.0000_1540.0000_",
-     "c": "2345",
-     "#": "20.tse.tw|1695573",
-     "d": "20261211",
-     "%": "12:20:00",
-     "ch": "2345.tw",
-     "tlong": "1796962800000",
-     "f": "17_35_27_30_23_",
-     "g": "10_28_36_40_55_",
+     "dy": "2",
+     "m%": "393098",
+     "^": "20261214",
+     "key": "otc_3564.tw_20261214",
+     "a": "-",
+     "b": "0.0000_65.6000_65.5000_65.4000_65.2000_",
+     "#": "20.otc.tw|362704",
+     "c": "3564",
+     "d": "20261214",
+     "ch": "3564.tw",
+     "%": "09:38:05",
+     "tlong": "1797212285000",
+     "f": "-",
+     "g": "117_2_3_3_5_",
      "ip": "0",
-     "mt": "082615",
-     "h": "1635.0000",
+     "mt": "393098",
+     "h": "66.1000",
      "i": "27",
      "it": "12",
-     "l": "1530.0000",
-     "n": "智邦",
-     "o": "1595.0000",
+     "l": "61.5000",
+     "n": "其陽",
+     "o": "61.5000",
      "p": "0",
-     "ex": "tse",
+     "ex": "otc",
      "s": "-",
      "trade": {
-      "t": "12:14:42",
+      "t": "09:37:25",
       "v": 1,
-      "z": "1555.0000",
-      "ft": 12
+      "z": "66.1000",
+      "ft": 20
      },
-     "t": "12:20:00",
-     "u": "1850.0000",
-     "v": "4000",
-     "w": "1520.0000",
-     "nf": "智邦科技股份有限公司",
-     "y": "1685.0000",
+     "t": "09:38:05",
+     "u": "66.1000",
+     "v": "5796",
+     "w": "54.1000",
+     "nf": "其陽科技股份有限公司",
+     "y": "60.1000",
      "z": "-",
      "ts": "0"
     }
@@ -99,28 +108,25 @@
    "hints": []
   },
   {
-   "name": "summary",
-   "status": "warn",
+   "name": "heartbeat",
+   "status": "ok",
    "critical": false,
    "ms": 0,
    "infos": {
-    "polls": 217,
-    "fail": 1,
-    "max_streak": 1,
-    "alerts": 16,
-    "sent": 18,
+    "polls": 574,
+    "fail": 10,
+    "max_streak": 2,
+    "alerts": 142,
+    "sent": 145,
     "dc_fail": 0,
     "dc_skipped": 0,
     "last_error": "URLError(gaierror(-5, 'No address associated with hostname'))",
-    "last_dc_error": null
+    "last_dc_error": null,
+    "picks": 22
    },
-   "warnings": [
-    "MIS 輪詢失敗 1 次，最後一次：URLError(gaierror(-5, 'No address associated with hostname'))"
-   ],
+   "warnings": [],
    "error": null,
-   "hints": [
-    "偶發可忽略；一直失敗看 mis_probe 步驟"
-   ]
+   "hints": []
   }
  ]
 }
