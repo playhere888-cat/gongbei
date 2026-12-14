@@ -6,15 +6,14 @@ body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-s
 main{max-width:960px;margin:0 auto;padding:20px 14px 40px}table{width:100%;border-collapse:collapse;background:var(--c)}
 td{padding:6px 10px;border-bottom:1px solid #8883;vertical-align:top}tr.error td{background:#ff4d4f22}tr.warn td{background:#faad1422}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{color:#ff4d4f}.h{color:#2f9e44}.w{color:#d98e04}</style></head>
-<body><main><h1>除錯報告：screen</h1><p>2026-12-14 08:32:21（台灣時間）　✅42 ⚠️4 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49185648626">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
-<h2>備註</h2><ul><li>附加資料：2999 檔；資料日 {&#x27;val&#x27;: &#x27;2026-12-11&#x27;, &#x27;margin&#x27;: &#x27;2026-12-11&#x27;, &#x27;daytrade&#x27;: &#x27;2026-12-14&#x27;, &#x27;revenue&#x27;: &#x27;2026-11&#x27;, &#x27;eps&#x27;: &#x27;2026Q3&#x27;, &#x27;tdcc&#x27;: &#x27;2026-12-11&#x27;, &#x27;tdccPrev&#x27;: &#x27;2026-12-04&#x27;}</li><li>處置中 14 檔、即將處置 0 檔、近期出關 10 檔、再注意一次就處置 3 檔、最新注意 41 檔</li></ul>
-<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>1592 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;1288B application/json;charset=UTF-8&quot;,
+<body><main><h1>除錯報告：screen</h1><p>2026-12-14 15:44:25（台灣時間）　✅40 ⚠️5 ❌2</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49236672225">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
+<h2>備註</h2><ul><li>附加資料：2999 檔；資料日 {&#x27;val&#x27;: &#x27;2026-12-11&#x27;, &#x27;margin&#x27;: &#x27;2026-12-11&#x27;, &#x27;daytrade&#x27;: &#x27;2026-12-14&#x27;, &#x27;revenue&#x27;: &#x27;2026-11&#x27;, &#x27;eps&#x27;: &#x27;2026Q3&#x27;, &#x27;tdcc&#x27;: &#x27;2026-12-11&#x27;, &#x27;tdccPrev&#x27;: &#x27;2026-12-04&#x27;}</li><li>處置中 12 檔、即將處置 0 檔、近期出關 12 檔、再注意一次就處置 3 檔、最新注意 0 檔</li></ul>
+<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>1386 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1194B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&amp;response=json&quot;,
- &quot;最近交易日&quot;: &quot;2026-12-11&quot;
+ &quot;最近交易日&quot;: &quot;2026-12-14&quot;
 }</pre></details></td></tr><tr class='ok'><td>✅</td><td>check_history <b>(關鍵)</b></td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;快照日期&quot;: [
-  &quot;2026-11-13&quot;,
   &quot;2026-11-16&quot;,
   &quot;2026-11-17&quot;,
   &quot;2026-11-18&quot;,
@@ -34,44 +33,52 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-08&quot;,
   &quot;2026-12-09&quot;,
   &quot;2026-12-10&quot;,
+  &quot;2026-12-11&quot;,
+  &quot;2026-12-14&quot;
+ ]
+}</pre></details></td></tr><tr class='error'><td>❌</td><td>twse_inst</td><td>3797 ms</td><td><details open><summary>細節</summary><pre class='err'>所有端點都失敗:
+https://www.twse.com.tw/rwd/zh/fund/T86?date=20261214&amp;selectType=ALL&amp;response=json → 0 筆 (stat=很抱歉，沒有符合條件的資料!)
+https://www.twse.com.tw/fund/T86?response=json&amp;date=20261214&amp;selectType=ALL → 0 筆 (stat=很抱歉，沒有符合條件的資料!)</pre><div class='w'>⚠ https://www.twse.com.tw/rwd/zh/fund/T86?date=20261214&amp;selectType=ALL&amp;response=json → 0 筆 (stat=很抱歉，沒有符合條件的資料!)</div><div class='w'>⚠ https://www.twse.com.tw/fund/T86?response=json&amp;date=20261214&amp;selectType=ALL → 0 筆 (stat=很抱歉，沒有符合條件的資料!)</div><div class='h'>💡 0 筆：可能資料尚未公布（法人約 16:00 後）、非交易日，或格式改版</div><pre>{
+ &quot;http&quot;: &quot;61B application/json;charset=UTF-8&quot;
+}</pre></details></td></tr><tr class='error'><td>❌</td><td>tpex_inst</td><td>44145 ms</td><td><details open><summary>細節</summary><pre class='err'>法人資料日期 [&#x27;2026-12-11&#x27;] ≠ 2026-12-14（此來源只提供最新一日）</pre><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading → TimeoutError(&#x27;The read operation timed out&#x27;)</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><div class='h'>💡 只影響法人加分，不影響必要條件</div><pre>{
+ &quot;http&quot;: &quot;849202B application/json&quot;,
+ &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading&quot;,
+ &quot;欄位候選.foreign&quot;: [
+  &quot;Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)-Difference&quot;,
+  &quot;ForeignInvestorsInclude MainlandAreaInvestors-Difference&quot;
+ ],
+ &quot;欄位對應&quot;: {
+  &quot;code&quot;: &quot;SecuritiesCompanyCode&quot;,
+  &quot;foreign&quot;: &quot;Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)-Difference&quot;,
+  &quot;trust&quot;: &quot;SecuritiesInvestmentTrustCompanies-Difference&quot;,
+  &quot;date&quot;: &quot;Date&quot;
+ },
+ &quot;筆數&quot;: 897,
+ &quot;資料日期&quot;: [
   &quot;2026-12-11&quot;
  ]
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>twse_punish</td><td>774 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>twse_punish</td><td>1000 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;8882B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/punish?response=json&quot;,
- &quot;樣本&quot;: [
-  &quot;074198&quot;,
+ &quot;期間不含今天（已出關或尚未開始）&quot;: [
   &quot;2485&quot;,
-  &quot;3051&quot;,
-  &quot;6213&quot;,
   &quot;6272&quot;,
   &quot;8466&quot;
  ],
- &quot;筆數&quot;: 6
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>twse_notice</td><td>1960 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;5714B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notice?response=json&amp;querytype=1&amp;startDate=20261211&amp;endDate=20261211&quot;,
  &quot;樣本&quot;: [
-  &quot;045198&quot;,
-  &quot;050092&quot;,
-  &quot;2355&quot;,
-  &quot;2360&quot;,
-  &quot;2368&quot;,
-  &quot;2374&quot;,
-  &quot;2383&quot;,
-  &quot;2413&quot;
+  &quot;074198&quot;,
+  &quot;3051&quot;,
+  &quot;6213&quot;
  ],
- &quot;筆數&quot;: 25
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>tpex_disposal</td><td>1115 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;20664B application/json&quot;,
+ &quot;筆數&quot;: 3
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>twse_notice</td><td>2049 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;463B application/json;charset=UTF-8&quot;,
+ &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notice?response=json&amp;querytype=1&amp;startDate=20261214&amp;endDate=20261214&quot;,
+ &quot;備註&quot;: &quot;回傳 0 筆（stat=OK），視為名單為空&quot;,
+ &quot;筆數&quot;: 0
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>tpex_disposal</td><td>715 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;19314B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_disposal_information&quot;,
- &quot;期間不含今天（已出關或尚未開始）&quot;: [
-  &quot;6870&quot;,
-  &quot;68701&quot;,
-  &quot;68702&quot;,
-  &quot;89965&quot;,
-  &quot;89966&quot;
- ],
  &quot;樣本&quot;: [
   &quot;3441&quot;,
   &quot;3529&quot;,
@@ -82,8 +89,8 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;6690&quot;,
   &quot;6865&quot;
  ],
- &quot;筆數&quot;: 14
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>tpex_warning</td><td>2098 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;筆數&quot;: 16
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>tpex_warning</td><td>1531 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;8381B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_trading_warning_information&quot;,
  &quot;樣本&quot;: [
@@ -97,18 +104,18 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;4174&quot;
  ],
  &quot;筆數&quot;: 27
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>full_delivery:twse</td><td>462 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>full_delivery:twse</td><td>886 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;897B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/fullDelivery/TWT85U?response=json&quot;,
  &quot;筆數&quot;: 10
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>full_delivery:tpex</td><td>5075 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>full_delivery:tpex</td><td>1141 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;4382B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_cmode&quot;,
  &quot;旗標欄位&quot;: &quot;AlteredTrading&quot;,
  &quot;變更交易筆數&quot;: 18
 }</pre></details></td></tr><tr class='ok'><td>✅</td><td>sectors</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;來源&quot;: &quot;快取（7 天內）&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_valuation</td><td>1226 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_valuation</td><td>1842 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;116825B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL&quot;,
  &quot;欄位對應&quot;: {
@@ -122,7 +129,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-11&quot;
  ],
  &quot;筆數&quot;: 1085
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_valuation</td><td>1403 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_valuation</td><td>515 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;158024B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis&quot;,
  &quot;欄位對應&quot;: {
@@ -136,7 +143,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-11&quot;
  ],
  &quot;筆數&quot;: 897
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_margin</td><td>488 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_margin</td><td>1846 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;474575B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN&quot;,
  &quot;欄位對應&quot;: {
@@ -147,7 +154,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;ss0&quot;: &quot;融券前日餘額&quot;
  },
  &quot;筆數&quot;: 1320
-}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>extra:tpex_margin</td><td>15909 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance → HTTP 525 b&#x27;{&quot;type&quot;:&quot;https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-525/&quot;,&quot;title&quot;:&quot;Error 525: SSL handshake failed&quot;,&quot;status&quot;:525,&quot;detail&quot;:&quot;The SSL/TLS hand&#x27;</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_margin</td><td>6087 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;554382B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance&quot;,
  &quot;欄位對應&quot;: {
@@ -162,7 +169,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-11&quot;
  ],
  &quot;筆數&quot;: 926
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_daytrade</td><td>333 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_daytrade</td><td>1375 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;88323B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/exchangeReport/TWTB4U&quot;,
  &quot;欄位對應&quot;: {
@@ -174,8 +181,8 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-14&quot;
  ],
  &quot;筆數&quot;: 1255
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_daytrade</td><td>7251 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;109635B application/json&quot;,
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>extra:tpex_daytrade</td><td>14066 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/openapi/v1/tpex_securities → HTTP 525 b&#x27;{&quot;type&quot;:&quot;https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-525/&quot;,&quot;title&quot;:&quot;Error 525: SSL handshake failed&quot;,&quot;status&quot;:525,&quot;detail&quot;:&quot;The SSL/TLS hand&#x27;</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+ &quot;http&quot;: &quot;109766B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_securities&quot;,
  &quot;欄位對應&quot;: {
   &quot;code&quot;: &quot;證券代號&quot;,
@@ -183,10 +190,10 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;date&quot;: &quot;資料日期&quot;
  },
  &quot;資料日期&quot;: [
-  &quot;2026-12-11&quot;
+  &quot;2026-12-14&quot;
  ],
- &quot;筆數&quot;: 853
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_revenue</td><td>527 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;筆數&quot;: 854
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_revenue</td><td>1525 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;603935B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/opendata/t187ap05_L&quot;,
  &quot;欄位對應&quot;: {
@@ -198,7 +205,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;cyoy&quot;: &quot;累計營業收入-前期比較增減(%)&quot;
  },
  &quot;筆數&quot;: 1077
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_revenue</td><td>16892 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_revenue</td><td>3437 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;502811B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O&quot;,
  &quot;欄位對應&quot;: {
@@ -210,7 +217,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;cyoy&quot;: &quot;累計營業收入-前期比較增減(%)&quot;
  },
  &quot;筆數&quot;: 900
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_eps</td><td>1495 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_eps</td><td>2223 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;406735B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/opendata/t187ap14_L&quot;,
  &quot;欄位對應&quot;: {
@@ -220,7 +227,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;eps&quot;: &quot;基本每股盈餘(元)&quot;
  },
  &quot;筆數&quot;: 1088
-}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>extra:tpex_eps</td><td>37301 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap14_O → TimeoutError(&#x27;The read operation timed out&#x27;)</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_eps</td><td>695 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;328911B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap14_O&quot;,
  &quot;欄位對應&quot;: {
@@ -230,7 +237,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;eps&quot;: &quot;基本每股盈餘&quot;
  },
  &quot;筆數&quot;: 900
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_sector</td><td>2104 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:twse_sector</td><td>1913 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;1331153B application/json&quot;,
  &quot;url&quot;: &quot;https://openapi.twse.com.tw/v1/opendata/t187ap03_L&quot;,
  &quot;欄位對應&quot;: {
@@ -239,7 +246,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;par&quot;: &quot;普通股每股面額&quot;
  },
  &quot;筆數&quot;: 1098
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_sector</td><td>2658 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tpex_sector</td><td>21177 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;1083083B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O&quot;,
  &quot;欄位對應&quot;: {
@@ -248,7 +255,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;par&quot;: &quot;ParValueOfCommonStock&quot;
  },
  &quot;筆數&quot;: 900
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tdcc</td><td>2846 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>extra:tdcc</td><td>10299 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;2418124B text/csv; charset=UTF-8&quot;,
  &quot;實際欄位&quot;: [
   &quot;資料日期&quot;,
@@ -260,15 +267,16 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
  ],
  &quot;資料日期&quot;: &quot;2026-12-11&quot;,
  &quot;檔數&quot;: 2999
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:index:TWSE</td><td>2188 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;1288B application/json;charset=UTF-8&quot;,
- &quot;天數&quot;: 69,
- &quot;最新&quot;: &quot;2026-12-11&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:index:TPEX</td><td>10176 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;1198B application/json;charset=UTF-8&quot;,
- &quot;天數&quot;: 69,
- &quot;最新&quot;: &quot;2026-12-11&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:insti:TWSE</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:index:TWSE</td><td>2748 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1194B application/json;charset=UTF-8&quot;,
+ &quot;天數&quot;: 70,
+ &quot;最新&quot;: &quot;2026-12-14&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:index:TPEX</td><td>6908 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1260B application/json;charset=UTF-8&quot;,
+ &quot;天數&quot;: 70,
+ &quot;最新&quot;: &quot;2026-12-14&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:insti:TWSE</td><td>941 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1658B application/json;charset=UTF-8&quot;,
  &quot;日期&quot;: [
   &quot;2026-12-02&quot;,
   &quot;2026-12-03&quot;,
@@ -277,9 +285,11 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-08&quot;,
   &quot;2026-12-09&quot;,
   &quot;2026-12-10&quot;,
-  &quot;2026-12-11&quot;
+  &quot;2026-12-11&quot;,
+  &quot;2026-12-14&quot;
  ]
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:insti:TPEX</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:insti:TPEX</td><td>5357 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1723B application/json;charset=UTF-8&quot;,
  &quot;日期&quot;: [
   &quot;2026-12-02&quot;,
   &quot;2026-12-03&quot;,
@@ -288,9 +298,11 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
   &quot;2026-12-08&quot;,
   &quot;2026-12-09&quot;,
   &quot;2026-12-10&quot;,
-  &quot;2026-12-11&quot;
+  &quot;2026-12-11&quot;,
+  &quot;2026-12-14&quot;
  ]
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:margin</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>overview:margin</td><td>38948 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ TWSE 2026-12-14 融資總額沒有資料（可能還沒公布）</div><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026/12/14&amp;response=json → TimeoutError(&#x27;The read operation timed out&#x27;)</div><div class='w'>⚠ TPEX 2026-12-14 融資總額沒有資料（可能還沒公布）</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+ &quot;http&quot;: &quot;419B application/json;charset=UTF-8&quot;,
  &quot;融資&quot;: {
   &quot;TWSE&quot;: {
    &quot;lots&quot;: 8497390.0,
@@ -309,75 +321,81 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{c
    &quot;date&quot;: &quot;2026-12-11&quot;
   }
  }
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:inst_rank</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;已有&quot;: &quot;2026-12-11&quot;
-}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>overview:futures:day</td><td>888 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ TXFL6-F 沒有分 K（可能還沒開盤）</div></details></td></tr><tr class='ok'><td>✅</td><td>overview:futures:night</td><td>539 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;night&quot;: &quot;TXFL6-M 840 根，最後 20261211 045955&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:exright</td><td>449 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;29933B application/json&quot;,
- &quot;筆數&quot;: 24
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:fut_oi</td><td>1153 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>overview:inst_rank</td><td>35146 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&amp;sect=EW&amp;date=2026/12/14&amp;response=json → TimeoutError(&#x27;The read operation timed out&#x27;)</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+ &quot;http&quot;: &quot;142728B application/json;charset=UTF-8&quot;,
+ &quot;2026-12-14 檔數&quot;: 766
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:futures:day</td><td>1688 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;day&quot;: &quot;TXFL6-F 300 根，最後 20261214 134459&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:futures:night</td><td>2211 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;night&quot;: &quot;TXFL6-M 49 根，最後 20261214 154802&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:exright</td><td>14973 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;28143B application/json&quot;,
+ &quot;筆數&quot;: 27
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>overview:fut_oi</td><td>1584 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;未平倉日期&quot;: &quot;2026-11-03～2026-12-14&quot;,
  &quot;http&quot;: &quot;3538B application/octet-stream&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:us</td><td>8096 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;2331B application/json;charset=utf-8&quot;,
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:us</td><td>8074 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;2330B application/json;charset=utf-8&quot;,
  &quot;檔數&quot;: 5
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:taiex</td><td>2197 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:taiex</td><td>2962 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;2317B application/json;charset=UTF-8&quot;,
  &quot;月份補抓&quot;: 2,
- &quot;交易日數&quot;: 493
-}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>outlook:txo</td><td>90421 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ TXO 無成對買賣權（解析 156 筆，範例 [&#x27;TXO28800C7-O&#x27;, &#x27;TXO29000C7-O&#x27;, &#x27;TXO29200C7-O&#x27;]）</div><pre>{
- &quot;txo解析&quot;: &quot;原始 3185 筆，解析 156 筆，CP分布 {&#x27;C&#x27;: 156}，P代號 0 筆，P價格欄 0 筆，範例 {&#x27;SymbolID&#x27;: &#x27;TXO28800C7-O&#x27;, &#x27;CBidPrice1&#x27;: &#x27;&#x27;, &#x27;CAskPrice1&#x27;: &#x27;&#x27;, &#x27;COpenPrice&#x27;: &#x27;&#x27;, &#x27;CHighPrice&#x27;: &#x27;&#x27;, &#x27;CLowPrice&#x27;: &#x27;&#x27;, &#x27;CLastPrice&#x27;: &#x27;&#x27;, &#x27;CRefPrice&#x27;: &#x27;8760.000&#x27;, &#x27;CCeilPrice&#x27;: &#x27;12440.000&#x27;, &#x27;CFloorPrice&#x27;: &#x27;5080.000&#x27;, &#x27;Sett&quot;,
+ &quot;交易日數&quot;: 494
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>outlook:txo</td><td>227107 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ TXO 無成對買賣權（解析 156 筆，範例 [&#x27;TXO28800C7-O&#x27;, &#x27;TXO29000C7-O&#x27;, &#x27;TXO29200C7-O&#x27;]）</div><pre>{
+ &quot;txo解析&quot;: &quot;原始 3185 筆，解析 156 筆，CP分布 {&#x27;C&#x27;: 156}，P代號 0 筆，P價格欄 0 筆，範例 {&#x27;SymbolID&#x27;: &#x27;TXO28800C7-O&#x27;, &#x27;CBidPrice1&#x27;: &#x27;9120.000&#x27;, &#x27;CAskPrice1&#x27;: &#x27;0.000&#x27;, &#x27;COpenPrice&#x27;: &#x27;0.000&#x27;, &#x27;CHighPrice&#x27;: &#x27;0.000&#x27;, &#x27;CLowPrice&#x27;: &#x27;0.000&#x27;, &#x27;CLastPrice&#x27;: &#x27;0.000&#x27;, &#x27;CRefPrice&#x27;: &#x27;8760.000&#x27;, &#x27;CCeilPrice&#x27;: &#x27;12440.000&#x27;,&quot;,
  &quot;txo到期查詢&quot;: &quot;202612W1 失敗 期交所 getQuoteList 失敗：RtCode=2 查無資料&quot;,
  &quot;txo賣權明細&quot;: &quot;補入 0 筆&quot;,
  &quot;txo結算CSV&quot;: &quot;2026/12/10 第2次 期交所回傳 HTML（可能查無資料）&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>screen <b>(關鍵)</b></td><td>52 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>screen <b>(關鍵)</b></td><td>141 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;候選&quot;: [
+  &quot;6183關貿&quot;,
   &quot;3564其陽&quot;,
-  &quot;8088品安&quot;,
-  &quot;5475德宏&quot;,
-  &quot;6221晉泰&quot;,
-  &quot;6425易發&quot;
+  &quot;6614資拓宏宇&quot;,
+  &quot;6870騰雲&quot;,
+  &quot;3147大綜&quot;,
+  &quot;2610華航&quot;,
+  &quot;6214精誠&quot;,
+  &quot;6163華電網&quot;
  ]
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_punish</td><td>827 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_punish</td><td>996 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;8882B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/punish?response=json&quot;,
  &quot;筆數&quot;: 6
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_disposal</td><td>1392 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;20664B application/json&quot;,
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_disposal</td><td>4040 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;19314B application/json&quot;,
  &quot;url&quot;: &quot;https://www.tpex.org.tw/openapi/v1/tpex_disposal_information&quot;,
- &quot;筆數&quot;: 19
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_punish_hist</td><td>786 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;67100B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/punish?response=json&amp;startDate=20261027&amp;endDate=20261211&quot;,
- &quot;筆數&quot;: 47
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_disposal_hist</td><td>511 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;119344B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=2026/10/27&amp;endDate=2026/12/11&amp;response=json&quot;,
- &quot;筆數&quot;: 99
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_notice_hist</td><td>1652 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;172535B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notice?response=json&amp;querytype=1&amp;startDate=20261027&amp;endDate=20261211&quot;,
- &quot;筆數&quot;: 750
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_notice_hist</td><td>3691 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;220611B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/attention?startDate=2026/10/27&amp;endDate=2026/12/11&amp;response=json&quot;,
- &quot;筆數&quot;: 748
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_risk</td><td>500 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;筆數&quot;: 18
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_punish_hist</td><td>1116 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;64212B application/json;charset=UTF-8&quot;,
+ &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/punish?response=json&amp;startDate=20261030&amp;endDate=20261214&quot;,
+ &quot;筆數&quot;: 45
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>disp:tpex_disposal_hist</td><td>22430 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 第1次失敗 https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=2026/10/30&amp;endDate=2026/12/14&amp;response=json → HTTP 522 b&#x27;{&quot;type&quot;:&quot;https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-522/&quot;,&quot;title&quot;:&quot;Error 522: Connection timed out&quot;,&quot;status&quot;:522,&quot;detail&quot;:&quot;Cloudflare could&#x27;</div><div class='h'>💡 HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。</div><pre>{
+ &quot;http&quot;: &quot;120424B application/json;charset=UTF-8&quot;,
+ &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=2026/10/30&amp;endDate=2026/12/14&amp;response=json&quot;,
+ &quot;筆數&quot;: 100
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_notice_hist</td><td>1995 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;158335B application/json;charset=UTF-8&quot;,
+ &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notice?response=json&amp;querytype=1&amp;startDate=20261030&amp;endDate=20261214&quot;,
+ &quot;筆數&quot;: 695
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_notice_hist</td><td>1434 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;200899B application/json;charset=UTF-8&quot;,
+ &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/attention?startDate=2026/10/30&amp;endDate=2026/12/14&amp;response=json&quot;,
+ &quot;筆數&quot;: 685
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:twse_risk</td><td>1379 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;1594B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notetrans?response=json&amp;startDate=20261211&amp;endDate=20261211&quot;,
+ &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/announcement/notetrans?response=json&amp;startDate=20261214&amp;endDate=20261214&quot;,
  &quot;筆數&quot;: 1
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_risk</td><td>259 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>disp:tpex_risk</td><td>1993 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;863B application/json;charset=UTF-8&quot;,
- &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/warning?date=2026/12/11&amp;response=json&quot;,
+ &quot;url&quot;: &quot;https://www.tpex.org.tw/www/zh-tw/bulletin/warning?date=2026/12/14&amp;response=json&quot;,
  &quot;筆數&quot;: 6
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>web</td><td>2416 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>web</td><td>1985 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;盤後檢討&quot;: [
+  &quot;2026-12-14&quot;,
   &quot;2026-12-11&quot;,
   &quot;2026-12-10&quot;,
   &quot;2026-12-09&quot;
  ],
- &quot;K線資料&quot;: &quot;406 檔 × 130 天（2026-06-04～2026-12-11），2.0 MB&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>discord</td><td>336 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;結果&quot;: &quot;已送出&quot;
-}</pre></details></td></tr></table><h2>篩選漏斗</h2><table><tr><td>全市場（普通股）</td><td>1952</td></tr><tr><td>通過：歷史天數</td><td>1863</td></tr><tr><td>通過：成交金額</td><td>264</td></tr><tr><td>通過：量能倍數</td><td>30</td></tr><tr><td>通過：5日平均振幅%</td><td>23</td></tr><tr><td>通過：非處置/注意</td><td>20</td></tr><tr><td>通過：可現股當沖</td><td>20</td></tr><tr><td>通過：昨日未跌停</td><td>20</td></tr><tr><td>通過：昨日收強</td><td>8</td></tr><tr><td>通過：昨日收在高檔</td><td>5</td></tr><tr><td>通過：三條價格可計算</td><td>5</td></tr><tr><td>通過：進場離漲停夠遠</td><td>5</td></tr><tr><td>通過：風報比</td><td>5</td></tr></table>
+ &quot;K線資料&quot;: &quot;397 檔 × 130 天（2026-06-05～2026-12-14），1.9 MB&quot;
+}</pre></details></td></tr></table><h2>篩選漏斗</h2><table><tr><td>全市場（普通股）</td><td>1628</td></tr><tr><td>通過：歷史天數</td><td>1609</td></tr><tr><td>通過：成交金額</td><td>280</td></tr><tr><td>通過：量能倍數</td><td>26</td></tr><tr><td>通過：5日平均振幅%</td><td>20</td></tr><tr><td>通過：非處置/注意</td><td>19</td></tr><tr><td>通過：可現股當沖</td><td>19</td></tr><tr><td>通過：昨日未跌停</td><td>16</td></tr><tr><td>通過：昨日收強</td><td>11</td></tr><tr><td>通過：昨日收在高檔</td><td>10</td></tr><tr><td>通過：三條價格可計算</td><td>10</td></tr><tr><td>通過：進場離漲停夠遠</td><td>10</td></tr><tr><td>通過：風報比</td><td>10</td></tr></table>
 <p><a href="debug.html">所有除錯報告</a>　<a href="index.html">候選頁</a></p></main></body></html>

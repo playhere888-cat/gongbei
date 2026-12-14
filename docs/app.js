@@ -1028,10 +1028,10 @@ function ovFlow(box, kind) {
   F.slice().reverse().forEach(function (e) {
     c.appendChild(h("div", {class: "small lr", onclick: BY_CODE[e.code] ? function () { openDetail(e.code); } : null},
       h("span", {class: "meta"}, e.t), h("span", {}, h("b", {class: e.side === "short" ? "down" : "up"}, e.side === "short" ? "空 " : "多 "), e.code + " " + e.name),
-      h("span", {}, "@" + e.z + " ", h("span", {class: cls(e.pct)}, fp(e.pct)), h("span", {class: "meta"}, isPick ? " 量 " + fmt1(e.pace) + " 倍" : " " + fmt1(e.val / 1e8) + " 億")),
+      h("span", {}, "@" + e.z + " ", h("span", {class: cls(e.pct)}, fp(e.pct)), h("span", {class: "meta"}, isPick ? (e.ratio != null ? " 量比 " + fmt1(e.ratio) + "・主動" + (e.side === "long" ? "買 " : "賣 ") + e.share + "%" : " 量 " + fmt1(e.pace) + " 倍") : " " + fmt1(e.val / 1e8) + " 億")),
       e.ret != null ? h("span", {class: cls(e.ret)}, "收盤 " + fp(e.ret)) : null));
   });
-  if (isPick) c.appendChild(h("p", {class: "note"}, "09:30～12:30 全市場收錄股約每分鐘掃一次：漲 3%～8%、貼近當日最高（0.5% 內）、在開盤價之上，且成交值進度 ≥ 近5日均量 × 已過時間 × 1.5 倍＝強；跌幅對稱、貼近最低、可當沖＝弱。每檔每天只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估。"));
+  if (isPick) c.appendChild(h("p", {class: "note"}, "09:10～12:30 全市場收錄股約每分鐘掃一次：量比（近 5 分鐘成交值 ÷ 近 5 日平均每 5 分鐘成交值）≥ 3，且主動買（外盤）占 ≥ 65%、漲 1%～8%、在開盤價之上＝強；主動賣占 ≥ 65%、跌幅對稱、在開盤價之下、可當沖＝弱。內外盤用上一輪最佳買賣價粗分。每檔每天只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估。"));
   else c.appendChild(h("p", {class: "note"}, "全市場收錄股約每分鐘掃一次：一分鐘內成交值 ≥ 近5日均成交值 5%（3000 萬～5 億），外盤成交、漲 1%～7.5%、在開盤價之上＝多；內盤、跌 1%～7.5%、在開盤價之下＝空。09:05～13:00，同一檔 30 分鐘內只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估要不要用。"));
   box.appendChild(c);
 }
@@ -1085,7 +1085,7 @@ function ovLimitUp(box, O) {
     c.appendChild(h("div", {class: "wrap"}, t));
     c.appendChild(h("p", {class: "note"}, "外資、投信為當日買賣超（張）；「—」＝當天法人資料未取得。"));
   } else if (L.prev) {
-    var t2 = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "開盤"), h("th", {}, "開→收"), h("th", {}, "收盤")));
+    var t2 = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "進場"), h("th", {}, "開→收"), h("th", {}, "收盤")));
     L.prev.rows.forEach(function (r) {
       t2.appendChild(h("tr", {onclick: BY_CODE[r.c] ? function () { openDetail(r.c); } : null},
         h("td", {}, h("b", {}, r.c), " " + r.n), h("td", {class: cls(r.gap)}, fp(r.gap)), h("td", {class: cls(r.oc)}, fp(r.oc)), h("td", {class: cls(r.chg)}, fp(r.chg))));
@@ -2016,14 +2016,14 @@ function renderPicks() {
   return box;
 }
 
-// ---------- 開盤跳空做空 ----------
+// ---------- 竭盡缺口做空（舊：開盤跳空做空） ----------
 function gapBox() {
   // 只在當天有開盤跳空做空單時顯示簡表（規則說明已移除，避免版面太滿）
   var G = PICKS && PICKS.gap;
   var today = G && LIVE && LIVE.date === PICKS.tradeDate ? (LIVE.events || []).filter(function (e) { return e.type === "gap" && e.side === "short"; }) : [];
   if (!today.length) return document.createTextNode("");
-  var box = h("div", {class: "card flat"}, h("h3", {}, "🎯 開盤跳空做空"));
-  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "開盤"), h("th", {}, "現價"), h("th", {}, "損益")));
+  var box = h("div", {class: "card flat"}, h("h3", {}, G.rules && G.rules.short_mode === "exhaust" ? "🎯 竭盡缺口做空" : "🎯 開盤跳空做空"));
+  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "進場"), h("th", {}, "現價"), h("th", {}, "損益")));
   today.forEach(function (e) {
     var q = (LIVE.quotes || {})[e.code], z = q && q.p, r = z ? (e.z / z - 1) * 100 : null;
     t.appendChild(h("tr", {onclick: BY_CODE[e.code] ? function () { openDetail(e.code); } : null},
@@ -2083,7 +2083,7 @@ function reviewBox() {
       h("b", {class: rvCls(sm.net)}, money(sm.net) + " 元")) : null;
   };
   if (D.mode === 3) {
-    box.appendChild(h("p", {class: "small"}, "合計＝做多候選＋跳空做空：", sideLine("做多", D.sumLong), D.sumLong && D.sumLong.n && D.sumGapShort && D.sumGapShort.n ? "；" : "", sideLine("跳空做空", D.sumGapShort)));
+    box.appendChild(h("p", {class: "small"}, "合計＝做多候選＋跳空做空：", sideLine("做多", D.sumLong), D.sumLong && D.sumLong.n && D.sumGapShort && D.sumGapShort.n ? "；" : "", sideLine(D.gapMode === "exhaust" ? "竭盡缺口做空" : "跳空做空", D.sumGapShort)));
     if (D.gapRefilled) box.appendChild(h("p", {class: "note"}, "這天的開盤跳空是事後依規則補算的（當天沒有推播）。"));
   } else box.appendChild(h("p", {class: "small"}, "合計＝做多＋做空。", sideLine("做多", D.sumLong), D.sumLong && D.sumLong.n && D.sumShort && D.sumShort.n ? "；" : "", sideLine("做空", D.sumShort)));
   if (D.shortsRefilled) box.appendChild(h("p", {class: "note"}, "這天的做空候選是事後依現行做空規則補算的（當天沒有推播），結果僅供參考。"));
@@ -2106,8 +2106,10 @@ function reviewBox() {
   if (D.mode === 3) {
     if (D.longs.length) tbl(D.longs, "long", D.sumLong, "做多候選").forEach(function (e) { box.appendChild(e); });
     else box.appendChild(h("p", {class: "note"}, "做多候選：這天沒有。"));
-    if ((D.gapShorts || []).length) tbl(D.gapShorts, "short", D.sumGapShort, "🎯 跳空做空（開盤賣、收盤買回）").forEach(function (e) { box.appendChild(e); });
-    else box.appendChild(h("p", {class: "note"}, "🎯 跳空做空：這天沒有開盤漲 7%～9.5% 的股票。"));
+    if ((D.gapShorts || []).length) tbl(D.gapShorts, "short", D.sumGapShort, D.gapMode === "exhaust" ? "🎯 竭盡缺口做空（跌回昨收放空、收盤買回）" : "🎯 跳空做空（開盤賣、收盤買回）").forEach(function (e) { box.appendChild(e); });
+    else box.appendChild(h("p", {class: "note"}, D.gapMode === "exhaust"
+      ? (D.gapPaused ? "🎯 竭盡缺口做空：這天大盤" + ((D.regime || {}).label || "多頭趨勢") + "，暫停不做。" : "🎯 竭盡缺口做空：這天沒有「昨漲停、開高 5%～9.5%、盤中跌回昨收」的股票。")
+      : "🎯 跳空做空：這天沒有開盤漲 7%～9.5% 的股票。"));
   }
   if (!D.mode && D.longs.length) tbl(D.longs, "long", D.sumLong, null).forEach(function (e) { box.appendChild(e); });
   if (!D.mode && D.shorts.length) tbl(D.shorts, "short", D.sumShort, null).forEach(function (e) { box.appendChild(e); });

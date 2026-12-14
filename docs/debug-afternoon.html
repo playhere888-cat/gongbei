@@ -6,11 +6,23 @@ body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-s
 main{max-width:960px;margin:0 auto;padding:20px 14px 40px}table{width:100%;border-collapse:collapse;background:var(--c)}
 td{padding:6px 10px;border-bottom:1px solid #8883;vertical-align:top}tr.error td{background:#ff4d4f22}tr.warn td{background:#faad1422}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{color:#ff4d4f}.h{color:#2f9e44}.w{color:#d98e04}</style></head>
-<body><main><h1>除錯報告：afternoon</h1><p>2026-12-11 16:01:14（台灣時間）　✅1 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/48741104635">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
-<h2>備註</h2><ul><li>MIS 取得 1681/1959 檔</li><li>2026-12-11 暫定快照已存：1681 檔（MIS 最終價，成交值為估算）</li></ul>
-<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>957 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;1113B application/json;charset=UTF-8&quot;,
+<body><main><h1>除錯報告：afternoon</h1><p>2026-12-14 15:36:45（台灣時間）　✅3 ⚠️1 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49236672225">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
+<h2>備註</h2><ul><li>MIS 取得 1628/1952 檔</li><li>2026-12-14 暫定快照已存：1628 檔（MIS 最終價，成交值為估算）</li><li>加權指數暫定收盤 37028.17 已寫入大盤預估</li></ul>
+<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>1577 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;1194B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&amp;response=json&quot;,
- &quot;最近交易日&quot;: &quot;2026-12-11&quot;
+ &quot;最近交易日&quot;: &quot;2026-12-14&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:us</td><td>8064 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;2331B application/json;charset=utf-8&quot;,
+ &quot;檔數&quot;: 5
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:taiex</td><td>2960 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;2317B application/json;charset=UTF-8&quot;,
+ &quot;月份補抓&quot;: 2,
+ &quot;交易日數&quot;: 494
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>outlook:txo</td><td>333968 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第1次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第2次失敗：RtCode=2 查無資料</div><div class='w'>⚠ 期交所 getQuoteList 第3次失敗：RtCode=2 查無資料</div><div class='w'>⚠ TXO 無成對買賣權（解析 156 筆，範例 [&#x27;TXO28800C7-O&#x27;, &#x27;TXO29000C7-O&#x27;, &#x27;TXO29200C7-O&#x27;]）</div><pre>{
+ &quot;txo解析&quot;: &quot;原始 3185 筆，解析 156 筆，CP分布 {&#x27;C&#x27;: 156}，P代號 0 筆，P價格欄 0 筆，範例 {&#x27;SymbolID&#x27;: &#x27;TXO28800C7-O&#x27;, &#x27;CBidPrice1&#x27;: &#x27;9120.000&#x27;, &#x27;CAskPrice1&#x27;: &#x27;0.000&#x27;, &#x27;COpenPrice&#x27;: &#x27;0.000&#x27;, &#x27;CHighPrice&#x27;: &#x27;0.000&#x27;, &#x27;CLowPrice&#x27;: &#x27;0.000&#x27;, &#x27;CLastPrice&#x27;: &#x27;0.000&#x27;, &#x27;CRefPrice&#x27;: &#x27;8760.000&#x27;, &#x27;CCeilPrice&#x27;: &#x27;12440.000&#x27;,&quot;,
+ &quot;txo到期查詢&quot;: &quot;202612W1 失敗 期交所 getQuoteList 失敗：RtCode=2 查無資料&quot;,
+ &quot;txo賣權明細&quot;: &quot;補入 0 筆&quot;,
+ &quot;txo結算CSV&quot;: &quot;2026/12/10 第2次 回傳 HTML（限流頁）&quot;
 }</pre></details></td></tr></table>
 <p><a href="debug.html">所有除錯報告</a>　<a href="index.html">候選頁</a></p></main></body></html>
