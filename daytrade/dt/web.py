@@ -2239,8 +2239,6 @@ function toggleWatch(code) {
   var w = lsGet("dt_watch");
   lsSet("dt_watch", w.indexOf(code) >= 0 ? w.filter(function (c) { return c !== code; }) : w.concat([code]));
 }
-function alertMuted(code) { return lsGet("dt_alert_mute").indexOf(code) >= 0; }
-function toggleMute(code) { var m = lsGet("dt_alert_mute"); lsSet("dt_alert_mute", m.indexOf(code) >= 0 ? m.filter(function (c) { return c !== code; }) : m.concat([code])); }
 function levelsJS(s) {
   var p = s && s.p; if (!p || !p.c || p.c.length < 6) return [];
   var L = p.c.length - 1, hi = p.h[L], lo = p.l[L], cl = p.c[L], P = (hi + lo + cl) / 3, lv = [];

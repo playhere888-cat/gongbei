@@ -75,7 +75,7 @@ def _walk(pts, en, sp, tp):
 
 def _walk_from_open(pts, sp, tp):
     """開盤就進場：從開盤沿路徑看先碰停損還是目標。"""
-    for a, b in zip(pts, pts[1:]):
+    for b in pts[1:]:
         if b <= sp:
             return "stop", sp
         if b >= tp:

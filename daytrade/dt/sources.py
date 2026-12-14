@@ -6,7 +6,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from .debug import StepError, TZ, die
 
@@ -143,7 +143,7 @@ def get_json(st, url, cfg):
     try:
         return json.loads(text)
     except ValueError as e:
-        raise StepError(f"JSON 解析失敗: {url}: {e}; 開頭={text[:120]!r}")
+        raise StepError(f"JSON 解析失敗: {url}: {e}; 開頭={text[:120]!r}") from e
 
 
 def fetch_first(st, cfg, key, must=None, allow_empty=False, **fmt):

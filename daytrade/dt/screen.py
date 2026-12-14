@@ -280,7 +280,7 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
     inst = latest.get("inst") or {}
     picks = []
     for code in alive:
-        e, m = evals[code], evals[code]["m"]
+        m = evals[code]["m"]
         q, sec = latest["quotes"][code], sectors.get(code, "")
         i = inst.get(code, {})
         tags = []
