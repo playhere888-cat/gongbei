@@ -1,218 +1,11 @@
 {
  "tradeDate": "2026-12-15",
- "generatedAt": "2026-12-14T23:46:56+08:00",
+ "generatedAt": "2026-12-15T07:24:35+08:00",
  "reason": null,
- "warnings": [],
- "picks": [
-  {
-   "market": "TPEX",
-   "symbol": "6870",
-   "name": "騰雲",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 607.0,
-   "stopPrice": 579.0,
-   "targetPrice": 634.0,
-   "riskReward": 0.96,
-   "volumeRatio": 2.36,
-   "changePct": 3.69,
-   "turnoverYi": 2.37,
-   "amp5": 6.55,
-   "sector": "數位雲端",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長"
-   ],
-   "reason": "量2.4倍、成交2.4億、5日振幅6.6%、數位雲端同族群2檔發動、外資買超、月營收年增43%",
-   "posMax": [
-    132,
-    264
-   ],
-   "prevClose": 590.0,
-   "openMin": 590.0,
-   "openMax": 607.0,
-   "openHi": 606.0,
-   "rank": 1
-  },
-  {
-   "market": "TPEX",
-   "symbol": "3147",
-   "name": "大綜",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 311.5,
-   "stopPrice": 298.0,
-   "targetPrice": 324.5,
-   "riskReward": 0.96,
-   "volumeRatio": 2.23,
-   "changePct": 9.01,
-   "turnoverYi": 6.79,
-   "amp5": 6.15,
-   "sector": "資訊服務",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長"
-   ],
-   "reason": "量2.2倍、成交6.8億、5日振幅6.1%、資訊服務同族群4檔發動、外資買超、月營收年增288%",
-   "posMax": [
-    313,
-    627
-   ],
-   "prevClose": 308.5,
-   "openMin": 308.5,
-   "openMax": 317.5,
-   "openHi": 311.0,
-   "rank": 2
-  },
-  {
-   "market": "TWSE",
-   "symbol": "6214",
-   "name": "精誠",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 192.5,
-   "stopPrice": 187.5,
-   "targetPrice": 197.0,
-   "riskReward": 0.9,
-   "volumeRatio": 2.23,
-   "changePct": 7.39,
-   "turnoverYi": 2.27,
-   "amp5": 3.42,
-   "sector": "資訊服務",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長"
-   ],
-   "reason": "量2.2倍、成交2.3億、5日振幅3.4%、資訊服務同族群4檔發動、外資買超、月營收年增36%",
-   "posMax": [
-    103,
-    205
-   ],
-   "prevClose": 189.0,
-   "openMin": 189.0,
-   "openMax": 194.5,
-   "openHi": 192.0,
-   "rank": 3
-  },
-  {
-   "market": "TWSE",
-   "symbol": "2610",
-   "name": "華航",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 22.5,
-   "stopPrice": 22.0,
-   "targetPrice": 22.95,
-   "riskReward": 0.9,
-   "volumeRatio": 2.36,
-   "changePct": 7.51,
-   "turnoverYi": 15.87,
-   "amp5": 3.17,
-   "sector": "航運業",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量2.4倍、成交15.9億、5日振幅3.2%、航運業同族群2檔發動、外資買超、投信買超、月營收年增28%",
-   "posMax": [
-    843,
-    1685
-   ],
-   "prevClose": 22.2,
-   "openMin": 22.2,
-   "openMax": 22.85,
-   "openHi": 22.45,
-   "rank": 4
-  },
-  {
-   "market": "TPEX",
-   "symbol": "6163",
-   "name": "華電網",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 40.95,
-   "stopPrice": 38.95,
-   "targetPrice": 42.9,
-   "riskReward": 0.97,
-   "volumeRatio": 2.42,
-   "changePct": 6.45,
-   "turnoverYi": 3.89,
-   "amp5": 6.86,
-   "sector": "資訊服務",
-   "tags": [
-    "族群帶頭",
-    "外資買超"
-   ],
-   "reason": "量2.4倍、成交3.9億、5日振幅6.9%、資訊服務同族群4檔發動、外資買超",
-   "posMax": [
-    192,
-    384
-   ],
-   "prevClose": 39.6,
-   "openMin": 39.6,
-   "openMax": 40.75,
-   "openHi": 40.75,
-   "rank": 5
-  },
-  {
-   "market": "TWSE",
-   "symbol": "1795",
-   "name": "美時",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 142.0,
-   "stopPrice": 133.5,
-   "targetPrice": 150.0,
-   "riskReward": 0.94,
-   "volumeRatio": 2.09,
-   "changePct": 7.34,
-   "turnoverYi": 11.83,
-   "amp5": 8.2,
-   "sector": "生技醫療",
-   "tags": [
-    "外資買超",
-    "營收成長"
-   ],
-   "reason": "量2.1倍、成交11.8億、5日振幅8.2%、外資買超、月營收年增185%",
-   "posMax": [
-    731,
-    1463
-   ],
-   "prevClose": 139.0,
-   "openMin": 139.0,
-   "openMax": 143.0,
-   "openHi": 141.5,
-   "rank": 6
-  },
-  {
-   "market": "TWSE",
-   "symbol": "3149",
-   "name": "正達",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 58.9,
-   "stopPrice": 56.7,
-   "targetPrice": 61.0,
-   "riskReward": 0.95,
-   "volumeRatio": 2.06,
-   "changePct": 9.91,
-   "turnoverYi": 3.31,
-   "amp5": 5.21,
-   "sector": "光電",
-   "tags": [
-    "外資買超",
-    "昨日漲停"
-   ],
-   "reason": "量2.1倍、成交3.3億、5日振幅5.2%、外資買超、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    193,
-    386
-   ],
-   "prevClose": 58.8,
-   "openMin": 58.8,
-   "openMax": 60.5,
-   "openHi": 58.8,
-   "rank": 7
-  }
+ "warnings": [
+  "大盤預估偏空（-67），今天不做多：強偏空不做多，做多候選全數取消（7 檔）"
  ],
+ "picks": [],
  "shorts": [],
  "gap": {
   "rules": {
@@ -269,5 +62,22 @@
    "asof": "2026-12-14"
   }
  },
- "outlookFilter": null
+ "outlookFilter": {
+  "score": -67.1,
+  "label": "偏空",
+  "cap": 0,
+  "before": 7,
+  "after": 0,
+  "mode": "rank",
+  "kept": [],
+  "cut": [
+   "6870",
+   "3147",
+   "6214",
+   "2610",
+   "6163",
+   "1795",
+   "3149"
+  ]
+ }
 }
