@@ -606,31 +606,65 @@ class TIntradayPick(unittest.TestCase):
         lc = live.live_cfg({})
         mon = live.Monitor({}, lc)
         mon.uinfo = {"A": {"avgVal": 1e9, "name": "甲"}, "B": {"avgVal": 1e9, "name": "乙", "dt": True},
-                     "C": {"avgVal": 1e9, "name": "丙", "x": True}, "D": {"avgVal": 1e9, "name": "丁"}}
+                     "C": {"avgVal": 1e9, "name": "丙", "x": True}, "D": {"avgVal": 1e9, "name": "丁"},
+                     "E": {"avgVal": 1e9, "name": "戊"}}
         # 平均每 5 分鐘成交值 = 10 億 ÷ 54 ≈ 1852 萬；量比 3 ≈ 5556 萬 ≈ 530 張 × 105
         bk = lambda b, a: {"bid": [[b, 1]], "ask": [[a, 1]]}
         t0 = datetime(2026, 12, 14, 10, 0, tzinfo=TZ).timestamp()
-        def run(code, rows, z0=105.0, y=100.0, o=101.0):
+        clock = {"i": 0}
+        def run(code, rows, y=100.0, o=101.0):
             out = None
-            for i, (v, z, b, a) in enumerate(rows):
-                out = mon.pick({"code": code, "z": z, "y": y, "o": o, "v": v, "book": bk(b, a)}, t0 + 60 * i)
+            for v, z, b, a in rows:   # 最高／最低跟著成交價走（z 創高就是剛創新高）
+                st = mon.ustate.get(code, {}).get("pk") or {}
+                h, l = max(z, st.get("h") or z), min(z, st.get("l") or z)
+                out = mon.pick({"code": code, "z": z, "y": y, "o": o, "h": h, "l": l, "v": v, "book": bk(b, a)}, t0 + 60 * clock["i"])
+                clock["i"] += 1
             return out
-        # 外盤（成交價 ≥ 上一輪委賣）為主、量比夠 → 強
+        # 外盤（成交價 ≥ 上一輪委賣）為主、量比夠、剛創新高 → 強
         self.assertIsNone(run("A", [(1000, 104.9, 104.9, 105.0), (1200, 105.0, 104.9, 105.0)]))   # 量比不夠
-        k, text = run("A", [(1500, 105.0, 104.9, 105.0), (1900, 105.0, 104.9, 105.0)])
-        self.assertEqual(k, "long"); self.assertIn("A 甲", text); self.assertIn("量比", text); self.assertIn("主動買", text)
-        self.assertIsNone(run("A", [(2500, 105.0, 104.9, 105.0)]))                                 # 每檔每天一次
-        # 內盤為主、跌、在開盤之下、可當沖 → 弱
-        k, _ = run("B", [(1000, 95.1, 95.0, 95.1), (1300, 95.0, 95.0, 95.1), (1700, 95.0, 95.0, 95.1)], o=99.0)
+        k, text = run("A", [(1500, 105.1, 105.0, 105.1), (1900, 105.2, 105.1, 105.2)])
+        self.assertEqual(k, "long"); self.assertIn("A 甲", text); self.assertIn("剛創新高", text); self.assertIn("均量", text)
+        self.assertIsNone(run("A", [(2500, 105.3, 105.2, 105.3)]))                                 # 每檔每天一次
+        # 內盤為主、跌、剛破新低、在開盤之下、可當沖 → 弱
+        k, _ = run("B", [(1000, 95.1, 95.0, 95.1), (1300, 95.0, 94.9, 95.0), (1700, 94.9, 94.8, 94.9)], o=99.0)
         self.assertEqual(k, "short")
-        self.assertIsNone(run("C", [(1000, 105.0, 104.9, 105.0), (1500, 105.0, 104.9, 105.0), (2000, 105.0, 104.9, 105.0)]))  # 排除股
-        # 量大但買賣各半（外盤／內盤交錯）→ 不發
-        self.assertIsNone(run("D", [(1000, 105.0, 104.9, 105.0), (1400, 105.0, 104.9, 105.0), (1800, 104.9, 104.9, 105.0)]))
-        early = datetime(2026, 12, 14, 9, 5, tzinfo=TZ).timestamp()
-        m2 = live.Monitor({}, lc); m2.uinfo = mon.uinfo
-        for i, v in enumerate((1000, 1500, 2000)):
-            r = m2.pick({"code": "A", "z": 105.0, "y": 100.0, "o": 101.0, "v": v, "book": bk(104.9, 105.0)}, early + 30 * i)
-        self.assertIsNone(r)                                                                         # 09:10 前不發
+        self.assertIsNone(run("C", [(1000, 105.0, 104.9, 105.0), (1500, 105.1, 105.0, 105.1), (2000, 105.2, 105.1, 105.2)]))  # 排除股
+        # 量大但買賣各半 → 不發
+        self.assertIsNone(run("D", [(1000, 105.0, 104.9, 105.0), (1400, 105.1, 104.9, 105.0), (1800, 104.9, 104.9, 105.0)]))
+        # 量大、主動買，但沒有創新高（早就在高點）→ 不發
+        mon.ustate["E"] = {"pk": {"v": 900, "z": 105.0, "ts": t0 + 60 * clock["i"] - 60, "h": 106.0, "l": 100.0, "bb": 104.9, "ba": 105.0}}
+        self.assertIsNone(run("E", [(1300, 105.0, 104.9, 105.0), (1700, 105.0, 104.9, 105.0)]))
+        # 同時段基準：該時段平常量很大 → 量比不夠就不發
+        m2 = live.Monitor({}, lc); m2.uinfo = {"A": {"avgVal": 1e9}}; m2.prof = {"A": [5000.0] * 271}
+        mon, clock["i"] = m2, 0
+        self.assertIsNone(run("A", [(1000, 105.0, 104.9, 105.0), (1500, 105.1, 105.0, 105.1), (1900, 105.2, 105.1, 105.2)]))
+        mon = m2 = None
+        mon = live.Monitor({}, lc); mon.uinfo = {"A": {"avgVal": 1e9}, "B": {"avgVal": 1e9, "dt": True}}; mon.prof = {"A": [200.0] * 271}
+        clock["i"] = 0
+        k, text = run("A", [(1000, 105.0, 104.9, 105.0), (1500, 105.1, 105.0, 105.1), (1900, 105.2, 105.1, 105.2)])
+        self.assertEqual(k, "long"); self.assertIn("同時段", text)
+        run("B", [(1000, 95.1, 95.0, 95.1), (1300, 95.0, 94.9, 95.0), (1700, 94.9, 94.8, 94.9)], o=99.0)
         mon.quotes = {"A": {"p": 106.0}, "B": {"p": 94.0}}
         ev = mon.flow_eval("pick")
         self.assertEqual(ev["long"]["n"], 1); self.assertEqual(ev["short"]["n"], 1)
+
+
+class TProfiles(unittest.TestCase):
+    def test_load_profiles_same_time(self):
+        import gzip, os, tempfile
+        old = live.MIN_DIR
+        with tempfile.TemporaryDirectory() as td:
+            live.MIN_DIR = td
+            try:
+                for d, k in (("2026-12-10", 1), ("2026-12-11", 3), ("2026-12-14", 100)):
+                    # 每分鐘成交 k 張（09:00～13:30）；12/14 是今天，不採用
+                    rows = [[f"{9 + m // 60:02d}{m % 60:02d}", 10.0, k * (m + 1)] for m in range(271)]
+                    with gzip.open(os.path.join(td, f"{d}.json.gz"), "wt", encoding="utf-8") as f:
+                        json.dump({"A": rows, "B": rows[:20]}, f)
+                p = live.load_profiles("2026-12-14")
+            finally:
+                live.MIN_DIR = old
+        self.assertNotIn("B", p)                       # 分鐘數不足（收盤後才啟動）的不採用
+        self.assertAlmostEqual(p["A"][60], 10.0)       # 5 分鐘：(1×5 + 3×5) / 2 天
+        self.assertIsNone(p["A"][2])
+

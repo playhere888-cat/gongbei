@@ -1,0 +1,24 @@
+import json
+import os
+
+from dt import signals
+
+
+def test_signals_board(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs("data/flow"); os.makedirs("data/reviews")
+    json.dump({"events": [{"type": "pick", "side": "long", "t": "09:40:00", "ret": 1.2},
+                          {"type": "pick", "side": "long", "t": "11:10:00", "ret": -0.8},
+                          {"type": "flow", "side": "short", "t": "10:05:00", "ret": 0.5},
+                          {"type": "big", "side": "long", "t": "10:05:00", "ret": 9.9}]}, open("data/flow/2026-12-15.json", "w"))
+    json.dump({"gapMode": "exhaust", "longs": [{"netPct": -1.5}, {"result": "miss"}], "gapShorts": [{"netPct": 2.0}]},
+              open("data/reviews/2026-12-15.json", "w"))
+    json.dump({"gapMode": "open", "gapShorts": [{"netPct": -3.0}]}, open("data/reviews/2026-12-14.json", "w"))
+    out = signals.build("docs")
+    g = {(x["kind"], x["side"]): x for x in out["groups"]}
+    assert set(g) == {("long", "long"), ("gap", "short"), ("pick", "long"), ("flow", "short")}   # 舊開盤跳空、大額成交不算
+    p = g[("pick", "long")]["all"]
+    assert p["n"] == 2 and p["win"] == 50 and p["avg"] == 0.2 and p["pf"] == 1.5
+    assert g[("pick", "long")]["byTime"][0]["n"] == 1 and g[("pick", "long")]["byTime"][2]["n"] == 1
+    assert g[("gap", "short")]["all"]["avg"] == 2.0 and g[("long", "long")]["all"]["n"] == 1
+    assert json.load(open("docs/data/signals.json"))["days"] == 1

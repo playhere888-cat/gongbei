@@ -59,7 +59,7 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # 盤中選股訊號（量比＋主動買賣比，收錄清單、約每分鐘一輪）：09:10～12:30，近 5 分鐘量比 ≥ pick_ratio、
                 # 主動買（外盤）占 ≥ pick_share、漲 1%～8%、在開盤價之上 → 強；主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次。
                 "pick": True, "pick_start_min": 10, "pick_end_min": 210, "pick_pct_min": 1.0, "pick_pct_max": 8.0,
-                "pick_ratio": 3.0, "pick_share": 0.65, "pick_win_sec": 300, "pick_max_lines": 8,
+                "pick_ratio": 3.0, "pick_share": 0.65, "pick_win_sec": 300, "pick_event": True, "pick_max_lines": 8,
                 "watch": [], "near_pct": 0.5, "price_alerts": [], "max_failures": 20, "report_every_min": 30}
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
       "Accept-Language": "zh-TW,zh;q=0.9", "Referer": "https://mis.twse.com.tw/stock/index?lang=zhHant"}
@@ -107,6 +107,7 @@ class Monitor:
         self.fut_ticks = []                    # 台指期 1 分 K：[HHMM, 價, 量]
         self._fut_vol = 0                      # 上一筆累計量（算每分鐘量用）
         self.quotes = {}                       # 即時股價（監控名單＋網站收錄全清單）：{code: {p, chg, o, h, l, v, t}}
+        self.prof = {}                         # 同時段量能基準 {code: [每分鐘前 5 分鐘平均量（張）]}（load_profiles）
 
     def feed_quote(self, q):
         """只記錄即時報價（網站顯示用），不觸發通知。"""
@@ -162,53 +163,62 @@ class Monitor:
                       f"{round(dt)}秒成交 {val / 1e8:.2f} 億（門檻 {thr * dt / 60 / 1e8:.2f} 億）")
 
     def pick(self, q, now_ts):
-        """盤中選股訊號（量比＋主動買賣比，ezquant 的「量比 ≥ 3 是戰場，跟主動力量強的那邊」）：
+        """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
         每輪（約 1 分鐘）把成交量增量依上一輪最佳買賣價分成外盤（主動買）／內盤（主動賣）；
-        量比＝近 5 分鐘成交值 ÷ 近 5 日平均每 5 分鐘成交值（均成交值 ÷ 54）。
-        量比 ≥ pick_ratio 且主動買占 ≥ pick_share、漲 pick_pct_min～pick_pct_max、在開盤價之上 → 強；
-        主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次（未回測，收盤後自動算到收盤的結果）。"""
+        量比＝近 5 分鐘成交量 ÷ 近 5 日「同一時段」5 分鐘平均量（load_profiles；沒有就用近 5 日均成交值 ÷ 54）。
+        強：量比 ≥ pick_ratio、主動買占 ≥ pick_share、漲 pick_pct_min～pick_pct_max、在開盤價之上，
+            而且這一輪「剛創當日新高」（pick_event；不是早就在高點附近）；
+        弱：對稱（剛破當日新低、可當沖）。每檔每天一次（未回測，收盤後自動算到收盤的結果）。"""
         lc, code, z, y = self.lc, q.get("code"), q.get("z"), q.get("y")
         if not lc.get("pick") or not code or not z or not y or q.get("est") or not q.get("v"):
             return None
         u = self.ustate.setdefault(code, {})
         bk = q.get("book") or {}
-        cur = {"v": q["v"], "z": z, "ts": now_ts,
+        cur = {"v": q["v"], "z": z, "ts": now_ts, "h": q.get("h"), "l": q.get("l"),
                "bb": bk["bid"][0][0] if bk.get("bid") and bk["bid"][0][0] else None,
                "ba": bk["ask"][0][0] if bk.get("ask") and bk["ask"][0][0] else None}
         prev, u["pk"] = u.get("pk"), cur
         ab = u.setdefault("ab", [])
         if prev and q["v"] > prev["v"] and now_ts - prev["ts"] <= 150:
-            ab.append((now_ts, (q["v"] - prev["v"]) * 1000 * z, self._side(z, prev)))
+            ab.append((now_ts, q["v"] - prev["v"], (q["v"] - prev["v"]) * 1000 * z, self._side(z, prev)))
         win = lc["pick_win_sec"]
         while ab and ab[0][0] <= now_ts - win:
             ab.pop(0)
         mins = self._mins(now_ts)
         info = self.uinfo.get(code) or {}
         if (not lc["pick_start_min"] <= mins < lc["pick_end_min"] or info.get("x") or u.get("picked")
-                or not info.get("avgVal") or not q.get("o") or len(ab) < 2):
+                or not q.get("o") or len(ab) < 2 or not prev):
             return None
-        tot = sum(a[1] for a in ab)
-        ratio = tot / (info["avgVal"] / (270 * 60 / win))
+        base = (self.prof.get(code) or [None] * 271)[min(270, max(0, int(mins)))]
+        if base:
+            ratio, basis = sum(a[1] for a in ab) / base, "同時段"
+        elif info.get("avgVal"):
+            ratio, basis = sum(a[2] for a in ab) / (info["avgVal"] / (270 * 60 / win)), "均量"
+        else:
+            return None
         if ratio < lc["pick_ratio"]:
             return None
-        buy, sell = sum(a[1] for a in ab if a[2] > 0), sum(a[1] for a in ab if a[2] < 0)
+        buy, sell = sum(a[2] for a in ab if a[3] > 0), sum(a[2] for a in ab if a[3] < 0)
         if buy + sell <= 0:
             return None
         share = buy / (buy + sell)
         pct, o = (z - y) / y * 100, q["o"]
-        if share >= lc["pick_share"] and lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o:
+        ev = lc.get("pick_event", True)
+        new_hi = bool(q.get("h") and prev.get("h") and q["h"] > prev["h"] and z >= q["h"] * 0.997)
+        new_lo = bool(q.get("l") and prev.get("l") and q["l"] < prev["l"] and z <= q["l"] * 1.003)
+        if share >= lc["pick_share"] and lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o and (new_hi or not ev):
             kind, sh = "long", share
         elif (1 - share) >= lc["pick_share"] and -lc["pick_pct_max"] <= pct <= -lc["pick_pct_min"] and z < o \
-                and info.get("dt", True) and not info.get("dts"):
+                and (new_lo or not ev) and info.get("dt", True) and not info.get("dts"):
             kind, sh = "short", 1 - share
         else:
             return None
         u["picked"] = True
         name = q.get("name") or info.get("name") or ""
         self._event(now_ts, type="pick", code=code, name=name, side=kind, z=z, pct=round(pct, 2),
-                    ratio=round(ratio, 1), share=round(sh * 100))
+                    ratio=round(ratio, 1), share=round(sh * 100), basis=basis)
         return (kind, f"{'🟥強' if kind == 'long' else '🟩弱'} {code} {name} {z:g}（{pct:+.1f}%）"
-                      f"量比 {ratio:.1f}、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
+                      f"{'剛創新高' if kind == 'long' else '剛破新低'}，量比 {ratio:.1f}（{basis}）、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
 
     def flow_eval(self, etype="flow"):
         """收盤後：每則大單（或盤中選股）訊號從訊號價到最後成交價的報酬（多：收/訊號−1；空：訊號/收−1），扣約 flow_cost_pct 成本。"""
@@ -774,6 +784,36 @@ def save_minutes(mon, day, run=None, keep=120):
         return None
 
 
+def load_profiles(today, days=5, win=5, min_bars=150):
+    """同時段量能基準：最近 days 個交易日的 1 分 K（data/minutes），每檔每分鐘「前 win 分鐘成交量（張）」的平均。
+    回傳 {代號: [第 0～270 分鐘的平均量（張）或 None]}。盤中量呈 U 型（開盤、收盤大，中午小），比全天平均準。
+    分鐘數不足 min_bars 的日子（例如收盤後才啟動的監控）不採用。"""
+    import gzip
+    if not os.path.isdir(MIN_DIR):
+        return {}
+    files = sorted(f for f in os.listdir(MIN_DIR) if f.endswith(".json.gz") and f[:10] < today)[-days:]
+    acc = {}
+    for f in files:
+        try:
+            with gzip.open(os.path.join(MIN_DIR, f), "rt", encoding="utf-8") as fh:
+                bars = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        for code, rows in bars.items():
+            if len(rows) < min_bars:
+                continue
+            cum, last, j = [0.0] * 271, 0.0, 0
+            pts = sorted((int(r[0][:2]) * 60 + int(r[0][2:]) - 540, r[-1]) for r in rows if r and r[-1] is not None)
+            for m in range(271):
+                while j < len(pts) and pts[j][0] <= m:
+                    last = max(last, float(pts[j][1])); j += 1
+                cum[m] = last
+            a = acc.setdefault(code, [[0.0, 0] for _ in range(271)])
+            for m in range(win, 271):
+                a[m][0] += cum[m] - cum[m - win]; a[m][1] += 1
+    return {c: [(x[0] / x[1] if x[1] >= 2 and x[0] > 0 else None) for x in a] for c, a in acc.items()}
+
+
 FLOW_DIR = os.path.join("data", "flow")
 
 
@@ -1121,6 +1161,12 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                         "dts": (s.get("e") or {}).get("dts", False),
                                         "avgVal": sum(t5) / len(t5) * 1e6 if t5 else None}   # t：成交值（百萬元）
         uni_chunks = [_codes[i:i + 40] for i in range(0, len(_codes), 40)]
+        try:
+            mon.prof = load_profiles(today.strftime("%Y-%m-%d"), win=lc["pick_win_sec"] // 60)
+            run.note(f"同時段量能基準：{len(mon.prof)} 檔（近 5 日 1 分 K；沒有的用近 5 日均量 ÷ 54）")
+        except Exception as ex:  # noqa: BLE001
+            mon.prof = {}
+            run.note(f"同時段量能基準讀取失敗：{ex!r}"[:200])
     except Exception:  # noqa: BLE001  拿不到清單就只供應監控名單的即時價
         uni_chunks = []
     if now_fn() < start:
@@ -1313,7 +1359,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["alerts"] += 1
                     stats["picks"] = stats.get("picks", 0) + len(ups)
                     n = lc["pick_max_lines"]
-                    text = ("📈 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
+                    text = ("📈 盤中選股訊號（剛創新高／破新低＋量比 ≥ 3＋主動買賣一面倒，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
                             + (f"\n…另 {len(ups) - n} 檔見網站" if len(ups) > n else ""))
                     dc_send(text, stats)
                     print("🔔", text)

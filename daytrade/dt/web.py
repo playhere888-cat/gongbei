@@ -113,6 +113,12 @@ def build_web(run, cfg, out_dir="docs"):
             st.info("盤後檢討", [d["date"] for d in rv["days"][:5]])
         except Exception as ex:  # noqa: BLE001
             st.warn(f"盤後檢討產生失敗：{ex!r}"[:300])
+        try:  # 訊號績效看板（大單、盤中選股、做多候選、竭盡缺口做空的累積勝率與期望值）
+            from . import signals
+            sg = signals.build(out_dir)
+            st.info("訊號績效", f"{sg['days']} 天、{len(sg['groups'])} 組")
+        except Exception as ex:  # noqa: BLE001
+            st.warn(f"訊號績效產生失敗：{ex!r}"[:300])
         with open(os.path.join(out_dir, "app.js"), "w", encoding="utf-8") as f:
             f.write(APP_JS)
         # 首頁與查詢頁合併成同一個網頁 index.html；explore.html 只是舊連結的轉址頁。
@@ -863,7 +869,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = DT;
 // ====================== 以下為畫面（只在瀏覽器執行） ======================
 if (typeof document === "undefined" || !document.getElementById("app")) return;
 
-var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, OPT = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
+var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, OPT = null, SIG = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
 var state = {tab: "picks", rules: [], sortKey: "turnover", sortDir: -1, text: "", picker: false, open: {}};
 
 function h(tag, attrs) {
@@ -913,13 +919,15 @@ async function init() {
                                  fetch("picks.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/live_events.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/review.json", {cache: "no-cache"}).catch(function () { return null; }),
-                                 fetch("data/optimize.json", {cache: "no-cache"}).catch(function () { return null; })]);
+                                 fetch("data/optimize.json", {cache: "no-cache"}).catch(function () { return null; }),
+                                 fetch("data/signals.json", {cache: "no-cache"}).catch(function () { return null; })]);
     if (!res[0].ok) throw new Error("data/market.json HTTP " + res[0].status);
     MARKET = await res[0].json();
     try { PICKS = res[1] && res[1].ok ? await res[1].json() : null; } catch (e) { PICKS = null; }   // picks 壞了只影響候選頁，不要拖垮全站
     try { LIVE = res[2] && res[2].ok ? await res[2].json() : null; } catch (e) { LIVE = null; }
     try { REVIEW = res[3] && res[3].ok ? await res[3].json() : null; } catch (e) { REVIEW = null; }
     try { OPT = res[4] && res[4].ok ? await res[4].json() : null; } catch (e) { OPT = null; }
+    try { SIG = res[5] && res[5].ok ? await res[5].json() : null; } catch (e) { SIG = null; }
   } catch (e) {
     app.textContent = "資料載入失敗：" + e.message + "。請到 GitHub Actions 執行 backfill 或 snapshot 產生資料。";
     return;
@@ -1452,7 +1460,7 @@ function ovFlow(box, kind) {
       h("span", {}, "@" + e.z + " ", h("span", {class: cls(e.pct)}, fp(e.pct)), h("span", {class: "meta"}, isPick ? (e.ratio != null ? " 量比 " + fmt1(e.ratio) + "・主動" + (e.side === "long" ? "買 " : "賣 ") + e.share + "%" : " 量 " + fmt1(e.pace) + " 倍") : " " + fmt1(e.val / 1e8) + " 億")),
       e.ret != null ? h("span", {class: cls(e.ret)}, "收盤 " + fp(e.ret)) : null));
   });
-  if (isPick) c.appendChild(h("p", {class: "note"}, "09:10～12:30 全市場收錄股約每分鐘掃一次：量比（近 5 分鐘成交值 ÷ 近 5 日平均每 5 分鐘成交值）≥ 3，且主動買（外盤）占 ≥ 65%、漲 1%～8%、在開盤價之上＝強；主動賣占 ≥ 65%、跌幅對稱、在開盤價之下、可當沖＝弱。內外盤用上一輪最佳買賣價粗分。每檔每天只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估。"));
+  if (isPick) c.appendChild(h("p", {class: "note"}, "09:10～12:30 全市場收錄股約每分鐘掃一次：這一分鐘剛創當日新高、量比（近 5 分鐘成交量 ÷ 近 5 日同一時段的平均，沒有就用全天平均）≥ 3、主動買（外盤）占 ≥ 65%、漲 1%～8%、在開盤價之上＝強；剛破當日新低、主動賣占 ≥ 65%、跌幅對稱、在開盤價之下、可當沖＝弱。內外盤用上一輪最佳買賣價粗分。每檔每天只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估。"));
   else c.appendChild(h("p", {class: "note"}, "全市場收錄股約每分鐘掃一次：一分鐘內成交值 ≥ 近5日均成交值 5%（3000 萬～5 億），外盤成交、漲 1%～7.5%、在開盤價之上＝多；內盤、跌 1%～7.5%、在開盤價之下＝空。09:05～13:00，同一檔 30 分鐘內只報一次。尚未回測，收盤後的「到收盤報酬」已扣約 0.35% 成本，累積後再評估要不要用。"));
   box.appendChild(c);
 }
@@ -2413,6 +2421,7 @@ function renderPicks() {
     box.appendChild(gapBox());
     box.appendChild(h("p", {class: "note"}, "點一檔看 K 線與進場條件；切到「詳細」看入選理由。"));
     box.appendChild(reviewBox());
+    box.appendChild(sigBox());
     box.appendChild(rulesBox());
     return box;
   }
@@ -2431,6 +2440,7 @@ function renderPicks() {
   PICKS.picks.forEach(function (x) { box.appendChild(pickCard(x, "long")); });
   box.appendChild(gapBox());
   box.appendChild(reviewBox());
+  box.appendChild(sigBox());
   box.appendChild(rulesBox());
   return box;
 }
@@ -2452,6 +2462,30 @@ function gapBox() {
   });
   box.appendChild(h("div", {class: "wrap"}, t));
   return box;
+}
+
+// ---------- 訊號績效看板（累積勝率、期望值） ----------
+function sigBox() {
+  if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");
+  var cell = function (x) {
+    if (!x || !x.n) return h("td", {}, "—");
+    return h("td", {}, h("b", {class: cls(x.avg)}, fp(x.avg)), h("div", {class: "tag"}, x.n + " 筆・勝率 " + x.win + "%" + (x.pf != null ? "・PF " + f2(x.pf) : "")));
+  };
+  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "訊號"), h("th", {}, "近 " + SIG.recent + " 日"), h("th", {}, "全部（" + SIG.days + " 日）"), h("th", {}, "平均賺／賠")));
+  SIG.groups.forEach(function (g) {
+    t.appendChild(h("tr", {}, h("td", {}, g.label, g.kind === "gap" || g.kind === "long" ? null : h("div", {class: "tag"}, g.side === "short" ? "空" : "多")), cell(g.recent), cell(g.all),
+      h("td", {}, g.all.n ? h("span", {}, h("span", {class: "up"}, fp(g.all.avgWin)), " ／ ", h("span", {class: "down"}, fp(g.all.avgLoss))) : "—")));
+  });
+  var tt = null, rows = SIG.groups.filter(function (g) { return g.byTime; });
+  if (rows.length) {
+    tt = h("table", {class: "tbl picks"}, h("tr", {}, [h("th", {}, "時段")].concat(rows.map(function (g) { return h("th", {}, g.label + (g.side === "short" ? "空" : "多")); }))));
+    rows[0].byTime.forEach(function (b, i) {
+      tt.appendChild(h("tr", {}, [h("td", {}, b.from + "～" + (b.to === "13:31" ? "13:30" : b.to))].concat(rows.map(function (g) { return cell(g.byTime[i]); }))));
+    });
+  }
+  return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")),
+    h("div", {style: "padding:4px 12px 10px"}, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
+      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）。筆數少時參考價值低。")));
 }
 
 // ---------- 策略優化（每晚回測） ----------
