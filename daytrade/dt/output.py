@@ -101,8 +101,17 @@ def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outl
     g = (result or {}).get("gap") if not reason else None
     if g and g["rules"].get("short_enabled", True):
         r = g["rules"]
-        L.append(f"🎯 **開盤跳空做空**｜09:00 開盤後推播：開盤漲 {r['short_min']:g}%～{r['short_max']:g}% → 開盤賣、收盤買回"
-                 f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；3 年回測每筆約 −0.6%）")
+        reg = g.get("regime") or {}
+        if r.get("short_mode") == "exhaust":
+            if reg.get("label") in (r.get("skip_regimes") or []):
+                L.append(f"🎯 **竭盡缺口做空**｜大盤{reg['label']}（離 20 日線 {reg.get('dist', 0):+.1f}%），今天暫停")
+            else:
+                L.append(f"🎯 **竭盡缺口做空**｜昨漲停、開高 {r['short_min']:g}%～{r['short_max']:g}%，盤中跌回昨收就推播放空、收盤買回"
+                         f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；大盤{reg.get('label', '—')}；"
+                         f"3 年回測非多頭行情每筆約 +1.1%、勝率 61%）")
+        else:
+            L.append(f"🎯 **開盤跳空做空**｜09:00 開盤後推播：開盤漲 {r['short_min']:g}%～{r['short_max']:g}% → 開盤賣、收盤買回"
+                     f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；3 年回測每筆約 −0.6%）")
     if reason or not (result and result["picks"]):
         L.append("今天資料不足、暫不出候選。" if reason else "今天沒有任何一檔通過全部條件。")
         if reason:

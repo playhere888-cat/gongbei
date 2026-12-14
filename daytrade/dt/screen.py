@@ -324,10 +324,11 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
     shorts = run_screen_short(cfg, snaps, excl, sectors, trade_date, ext) if short_cfg(cfg)["enabled"] else None
     return {"picks": picks, "funnel": funnel, "evals": evals, "latest_date": latest["date"],
             "universe": len(evals), "cluster": dict(cluster), "shorts": shorts,
-            "gap": gap_universe(cfg, snaps, excl, ext)}
+            "gap": gap_universe(cfg, snaps, excl, ext, trade_date)}
 
 
-GAP_DEFAULT = {"enabled": True, "long_enabled": False, "long_gap": -7.0, "long_floor": -9.5, "short_enabled": True, "short_min": 7.0, "short_max": 9.5,
+GAP_DEFAULT = {"enabled": True, "long_enabled": False, "long_gap": -7.0, "long_floor": -9.5, "short_enabled": True, "short_mode": "exhaust", "short_min": 5.0, "short_max": 9.5,
+               "skip_regimes": ["多頭趨勢"],
                "price_min": 10.0, "value20_min": 200000000, "max_per_side": 5}
 
 
@@ -335,19 +336,24 @@ def gap_cfg(cfg):
     return {**GAP_DEFAULT, **(cfg or {}).get("gap", {})}
 
 
-def gap_universe(cfg, snaps, excl=None, ext=None):
-    """開盤跳空做空的候選池：開盤價要到 09:00 才知道，盤前只列出流動性夠、可當沖的股票與門檻。
-    開盤比昨收跌 7%～9.5%（開在跌停的不做：常整天鎖死、收盤賣不掉）→ 開盤買、收盤賣。
-    做空：開盤漲 7%～9.5% → 開盤賣、收盤買回（3 年回測悲觀每筆約 −0.6%：收盤常鎖漲停買不回）。
-    開盤跌 7%～9.5% 買進預設停用（long_enabled；做多用舊候選名單）。"""
+def gap_universe(cfg, snaps, excl=None, ext=None, trade_date=None):
+    """竭盡缺口做空的候選池（盤前）：昨天收漲停、流動性夠、可當沖先賣的股票。
+    盤中：開盤漲 5%～9.5% 的「上膛」，之後跌回昨收（補掉缺口）就在昨收放空、收盤買回。
+    大盤多頭趨勢（regime.py）暫停：竭盡／均值回歸在單邊趨勢會被軋。
+    3 年回測（只在非多頭）：161 筆、勝率 61%、平均每筆 +1.12%，每年都正。"""
+    from .regime import regime_for
     gc = gap_cfg(cfg)
     if not gc["enabled"] or not snaps:
         return None
     latest, hist = snaps[-1], snaps[-21:-1]
+    exhaust = gc.get("short_mode") == "exhaust" and not gc.get("long_enabled")
     uni = []
     for code, q in latest["quotes"].items():
         c = q.get("close")
         if not c or c < gc["price_min"] or excluded_by(excl or {}, code):
+            continue
+        lu = prev_limit_up(q)
+        if exhaust and not lu:
             continue
         vals = [s["quotes"][code].get("value") or 0 for s in hist if code in s["quotes"]] + [q.get("value") or 0]
         if len(vals) < 10 or sum(vals) / len(vals) < gc["value20_min"]:
@@ -356,10 +362,47 @@ def gap_universe(cfg, snaps, excl=None, ext=None):
         if not dt_check(e)[1]:
             continue
         uni.append({"symbol": code, "name": q["name"], "market": q["market"], "prevClose": c,
-                    "canShort": dt_check(e, short=True)[1]})
+                    "canShort": dt_check(e, short=True)[1], "prevLimitUp": lu})
     uni.sort(key=lambda x: x["symbol"])
-    return {"rules": {k: gc[k] for k in ("long_enabled", "long_gap", "long_floor", "short_enabled", "short_min", "short_max", "max_per_side")},
-            "universe": uni}
+    out = {"rules": {k: gc.get(k) for k in ("long_enabled", "long_gap", "long_floor", "short_enabled", "short_mode",
+                                             "short_min", "short_max", "max_per_side", "skip_regimes")},
+           "universe": uni}
+    if trade_date:
+        try:
+            out["regime"] = regime_for(trade_date)
+        except Exception:  # noqa: BLE001  行情判斷失敗不擋選股
+            out["regime"] = None
+    return out
+
+
+def prev_limit_up(q):
+    """這天收漲停（收盤 ≥ 昨收×1.094 且收在最高）。"""
+    c, ch, hi = q.get("close"), q.get("change"), q.get("high")
+    if not c or ch is None:
+        return False
+    pc = c - ch
+    return pc > 0 and c >= pc * 1.094 and (hi is None or c >= hi)
+
+
+def gap_active(gap):
+    """行情不在暫停清單才做（例如多頭趨勢暫停竭盡缺口做空）。"""
+    reg = ((gap or {}).get("regime") or {}).get("label")
+    return reg not in ((gap or {}).get("rules") or {}).get("skip_regimes", [])
+
+
+def exhaust_armed(gap, quotes):
+    """開盤漲 short_min～short_max%、昨漲停、可先賣 → 上膛（等跌回昨收）。依跳空大小排序。"""
+    r = (gap or {}).get("rules") or {}
+    out = []
+    for u in (gap or {}).get("universe", []):
+        o = (quotes.get(u["symbol"]) or {}).get("open")
+        if not isinstance(o, (int, float)) or o <= 0 or not u.get("canShort", True) or not u.get("prevLimitUp", True):
+            continue
+        g = (o / u["prevClose"] - 1) * 100
+        if r.get("short_min", 5.0) <= g < r.get("short_max", 9.5):
+            out.append({**u, "open": o, "gap": round(g, 2), "side": "short"})
+    out.sort(key=lambda x: -x["gap"])
+    return out
 
 
 def gap_picks(gap, quotes):
@@ -377,10 +420,16 @@ def gap_picks(gap, quotes):
         if r.get("long_enabled", True) and r.get("long_floor", -100) < g <= r["long_gap"]:
             longs.append({**row, "side": "long"})
         elif r.get("short_enabled", True) and r["short_min"] <= g < r["short_max"] and u.get("canShort", True):
+            if r.get("short_mode") == "exhaust":   # 竭盡：昨漲停＋當天跌回昨收才算（日 K 用最低價判斷）
+                lo = (quotes.get(u["symbol"]) or {}).get("low")
+                if not u.get("prevLimitUp", True) or not isinstance(lo, (int, float)) or lo > u["prevClose"]:
+                    continue
             shorts.append({**row, "side": "short"})
     longs.sort(key=lambda x: x["gap"])
     shorts.sort(key=lambda x: -x["gap"])
     n = r["max_per_side"]
+    if not gap_active(gap):
+        shorts = []
     return longs[:n], shorts[:n]
 
 
