@@ -1,40 +1,9 @@
 {
  "tradeDate": "2026-12-15",
- "generatedAt": "2026-12-14T17:56:10+08:00",
+ "generatedAt": "2026-12-14T18:50:59+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
-  {
-   "market": "TPEX",
-   "symbol": "3564",
-   "name": "其陽",
-   "tradeDate": "2026-12-15",
-   "entryPrice": 66.2,
-   "stopPrice": 62.1,
-   "targetPrice": 70.2,
-   "riskReward": 0.98,
-   "volumeRatio": 2.29,
-   "changePct": 9.98,
-   "turnoverYi": 4.51,
-   "amp5": 8.77,
-   "sector": "通信網路",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量2.3倍、成交4.5億、5日振幅8.8%、通信網路同族群2檔發動、外資買超、月營收年增24%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    256,
-    512
-   ],
-   "prevClose": 66.1,
-   "openMin": 66.1,
-   "openMax": 68.0,
-   "openHi": 66.1,
-   "rank": 1
-  },
   {
    "market": "TPEX",
    "symbol": "6870",
@@ -63,7 +32,7 @@
    "openMin": 590.0,
    "openMax": 607.0,
    "openHi": 606.0,
-   "rank": 2
+   "rank": 1
   },
   {
    "market": "TPEX",
@@ -93,7 +62,7 @@
    "openMin": 308.5,
    "openMax": 317.5,
    "openHi": 311.0,
-   "rank": 3
+   "rank": 2
   },
   {
    "market": "TWSE",
@@ -123,7 +92,7 @@
    "openMin": 189.0,
    "openMax": 194.5,
    "openHi": 192.0,
-   "rank": 4
+   "rank": 3
   },
   {
    "market": "TWSE",
@@ -154,7 +123,7 @@
    "openMin": 22.2,
    "openMax": 22.85,
    "openHi": 22.45,
-   "rank": 5
+   "rank": 4
   },
   {
    "market": "TPEX",
@@ -183,7 +152,7 @@
    "openMin": 39.6,
    "openMax": 40.75,
    "openHi": 40.75,
-   "rank": 6
+   "rank": 5
   },
   {
    "market": "TWSE",
@@ -212,7 +181,7 @@
    "openMin": 139.0,
    "openMax": 143.0,
    "openHi": 141.5,
-   "rank": 7
+   "rank": 6
   },
   {
    "market": "TWSE",
@@ -241,7 +210,7 @@
    "openMin": 58.8,
    "openMax": 60.5,
    "openHi": 58.8,
-   "rank": 8
+   "rank": 7
   }
  ],
  "shorts": [],
@@ -289,14 +258,6 @@
     "name": "瑞祺電通",
     "market": "TWSE",
     "prevClose": 133.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7767",
-    "name": "仁大資訊",
-    "market": "TPEX",
-    "prevClose": 75.4,
     "canShort": true,
     "prevLimitUp": true
    }
