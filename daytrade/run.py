@@ -194,7 +194,38 @@ def cmd_afternoon(cfg, args):
         run.note(f"大盤預估暫定更新略過：{ex}")
     finish(run)
     import types
-    return cmd_screen(cfg, types.SimpleNamespace(date=None, no_notify=True, skip_if_done=False, next=True))
+    rc = cmd_screen(cfg, types.SimpleNamespace(date=None, no_notify=True, skip_if_done=False, next=True))
+    notify_overnight(cfg, td)
+    return rc
+
+
+def notify_overnight(cfg, td):
+    """收盤後名單一出來就推播（14:30 盤後定價截止前才推；每天一次）。"""
+    from dt import overnight
+    if not (cfg.get("overnight") or {}).get("notify", True):
+        return
+    now = datetime.now(TZ)
+    mark = os.path.join("data", "overnight_notified.json")
+    if td != now.date().isoformat() or (now.hour, now.minute) >= (14, 28) or _read_json(mark, {}).get("date") == td:
+        return
+    doc = _read_json(os.path.join(overnight.DIR, f"{td}.json"), None)
+    text = overnight.notify_text(doc)
+    if not text:
+        return
+    run = Run("overnight")
+
+    def _mark():
+        with open(mark, "w", encoding="utf-8") as f:
+            json.dump({"date": td}, f)
+    finish(run, text, on_sent=_mark)
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
 
 
 def cmd_screen(cfg, args):
