@@ -1,11 +1,160 @@
 {
- "tradeDate": "2026-12-15",
- "generatedAt": "2026-12-15T07:24:35+08:00",
+ "tradeDate": "2026-12-16",
+ "generatedAt": "2026-12-15T15:19:27+08:00",
  "reason": null,
  "warnings": [
-  "大盤預估偏空（-67），今天不做多：強偏空不做多，做多候選全數取消（7 檔）"
+  "法人資料未取得，法人加分停用"
  ],
- "picks": [],
+ "picks": [
+  {
+   "market": "TWSE",
+   "symbol": "6416",
+   "name": "瑞祺電通",
+   "tradeDate": "2026-12-16",
+   "entryPrice": 146.5,
+   "stopPrice": 137.5,
+   "targetPrice": 155.0,
+   "riskReward": 0.94,
+   "volumeRatio": 4.72,
+   "changePct": 9.77,
+   "turnoverYi": 22.08,
+   "amp5": 8.61,
+   "sector": "通信網路",
+   "tags": [
+    "族群帶頭",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量4.7倍、成交22.1億、5日振幅8.6%、通信網路同族群5檔發動、月營收年增62%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    770,
+    1540
+   ],
+   "prevClose": 146.0,
+   "openMin": 146.0,
+   "openMax": 150.0,
+   "openHi": 146.0,
+   "rank": 1
+  },
+  {
+   "market": "TPEX",
+   "symbol": "6697",
+   "name": "東捷資訊",
+   "tradeDate": "2026-12-16",
+   "entryPrice": 64.0,
+   "stopPrice": 59.8,
+   "targetPrice": 68.1,
+   "riskReward": 0.98,
+   "volumeRatio": 4.49,
+   "changePct": 9.98,
+   "turnoverYi": 8.14,
+   "amp5": 9.23,
+   "sector": "資訊服務",
+   "tags": [
+    "族群帶頭",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量4.5倍、成交8.1億、5日振幅9.2%、資訊服務同族群10檔發動、月營收年增23%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    300,
+    601
+   ],
+   "prevClose": 63.9,
+   "openMin": 63.9,
+   "openMax": 65.8,
+   "openHi": 63.9,
+   "rank": 2
+  },
+  {
+   "market": "TPEX",
+   "symbol": "7714",
+   "name": "創泓科技",
+   "tradeDate": "2026-12-16",
+   "entryPrice": 226.5,
+   "stopPrice": 209.5,
+   "targetPrice": 240.5,
+   "riskReward": 0.82,
+   "volumeRatio": 2.26,
+   "changePct": 3.79,
+   "turnoverYi": 13.65,
+   "amp5": 10.56,
+   "sector": "數位雲端",
+   "tags": [
+    "族群帶頭",
+    "營收成長"
+   ],
+   "reason": "量2.3倍、成交13.6億、5日振幅10.6%、數位雲端同族群3檔發動、月營收年增64%",
+   "posMax": [
+    735,
+    1471
+   ],
+   "prevClose": 219.0,
+   "openMin": 219.0,
+   "openMax": 225.5,
+   "openHi": 225.5,
+   "rank": 3
+  },
+  {
+   "market": "TWSE",
+   "symbol": "6614",
+   "name": "資拓宏宇",
+   "tradeDate": "2026-12-16",
+   "entryPrice": 67.6,
+   "stopPrice": 63.7,
+   "targetPrice": 71.4,
+   "riskReward": 0.97,
+   "volumeRatio": 2.26,
+   "changePct": 9.93,
+   "turnoverYi": 11.79,
+   "amp5": 8.15,
+   "sector": "數位雲端",
+   "tags": [
+    "族群帶頭",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量2.3倍、成交11.8億、5日振幅8.1%、數位雲端同族群3檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    622,
+    1244
+   ],
+   "prevClose": 67.5,
+   "openMin": 67.5,
+   "openMax": 69.5,
+   "openHi": 67.5,
+   "rank": 4
+  },
+  {
+   "market": "TPEX",
+   "symbol": "3147",
+   "name": "大綜",
+   "tradeDate": "2026-12-16",
+   "entryPrice": 336.5,
+   "stopPrice": 324.0,
+   "targetPrice": 348.5,
+   "riskReward": 0.96,
+   "volumeRatio": 3.66,
+   "changePct": 5.02,
+   "turnoverYi": 12.51,
+   "amp5": 5.28,
+   "sector": "資訊服務",
+   "tags": [
+    "族群帶頭",
+    "營收成長"
+   ],
+   "reason": "量3.7倍、成交12.5億、5日振幅5.3%、資訊服務同族群10檔發動、月營收年增288%",
+   "posMax": [
+    527,
+    1053
+   ],
+   "prevClose": 324.0,
+   "openMin": 324.0,
+   "openMax": 333.5,
+   "openHi": 333.5,
+   "rank": 5
+  }
+ ],
  "shorts": [],
  "gap": {
   "rules": {
@@ -23,10 +172,18 @@
   },
   "universe": [
    {
+    "symbol": "2374",
+    "name": "佳能",
+    "market": "TWSE",
+    "prevClose": 54.7,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
     "symbol": "2471",
     "name": "資通",
     "market": "TWSE",
-    "prevClose": 83.6,
+    "prevClose": 91.9,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -34,7 +191,15 @@
     "symbol": "3149",
     "name": "正達",
     "market": "TWSE",
-    "prevClose": 58.8,
+    "prevClose": 64.6,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "5314",
+    "name": "世紀*",
+    "market": "TPEX",
+    "prevClose": 21.75,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -42,7 +207,7 @@
     "symbol": "6221",
     "name": "晉泰",
     "market": "TPEX",
-    "prevClose": 45.55,
+    "prevClose": 50.1,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -50,34 +215,57 @@
     "symbol": "6416",
     "name": "瑞祺電通",
     "market": "TWSE",
-    "prevClose": 133.0,
+    "prevClose": 146.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6614",
+    "name": "資拓宏宇",
+    "market": "TWSE",
+    "prevClose": 67.5,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6811",
+    "name": "宏碁資訊",
+    "market": "TPEX",
+    "prevClose": 276.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6925",
+    "name": "意藍",
+    "market": "TPEX",
+    "prevClose": 116.5,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "8033",
+    "name": "雷虎",
+    "market": "TWSE",
+    "prevClose": 127.5,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "8099",
+    "name": "大世科",
+    "market": "TPEX",
+    "prevClose": 191.0,
     "canShort": true,
     "prevLimitUp": true
    }
   ],
   "regime": {
    "label": "空頭趨勢",
-   "dist": -4.47,
-   "slope": -2.9,
-   "asof": "2026-12-14"
+   "dist": -6.22,
+   "slope": -2.91,
+   "asof": "2026-12-15"
   }
  },
- "outlookFilter": {
-  "score": -67.1,
-  "label": "偏空",
-  "cap": 0,
-  "before": 7,
-  "after": 0,
-  "mode": "rank",
-  "kept": [],
-  "cut": [
-   "6870",
-   "3147",
-   "6214",
-   "2610",
-   "6163",
-   "1795",
-   "3149"
-  ]
- }
+ "outlookFilter": null
 }

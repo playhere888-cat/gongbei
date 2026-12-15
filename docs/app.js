@@ -1000,6 +1000,48 @@ function ovSectors(box, O) {
   box.appendChild(c);
 }
 
+// 產業資金流向：族群成交值占全市場比重，今天 vs 前 20 日平均（占比上升＝資金流入）
+function ovSecFlow(box, O) {
+  var F = O.secFlow;
+  if (!F || !(F.rows || []).length) return;
+  var c = ovCard("🏭 產業資金流向", "成交值占比 vs 前 " + F.look + " 日平均｜" + md(F.date) + "・全市場 " + Number(F.total).toLocaleString() + " 億");
+  var mx = Math.max.apply(null, F.rows.map(function (x) { return Math.abs(x.d); }).concat([0.5]));
+  var spark = function (hs) {
+    var ns = "http://www.w3.org/2000/svg", W = 70, H = 20, lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs), r = hi - lo || 1;
+    var svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    var pl = document.createElementNS(ns, "polyline");
+    pl.setAttribute("points", hs.map(function (v, i) { return (i * W / (hs.length - 1)).toFixed(1) + "," + (H - 2 - (v - lo) / r * (H - 4)).toFixed(1); }).join(" "));
+    pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "currentColor"); pl.setAttribute("stroke-width", "1.5");
+    svg.appendChild(pl); return svg;
+  };
+  var row = function (x) {
+    var w = Math.round(Math.abs(x.d) / mx * 100);
+    return h("div", {class: "sfr", onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
+      h("div", {class: "sfh"}, h("b", {}, x.s), h("span", {class: "small meta"}, " " + x.n + " 檔・" + x.val + " 億・占 " + f2(x.share) + "%"),
+        h("span", {class: "sfd " + cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d) + " 點")),
+      h("div", {class: "sfbar"}, h("i", {class: x.d >= 0 ? "in" : "out", style: "width:" + w + "%"})),
+      h("div", {class: "small sfm"}, "今日 ", h("span", {class: cls(x.chg1)}, fp(x.chg1)), "・5日 ", h("span", {class: cls(x.chg5)}, fp(x.chg5)),
+        "・" + F.look + "日 ", h("span", {class: cls(x.chg20)}, fp(x.chg20)), "・" + x.up + "漲" + x.dn + "跌",
+        x.f5 != null ? h("span", {}, "・法人5日 ", h("span", {class: cls(x.f5)}, sgn1(x.f5, " 億"))) : null,
+        h("span", {class: "sfs " + cls(x.d)}, spark(x.hist))),
+      h("div", {class: "small meta"}, "主力：" + x.top.map(function (t) { return t[1] + (t[2] != null ? " " + fp(t[2]) : ""); }).join("、")));
+  };
+  var inflow = F.rows.filter(function (x) { return x.d > 0; }), outflow = F.rows.filter(function (x) { return x.d < 0; }).reverse();
+  c.appendChild(h("h4", {}, "資金流入"));
+  inflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
+  c.appendChild(h("h4", {}, "資金流出"));
+  outflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
+  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "族群"), h("th", {}, "占比"), h("th", {}, "vs " + F.look + "日"), h("th", {}, "今日"), h("th", {}, "5日"), h("th", {}, F.look + "日")));
+  F.rows.forEach(function (x) {
+    t.appendChild(h("tr", {onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
+      h("td", {}, x.s), h("td", {}, f2(x.share) + "%"), h("td", {class: cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d)),
+      h("td", {class: cls(x.chg1)}, fp(x.chg1)), h("td", {class: cls(x.chg5)}, fp(x.chg5)), h("td", {class: cls(x.chg20)}, fp(x.chg20))));
+  });
+  c.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "全部 " + F.rows.length + " 個族群")), h("div", {class: "wrap"}, t)));
+  c.appendChild(h("p", {class: "note"}, "占比＝族群成交值 ÷ 全市場（上市＋上櫃普通股）成交值；跟前 " + F.look + " 日平均比，上升代表資金往這個族群移動、下降代表撤出（小圖是近 " + F.look + " 日占比走勢）。占比上升但下跌＝量大殺出（多半是賣壓），要搭配漲跌與法人看。漲跌是成交值加權。點族群會帶到「篩選」套用該產業。"));
+  box.appendChild(c);
+}
+
 function ovTdcc(box, O) {
   var c = ovCard("大戶這一週", O.tdcc ? "集保週資料，資料到 " + md(O.tdcc) : "");
   var a = STOCKS.filter(function (s) { return s.p.e.bigChg != null; });
@@ -1280,6 +1322,7 @@ function renderOverview() {
   ovMoney(box, O);
   ovFutOI(box, O);
   ovExr(box, O);
+  ovSecFlow(box, O);
   ovSectors(box, O);
   ovTdcc(box, O);
   ovPicks(box);
