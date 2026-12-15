@@ -204,6 +204,51 @@ def limit_up_view(snaps):
     return {"date": snaps[-1]["date"], "total": n, "top": today, "all": all_lu, "prev": nxt[-1] if nxt else None, "stats": stats}
 
 
+def sector_flow(snaps, sectors, inst=None, look=20, min_n=3):
+    """產業資金流向：各族群成交值占全市場比重，今天 vs 前 look 日平均（占比上升＝資金流入）。
+    另算族群漲跌（成交值加權：今日、近 5 日、近 20 日）、漲跌家數、成交值前 3 名、近 look 日占比走勢；
+    inst：族群法人買賣超（overview 的 sectors_out，用來附上外資＋投信近 5 日）。"""
+    stock = lambda c: len(c) == 4 and c.isdigit() and not c.startswith("00")
+    win = snaps[-(look + 1):]
+    if len(win) < 6:
+        return None
+    vals, tot = [], []
+    for sn in win:
+        v = {}
+        for c, q in sn["quotes"].items():
+            g = sectors.get(c)
+            if g and stock(c) and q.get("value"):
+                v[g] = v.get(g, 0.0) + q["value"]
+        vals.append(v); tot.append(sum(v.values()) or 1.0)
+    last, ago = win[-1]["quotes"], lambda k: win[max(0, len(win) - 1 - k)]["quotes"]
+    out = []
+    for g in vals[-1]:
+        members = [c for c, q in last.items() if sectors.get(c) == g and stock(c) and q.get("close") and q.get("value")]
+        if len(members) < min_n:
+            continue
+        shares = [round(v.get(g, 0.0) / t * 100, 2) for v, t in zip(vals, tot)]
+        prev = shares[:-1]
+        base = sum(prev) / len(prev)
+        def wchg(k):
+            num = den = 0.0
+            for c in members:
+                p0 = (ago(k).get(c) or {}).get("close") if k > 1 else last[c].get("prev_close")
+                if p0:
+                    num += last[c]["value"] * (last[c]["close"] / p0 - 1) * 100; den += last[c]["value"]
+            return round(num / den, 2) if den else None
+        chg1 = [(last[c]["close"] / last[c]["prev_close"] - 1) * 100 for c in members if last[c].get("prev_close")]
+        top = sorted(members, key=lambda c: -last[c]["value"])[:3]
+        out.append({"s": g, "n": len(members), "val": round(vals[-1][g] / 1e8, 1), "share": shares[-1],
+                    "base": round(base, 2), "d": round(shares[-1] - base, 2), "r": round(shares[-1] / base, 2) if base else None,
+                    "share5": round(sum(shares[-5:]) / len(shares[-5:]), 2), "chg1": wchg(1), "chg5": wchg(5), "chg20": wchg(len(win) - 1),
+                    "up": sum(x > 0 for x in chg1), "dn": sum(x < 0 for x in chg1), "hist": shares,
+                    "top": [[c, last[c].get("name", c), round((last[c]["close"] / last[c]["prev_close"] - 1) * 100, 2) if last[c].get("prev_close") else None,
+                             round(last[c]["value"] / 1e8, 1)] for c in top],
+                    "f5": ((inst or {}).get(g) or {}).get("f5")})
+    out.sort(key=lambda x: -x["d"])
+    return {"date": win[-1]["date"], "look": len(win) - 1, "total": round(tot[-1] / 1e8), "rows": out}
+
+
 def build_overview(snaps, sectors, ext, dmap):
     """總覽頁：大盤（data/overview.json）＋由快照算的市場寬度、族群資金；法人頁的買賣超排行。"""
     raw = overview.load()
@@ -250,6 +295,7 @@ def build_overview(snaps, sectors, ext, dmap):
     sectors_out = sorted(({"s": k, "n": g["n"], "up": g["up"], "dn": g["dn"], "chg": round(g["wc"] / g["w"], 2) if g["w"] else 0,
                            "val": round(g["w"] / 1e8, 1), "f1": round(g["f1"], 1), "f5": round(g["f5"], 1)}
                           for k, g in sec.items() if g["n"] >= 3), key=lambda x: -x["f5"])
+    sec_flow = sector_flow(snaps, sectors, {x["s"]: x for x in sectors_out})
     # 法人頁：最新一日個股三大法人買賣超前 10（張；金額用當天收盤價估）
     ir = raw.get("instRank") or {}
     rank = None
@@ -288,7 +334,7 @@ def build_overview(snaps, sectors, ext, dmap):
     return {"idx": idx, "insti": ins, "margin": raw.get("margin"), "fut": raw.get("fut"), "breadth": breadth, "sectors": sectors_out, "instRank": rank,
             "cnt": cnt, "rank": ranking, "exr": exr, "lu": limit_up_view(snaps), "mgHist": sorted((raw.get("mgHist") or {}).items()),
             "oi": sorted((raw.get("oi") or {}).items()), "pcr": sorted((raw.get("pcr") or {}).items()),
-            "secDays": len(inst_days), "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
+            "secDays": len(inst_days), "secFlow": sec_flow, "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
 
 
 ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#f5f2eb"/><rect x="154" y="31" width="328" height="287" fill="#c81e23"/><rect x="31" y="338" width="113" height="143" fill="#193ca0"/><rect x="430" y="410" width="51" height="71" fill="#f0c828"/><rect x="143" y="31" width="21" height="450" fill="#141414"/><rect x="31" y="154" width="133" height="20" fill="#141414"/><rect x="31" y="318" width="451" height="20" fill="#141414"/><rect x="420" y="338" width="20" height="143" fill="#141414"/><rect x="420" y="399" width="61" height="20" fill="#141414"/></svg>'
@@ -335,6 +381,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,"Not
 .irow{display:flex;align-items:center;gap:10px;margin:10px 0 4px}.irow .iv{margin-left:auto;font-size:1.1rem}
 .mbars{display:inline-flex;align-items:flex-end;gap:4px;height:28px}.mbars i{width:9px;border-radius:4px}.mbars i.up{background:var(--up)}.mbars i.down{background:var(--down)}
 .kvr{display:flex;justify-content:space-between;margin:4px 0}
+.sfr{padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer}.sfh{display:flex;align-items:baseline;gap:4px}.sfh .sfd{margin-left:auto;font-weight:700}
+.sfbar{height:6px;background:var(--line);border-radius:3px;margin:4px 0;overflow:hidden}.sfbar i{display:block;height:100%;border-radius:3px}.sfbar i.in{background:var(--up,#e03131)}.sfbar i.out{background:var(--down,#2b8a3e)}
+.sfm{display:flex;flex-wrap:wrap;align-items:center;gap:0 2px}.sfm .sfs{margin-left:auto}
 .secr{display:grid;grid-template-columns:1fr auto auto 90px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);cursor:pointer}.secr .sv{text-align:right}
 .lr{display:flex;align-items:center;gap:8px;padding:5px 0;flex-wrap:wrap}.lr>:nth-child(2){margin-left:auto}.cl{cursor:pointer}
 .btn.wide{display:block;width:100%;margin:8px 0;padding:8px}
@@ -1426,6 +1475,48 @@ function ovSectors(box, O) {
   box.appendChild(c);
 }
 
+// 產業資金流向：族群成交值占全市場比重，今天 vs 前 20 日平均（占比上升＝資金流入）
+function ovSecFlow(box, O) {
+  var F = O.secFlow;
+  if (!F || !(F.rows || []).length) return;
+  var c = ovCard("🏭 產業資金流向", "成交值占比 vs 前 " + F.look + " 日平均｜" + md(F.date) + "・全市場 " + Number(F.total).toLocaleString() + " 億");
+  var mx = Math.max.apply(null, F.rows.map(function (x) { return Math.abs(x.d); }).concat([0.5]));
+  var spark = function (hs) {
+    var ns = "http://www.w3.org/2000/svg", W = 70, H = 20, lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs), r = hi - lo || 1;
+    var svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
+    var pl = document.createElementNS(ns, "polyline");
+    pl.setAttribute("points", hs.map(function (v, i) { return (i * W / (hs.length - 1)).toFixed(1) + "," + (H - 2 - (v - lo) / r * (H - 4)).toFixed(1); }).join(" "));
+    pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "currentColor"); pl.setAttribute("stroke-width", "1.5");
+    svg.appendChild(pl); return svg;
+  };
+  var row = function (x) {
+    var w = Math.round(Math.abs(x.d) / mx * 100);
+    return h("div", {class: "sfr", onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
+      h("div", {class: "sfh"}, h("b", {}, x.s), h("span", {class: "small meta"}, " " + x.n + " 檔・" + x.val + " 億・占 " + f2(x.share) + "%"),
+        h("span", {class: "sfd " + cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d) + " 點")),
+      h("div", {class: "sfbar"}, h("i", {class: x.d >= 0 ? "in" : "out", style: "width:" + w + "%"})),
+      h("div", {class: "small sfm"}, "今日 ", h("span", {class: cls(x.chg1)}, fp(x.chg1)), "・5日 ", h("span", {class: cls(x.chg5)}, fp(x.chg5)),
+        "・" + F.look + "日 ", h("span", {class: cls(x.chg20)}, fp(x.chg20)), "・" + x.up + "漲" + x.dn + "跌",
+        x.f5 != null ? h("span", {}, "・法人5日 ", h("span", {class: cls(x.f5)}, sgn1(x.f5, " 億"))) : null,
+        h("span", {class: "sfs " + cls(x.d)}, spark(x.hist))),
+      h("div", {class: "small meta"}, "主力：" + x.top.map(function (t) { return t[1] + (t[2] != null ? " " + fp(t[2]) : ""); }).join("、")));
+  };
+  var inflow = F.rows.filter(function (x) { return x.d > 0; }), outflow = F.rows.filter(function (x) { return x.d < 0; }).reverse();
+  c.appendChild(h("h4", {}, "資金流入"));
+  inflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
+  c.appendChild(h("h4", {}, "資金流出"));
+  outflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
+  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "族群"), h("th", {}, "占比"), h("th", {}, "vs " + F.look + "日"), h("th", {}, "今日"), h("th", {}, "5日"), h("th", {}, F.look + "日")));
+  F.rows.forEach(function (x) {
+    t.appendChild(h("tr", {onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
+      h("td", {}, x.s), h("td", {}, f2(x.share) + "%"), h("td", {class: cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d)),
+      h("td", {class: cls(x.chg1)}, fp(x.chg1)), h("td", {class: cls(x.chg5)}, fp(x.chg5)), h("td", {class: cls(x.chg20)}, fp(x.chg20))));
+  });
+  c.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "全部 " + F.rows.length + " 個族群")), h("div", {class: "wrap"}, t)));
+  c.appendChild(h("p", {class: "note"}, "占比＝族群成交值 ÷ 全市場（上市＋上櫃普通股）成交值；跟前 " + F.look + " 日平均比，上升代表資金往這個族群移動、下降代表撤出（小圖是近 " + F.look + " 日占比走勢）。占比上升但下跌＝量大殺出（多半是賣壓），要搭配漲跌與法人看。漲跌是成交值加權。點族群會帶到「篩選」套用該產業。"));
+  box.appendChild(c);
+}
+
 function ovTdcc(box, O) {
   var c = ovCard("大戶這一週", O.tdcc ? "集保週資料，資料到 " + md(O.tdcc) : "");
   var a = STOCKS.filter(function (s) { return s.p.e.bigChg != null; });
@@ -1706,6 +1797,7 @@ function renderOverview() {
   ovMoney(box, O);
   ovFutOI(box, O);
   ovExr(box, O);
+  ovSecFlow(box, O);
   ovSectors(box, O);
   ovTdcc(box, O);
   ovPicks(box);
