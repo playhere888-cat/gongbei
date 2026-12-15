@@ -262,6 +262,10 @@ def _taifex(st, path, body, cfg):
             if str(obj.get("RtCode")) == "0":
                 return obj.get("RtData") or {}
             last = f"RtCode={obj.get('RtCode')} {obj.get('RtMsg')}"
+            if str(obj.get("RtCode")) == "2":   # 查無資料：是明確答案，重試也一樣，直接放棄（以前每次白等 3 輪）
+                raise LookupError(f"期交所 {path} 查無資料")
+        except LookupError:
+            raise
         except Exception as ex:  # noqa: BLE001
             last = repr(ex)
         st.warn(f"期交所 {path} 第{attempt + 1}次失敗：{last}"[:200])

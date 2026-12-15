@@ -8,6 +8,8 @@
 import json
 import os
 
+from .overnight import EXIT
+
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
 ON_DIR = os.path.join("data", "overnight")
@@ -55,7 +57,7 @@ def collect(days=60):
     odays = sorted(f[:-5] for f in (os.listdir(ON_DIR) if os.path.isdir(ON_DIR) else []) if f.endswith(".json"))
     for d in odays[-days:]:
         for x in (_load(os.path.join(ON_DIR, d + ".json")) or {}).get("rows") or []:
-            ret = x.get(x.get("exit") or "ro")   # 依建議出場（急跌翻紅是隔日收盤出）
+            ret = x.get(EXIT.get(x.get("k"), "ro"))   # 依建議出場（急跌翻紅是隔日收盤出）
             if ret is not None:
                 rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": ret})
     return rows

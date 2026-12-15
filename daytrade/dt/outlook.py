@@ -401,6 +401,35 @@ def fib_forecast(cur, wave, closes):
             "support": sup[-1]["mid"] if sup else None, "resistance": res[0]["mid"] if res else None}
 
 
+def parse_txo(quotes, prefix="TXO"):
+    """期交所 getQuoteList（新格式）→ 月選報價列 [{strike, cp, price, sym, exp}]。
+    代號：系列 3 碼（TXO 月選；TXX／TX4／TXY 等週選）＋履約價＋月份字母（A～L＝1～12 月買權、M～X＝1～12 月賣權）＋年尾數＋「-O」，
+    例：TXO36800L6-O＝2026/12 買權 36800、TXO36800X6-O＝同月賣權。價格都放在 C* 欄位；成交價 0 代表還沒成交，改用買賣中價或參考價。"""
+    this_year = datetime.now(TZ).year
+    out = []
+    for x in quotes:
+        m = re.fullmatch(r"(\w{3})(\d{4,5})([A-X])(\d)-O", str(x.get("SymbolID") or ""))
+        if not m or m.group(1) != prefix:
+            continue
+        k = ord(m.group(3)) - ord("A")
+        cp, mon = ("C", k + 1) if k < 12 else ("P", k - 11)
+        yr = this_year - this_year % 10 + int(m.group(4))
+        if yr < this_year - 1:
+            yr += 10
+
+        def _f(key, x=x):
+            try:
+                v = float(str(x.get(key) or "").replace(",", ""))
+                return v if v > 0 else None
+            except ValueError:
+                return None
+        bid, ask = _f("CBidPrice1") or _f("CBestBidPrice"), _f("CAskPrice1") or _f("CBestAskPrice")
+        price = _f("CLastPrice") or ((bid + ask) / 2 if bid and ask else None) or _f("SettlementPrice") or _f("CRefPrice")
+        if price:
+            out.append({"strike": float(m.group(2)), "cp": cp, "price": price, "sym": x["SymbolID"], "exp": f"{yr}-{mon:02d}"})
+    return out
+
+
 def fetch_txo(run, cfg, spot):
     """台指選擇權 TXO 近月 ATM 跨式價格 → 隱含波動與預期波動幅度。抓不到回 None。"""
     with run.step("outlook:txo") as st:
@@ -421,7 +450,10 @@ def fetch_txo(run, cfg, spot):
         except Exception as ex:  # noqa: BLE001 即時清單失敗（429 等）不放棄：改走下方結算 CSV 備援
             st.warn(f"TXO 即時行情未取得，改用結算 CSV 備援：{ex}"[:160])
             q = {"QuoteList": []}
-        rows = []
+        rows = parse_txo(q.get("QuoteList") or [])
+        _new = bool(rows)
+        if rows:
+            st.info("txo解析", f"原始 {len(q.get('QuoteList') or [])} 筆，月選 {len(rows)} 筆（代號月份字母：A～L 買權、M～X 賣權）")
         _diag = {"psym": 0, "pfield": 0, "sample": ""}
         def _px(x, keys):
             for k in keys:
@@ -431,7 +463,7 @@ def fetch_txo(run, cfg, spot):
                     except ValueError:
                         continue
             return None
-        for x in q.get("QuoteList") or []:
+        for x in ([] if rows else q.get("QuoteList") or []):   # 舊格式備援（新格式解析成功就跳過）
             sid = x.get("SymbolID", "")
             strike = None
             for k in ("CStrikePrice", "PStrikePrice", "StrikePrice", "Strike"):
@@ -476,8 +508,9 @@ def fetch_txo(run, cfg, spot):
             if cpr is None and ppr is None and gpr is not None and cp in ("C", "P"):
                 rows.append({"strike": strike, "cp": cp, "price": gpr, "sym": sid, "exp": exp})
         from collections import Counter as _C
-        st.info("txo解析", f"原始 {len(q.get('QuoteList') or [])} 筆，解析 {len(rows)} 筆，CP分布 {dict(_C(r['cp'] for r in rows))}，"
-                           f"P代號 {_diag['psym']} 筆，P價格欄 {_diag['pfield']} 筆，範例 {_diag['sample']}"[:400])
+        if not _new:
+            st.info("txo解析", f"原始 {len(q.get('QuoteList') or [])} 筆，解析 {len(rows)} 筆，CP分布 {dict(_C(r['cp'] for r in rows))}，"
+                               f"P代號 {_diag['psym']} 筆，P價格欄 {_diag['pfield']} 筆，範例 {_diag['sample']}"[:400])
         if not any(r["cp"] == "P" for r in rows):
             try:   # 用買權代號推賣權代號，逐檔查明細
                 _calls = [r for r in rows if r["cp"] == "C"]
@@ -597,9 +630,18 @@ def fetch_txo(run, cfg, spot):
         if not rows:
             st.warn("TXO 清單無可解析報價")
             return None
-        # 挑成對報價最多、且履約價最接近現價的到期別（週選/月選分開看）
-        _exps = sorted({r["exp"] for r in rows if r["exp"]}) or [""]
+        # 月選（新格式 exp＝YYYY-MM）：挑最近到期、且現價 ±3% 內有成對報價的月份
+        _months = sorted({r["exp"] for r in rows if re.fullmatch(r"\d{4}-\d{2}", str(r["exp"]))})
         _best = None
+        for _e in _months:
+            _pr = {}
+            for r in rows:
+                if r["exp"] == _e:
+                    _pr.setdefault(r["strike"], {})[r["cp"]] = r["price"]
+            if any(d.get("C") and d.get("P") and abs(k - spot) <= spot * 0.03 for k, d in _pr.items()):
+                _best = (None, [r for r in rows if r["exp"] == _e])
+                break
+        _exps = [] if _best else (sorted({r["exp"] for r in rows if r["exp"]}) or [""])
         for _e in _exps:
             _sub = [r for r in rows if r["exp"] == _e] if _e else rows
             _pr = {}
@@ -628,9 +670,13 @@ def fetch_txo(run, cfg, spot):
         def third_wed(y, m):
             d = datetime(y, m, 1).date()
             return d + timedelta(days=(2 - d.weekday()) % 7 + 14)
-        exp = third_wed(today.year, today.month)
-        if exp < today:
-            exp = third_wed(today.year + (today.month == 12), today.month % 12 + 1)
+        _em = str(rows[0].get("exp") or "") if rows else ""
+        if re.fullmatch(r"\d{4}-\d{2}", _em):   # 新格式：用代號的到期月份
+            exp = third_wed(int(_em[:4]), int(_em[5:]))
+        else:
+            exp = third_wed(today.year, today.month)
+            if exp < today:
+                exp = third_wed(today.year + (today.month == 12), today.month % 12 + 1)
         days = max((exp - today).days, 1)
         iv = straddle / (0.4 * spot * (days / 365) ** 0.5) * 100
         st.info("txo", f"ATM {atm:,.0f} 跨式 {straddle:.0f} 點，隱含波動 {straddle / spot * 100:.1f}%，到期 {exp}（{days} 天）")
