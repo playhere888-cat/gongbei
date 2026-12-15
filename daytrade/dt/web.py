@@ -1654,40 +1654,44 @@ function overnightBox() {
   var box = h("div", {});
   var T = N.today, NM = N.names, BT = N.bt || {};
   var EX = {ro: "隔日開盤出", rc: "隔日收盤出"}, EXK = {lu: "ro", rev: "rc", ld: "ro", weak: "ro"};
-  var c = ovCard("🌙 隔日沖觀察名單", md(T.date) + " 收盤後名單（" + (MARKET.updated || "") + " 更新）｜" + (T.regime || "—") + "・大盤近 3 日 " + (T.m3 > 0 ? "+" : "") + f2(T.m3) + "%");
-  c.appendChild(h("p", {class: "small " + (T.shortOk ? "down" : "meta")}, T.shortOk ? "空頭趨勢且大盤近 3 日下跌：放空兩類開放（高風險，見下方說明）"
-    : "放空兩類只在「空頭趨勢＋大盤近 3 日下跌」才列出，今天不列"));
-  var line = function (k) {
-    var b = BT[k];
-    return b ? "近 " + N.btDays + " 日回測 " + b.n + " 筆／" + b.days + " 天：開盤出 " + (b.ro > 0 ? "+" : "") + f2(b.ro) + "%（勝 " + b.wo + "%）、收盤出 " + (b.rc > 0 ? "+" : "") + f2(b.rc) + "%（勝 " + b.wc + "%）" : "近 " + N.btDays + " 日沒有訊號";
-  };
+  var c = ovCard("🌙 隔日沖觀察名單", md(T.date) + " 收盤後・" + (T.regime || "—"));
+  var empty = [];
   Object.keys(NM).forEach(function (k) {
     var rs = T.rows.filter(function (r) { return r.k === k; });
     var isShort = k === "ld" || k === "weak";
-    if (isShort && !T.shortOk && !rs.length) { c.appendChild(h("div", {class: "small meta", style: "margin-top:8px"}, (isShort ? "🟩 " : "🟥 ") + NM[k] + "：今天不適用｜" + line(k))); return; }
+    if (!rs.length) { empty.push(NM[k]); return; }
     c.appendChild(h("div", {style: "margin-top:8px"}, h("b", {}, (isShort ? "🟩 " : "🟥 ") + NM[k] + " " + rs.length + " 檔"),
-      h("span", {class: "tag", style: "margin-left:6px"}, (isShort ? "融券賣出" : "現股買進") + " → " + EX[EXK[k]]), h("div", {class: "small meta"}, line(k))));
-    rs.slice(0, 8).forEach(function (r) {
+      h("span", {class: "tag", style: "margin-left:6px"}, (isShort ? "融券賣出" : "現股買進") + " → " + EX[EXK[k]])));
+    rs.slice(0, 5).forEach(function (r) {
       var s = BY_CODE[r.c];
       c.appendChild(h("div", {class: "sfr", onclick: s ? function () { openDetail(r.c); } : null},
-        h("div", {}, h("b", {}, r.c + " " + r.n, dispBadge(s && s.m)), " ", h("span", {class: cls(r.chg)}, r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"), h("span", {class: "small meta"}, "・" + r.val + " 億")),
-        h("div", {class: "small"}, "🕯️ " + r.candle)));
+        h("div", {}, h("b", {}, r.c + " " + r.n, dispBadge(s && s.m)), " ", h("span", {class: cls(r.chg)}, r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"), h("span", {class: "small meta"}, "・" + r.val + " 億"))));
     });
-    if (rs.length > 8) c.appendChild(h("div", {class: "small meta"}, "…另 " + (rs.length - 8) + " 檔（依成交值排序）"));
+    if (rs.length > 5) c.appendChild(h("details", {}, h("summary", {class: "small meta"}, "另 " + (rs.length - 5) + " 檔"),
+      rs.slice(5).map(function (r) { return h("div", {class: "small"}, r.c + " " + r.n + " " + r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"); })));
   });
+  if (!T.rows.length) c.appendChild(h("p", {class: "small meta"}, "今天沒有符合的股票。"));
+  else if (empty.length) c.appendChild(h("div", {class: "small meta", style: "margin-top:6px"}, empty.join("、") + "：0 檔"));
   var P = N.prev;
   if (P && P.rows.length) {
-    var done = P.rows.filter(function (r) { return r.ro != null; });
-    var avg = done.length ? done.reduce(function (a, r) { return a + r.ro; }, 0) / done.length : null;
+    var done = P.rows.filter(function (r) { return r[r.exit || "ro"] != null; });
+    var avg = done.length ? done.reduce(function (a, r) { return a + r[r.exit || "ro"]; }, 0) / done.length : null;
     var t = h("table", {class: "irk"}, h("tr", {}, h("th", {}, "類別"), h("th", {}, "股票"), h("th", {}, "開盤出"), h("th", {}, "收盤出")));
-    P.rows.slice(0, 15).forEach(function (r) {
+    P.rows.forEach(function (r) {
       t.appendChild(h("tr", {}, h("td", {class: "meta"}, NM[r.k]), h("td", {}, h("b", {}, r.c), " " + r.n),
         h("td", {class: cls(r.ro)}, r.ro == null ? "—" : (r.ro > 0 ? "+" : "") + f2(r.ro) + "%"), h("td", {class: cls(r.rc)}, r.rc == null ? "—" : (r.rc > 0 ? "+" : "") + f2(r.rc) + "%")));
     });
-    c.appendChild(h("details", {style: "margin-top:10px"}, h("summary", {}, "昨天（" + md(P.date) + "）名單結果：" + done.length + " 檔、開盤出平均 " + (avg == null ? "—" : (avg > 0 ? "+" : "") + f2(avg) + "%")), h("div", {class: "wrap"}, t)));
+    c.appendChild(h("details", {style: "margin-top:10px"}, h("summary", {}, "📅 昨天名單結果：" + done.length + " 檔、平均 " + (avg == null ? "—" : (avg > 0 ? "+" : "") + f2(avg) + "%")), h("div", {class: "wrap"}, t)));
   }
+  var bt = Object.keys(NM).map(function (k) {
+    var b = BT[k];
+    return h("div", {class: "small", style: "margin:4px 0"}, h("b", {}, NM[k] + "："), b ? b.n + " 筆／" + b.days + " 天，開盤出 " + (b.ro > 0 ? "+" : "") + f2(b.ro) + "%（勝 " + b.wo + "%）、收盤出 " + (b.rc > 0 ? "+" : "") + f2(b.rc) + "%（勝 " + b.wc + "%）" : "沒有訊號");
+  });
+  c.appendChild(h("details", {style: "margin-top:6px"}, h("summary", {}, "📐 策略規則與回測"),
+    h("div", {class: "small meta", style: "margin-top:4px"}, "大盤：" + (T.regime || "—") + "・近 3 日 " + (T.m3 > 0 ? "+" : "") + f2(T.m3) + "%；放空兩類只在空頭趨勢且大盤近 3 日下跌時列出（今天" + (T.shortOk ? "開放" : "不列") + "）"),
+    h("div", {style: "margin-top:6px"}, h("b", {class: "small"}, "近 " + N.btDays + " 日回測（扣約 0.4% 成本）")), bt,
+    h("p", {class: "note"}, "強勢漲停＝收漲停但盤中曾打開、長紅實體 ≥ 60%、量 < 5 日均量 3 倍；急跌翻紅＝跌 ≥ 5% 但收紅 K、收在當日上半部、不爆量；跌停放空＝跌停曾打開、長黑、上影短、不爆量、開盤沒大跳空；弱勢放空＝跌 7% 以上收最低、長黑無上影、不爆量。爆量四類都明顯變差。放空樣本多來自 2026，2024／2025 空頭日是賠的。只是觀察名單，不是買賣建議。")));
   c.appendChild(overnightHowTo());
-  c.appendChild(h("p", {class: "note"}, "規則（3 年日線回測挑出，已扣約 0.4% 成本）：強勢漲停＝收漲停但盤中曾打開（收盤買得到）、長紅實體 ≥ 60%、量 < 5 日均量 3 倍；急跌翻紅＝跌 ≥ 5% 但收紅 K、收在當日上半部、不爆量；跌停放空＝跌停曾打開、長黑、上影短、不爆量、開盤沒大跳空；弱勢放空＝跌 7% 以上收最低、長黑無上影、不爆量。爆量（≥ 5 日均量 2～3 倍）四類都明顯變差。放空樣本多來自 2026，2024／2025 空頭日是賠的。只是觀察名單，不是買賣建議。"));
   box.appendChild(c);
   return box;
 }
