@@ -3,13 +3,16 @@
 來源（都是每天自動存的）：
 - data/flow/D.json：大單打入（flow）、盤中選股（pick）每則訊號到收盤的報酬（已扣約 flow_cost_pct 成本）
 - data/reviews/D.json：做多候選、竭盡缺口做空的盤後檢討（每檔 1 張，netPct 已扣手續費與稅）
+- data/overnight/D.json：隔日沖觀察名單（收盤進場 → 隔日開盤出，ro 已扣約 0.4% 成本）
 輸出 docs/data/signals.json（網站「訊號績效」表）。"""
 import json
 import os
 
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
-LABEL = {"flow": "大單打入", "pick": "盤中選股", "long": "做多候選", "gap": "竭盡缺口做空"}
+ON_DIR = os.path.join("data", "overnight")
+LABEL = {"flow": "大單打入", "pick": "盤中選股", "long": "做多候選", "gap": "竭盡缺口做空",
+         "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
 
 
@@ -49,6 +52,11 @@ def collect(days=60):
             for x in r.get("gapShorts") or []:
                 if x.get("netPct") is not None:
                     rows.append({"date": d, "kind": "gap", "side": "short", "t": "", "ret": x["netPct"]})
+    odays = sorted(f[:-5] for f in (os.listdir(ON_DIR) if os.path.isdir(ON_DIR) else []) if f.endswith(".json"))
+    for d in odays[-days:]:
+        for x in (_load(os.path.join(ON_DIR, d + ".json")) or {}).get("rows") or []:
+            if x.get("ro") is not None:
+                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": x["ro"]})
     return rows
 
 
@@ -57,7 +65,7 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "gap", "pick", "flow"):
+    for kind in ("long", "gap", "pick", "flow", "on_lu", "on_rev", "on_ld", "on_weak"):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:

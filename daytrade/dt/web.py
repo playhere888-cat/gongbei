@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import chips, disposal, overview, review
+from . import chips, disposal, overnight, overview, review
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -300,6 +300,10 @@ def build_overview(snaps, sectors, ext, dmap):
         chip = chips.build(snaps, sectors)
     except Exception:  # noqa: BLE001  籌碼追蹤失敗不影響其他
         chip = None
+    try:
+        night = overnight.build(snaps)
+    except Exception:  # noqa: BLE001  隔日沖名單失敗不影響其他
+        night = None
     # 法人頁：最新一日個股三大法人買賣超前 10（張；金額用當天收盤價估）
     ir = raw.get("instRank") or {}
     rank = None
@@ -338,7 +342,7 @@ def build_overview(snaps, sectors, ext, dmap):
     return {"idx": idx, "insti": ins, "margin": raw.get("margin"), "fut": raw.get("fut"), "breadth": breadth, "sectors": sectors_out, "instRank": rank,
             "cnt": cnt, "rank": ranking, "exr": exr, "lu": limit_up_view(snaps), "mgHist": sorted((raw.get("mgHist") or {}).items()),
             "oi": sorted((raw.get("oi") or {}).items()), "pcr": sorted((raw.get("pcr") or {}).items()),
-            "secDays": len(inst_days), "secFlow": sec_flow, "chip": chip, "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
+            "secDays": len(inst_days), "secFlow": sec_flow, "chip": chip, "overnight": night, "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
 
 
 ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#f5f2eb"/><rect x="154" y="31" width="328" height="287" fill="#c81e23"/><rect x="31" y="338" width="113" height="143" fill="#193ca0"/><rect x="430" y="410" width="51" height="71" fill="#f0c828"/><rect x="143" y="31" width="21" height="450" fill="#141414"/><rect x="31" y="154" width="133" height="20" fill="#141414"/><rect x="31" y="318" width="451" height="20" fill="#141414"/><rect x="420" y="338" width="20" height="143" fill="#141414"/><rect x="420" y="399" width="61" height="20" fill="#141414"/></svg>'
@@ -1644,6 +1648,45 @@ function ovRank(box, O) {
 }
 
 // 漲停前 10 檔（依成交值）：量能、連板、法人；昨天名單今天表現；近 20 日隔日統計
+function ovOvernight(box, O) {
+  var N = O.overnight;
+  if (!N || !N.today) return;
+  var T = N.today, NM = N.names, BT = N.bt || {};
+  var c = ovCard("🌙 隔日沖觀察名單", md(T.date) + " 收盤進場 → 隔日開盤出場｜" + (T.regime || "—") + "・大盤近 3 日 " + (T.m3 > 0 ? "+" : "") + f2(T.m3) + "%");
+  c.appendChild(h("p", {class: "small " + (T.shortOk ? "down" : "meta")}, T.shortOk ? "空頭趨勢且大盤近 3 日下跌：放空兩類開放（高風險，見下方說明）"
+    : "放空兩類只在「空頭趨勢＋大盤近 3 日下跌」才列出，今天不列"));
+  var line = function (k) {
+    var b = BT[k];
+    return b ? "近 " + N.btDays + " 日回測 " + b.n + " 筆／" + b.days + " 天：開盤出 " + (b.ro > 0 ? "+" : "") + f2(b.ro) + "%（勝 " + b.wo + "%）、收盤出 " + (b.rc > 0 ? "+" : "") + f2(b.rc) + "%（勝 " + b.wc + "%）" : "近 " + N.btDays + " 日沒有訊號";
+  };
+  Object.keys(NM).forEach(function (k) {
+    var rs = T.rows.filter(function (r) { return r.k === k; });
+    var isShort = k === "ld" || k === "weak";
+    if (isShort && !T.shortOk && !rs.length) { c.appendChild(h("div", {class: "small meta", style: "margin-top:8px"}, (isShort ? "🟩 " : "🟥 ") + NM[k] + "：今天不適用｜" + line(k))); return; }
+    c.appendChild(h("div", {style: "margin-top:8px"}, h("b", {}, (isShort ? "🟩 " : "🟥 ") + NM[k] + " " + rs.length + " 檔"), h("div", {class: "small meta"}, line(k))));
+    rs.slice(0, 8).forEach(function (r) {
+      var s = BY_CODE[r.c];
+      c.appendChild(h("div", {class: "sfr", onclick: s ? function () { openDetail(r.c); } : null},
+        h("div", {}, h("b", {}, r.c + " " + r.n), " ", h("span", {class: cls(r.chg)}, r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"), h("span", {class: "small meta"}, "・" + r.val + " 億")),
+        h("div", {class: "small"}, "🕯️ " + r.candle)));
+    });
+    if (rs.length > 8) c.appendChild(h("div", {class: "small meta"}, "…另 " + (rs.length - 8) + " 檔（依成交值排序）"));
+  });
+  var P = N.prev;
+  if (P && P.rows.length) {
+    var done = P.rows.filter(function (r) { return r.ro != null; });
+    var avg = done.length ? done.reduce(function (a, r) { return a + r.ro; }, 0) / done.length : null;
+    var t = h("table", {class: "irk"}, h("tr", {}, h("th", {}, "類別"), h("th", {}, "股票"), h("th", {}, "開盤出"), h("th", {}, "收盤出")));
+    P.rows.slice(0, 15).forEach(function (r) {
+      t.appendChild(h("tr", {}, h("td", {class: "meta"}, NM[r.k]), h("td", {}, h("b", {}, r.c), " " + r.n),
+        h("td", {class: cls(r.ro)}, r.ro == null ? "—" : (r.ro > 0 ? "+" : "") + f2(r.ro) + "%"), h("td", {class: cls(r.rc)}, r.rc == null ? "—" : (r.rc > 0 ? "+" : "") + f2(r.rc) + "%")));
+    });
+    c.appendChild(h("details", {style: "margin-top:10px"}, h("summary", {}, "昨天（" + md(P.date) + "）名單結果：" + done.length + " 檔、開盤出平均 " + (avg == null ? "—" : (avg > 0 ? "+" : "") + f2(avg) + "%")), h("div", {class: "wrap"}, t)));
+  }
+  c.appendChild(h("p", {class: "note"}, "規則（3 年日線回測挑出，已扣約 0.4% 成本）：強勢漲停＝收漲停但盤中曾打開（收盤買得到）、長紅實體 ≥ 60%、量 < 5 日均量 3 倍；急跌翻紅＝跌 ≥ 5% 但收紅 K、收在當日上半部、不爆量；跌停放空＝跌停曾打開、長黑、上影短、不爆量、開盤沒大跳空；弱勢放空＝跌 7% 以上收最低、長黑無上影、不爆量。爆量（≥ 5 日均量 2～3 倍）四類都明顯變差。放空需信用帳戶，先確認可融券／平盤下可否放空；放空樣本多來自 2026，2024／2025 空頭日是賠的。只是觀察名單，不是買賣建議。"));
+  box.appendChild(c);
+}
+
 function ovLimitUp(box, O) {
   var L = O.lu;
   if (!L) return;
@@ -1797,6 +1840,7 @@ function renderOverview() {
   ovMarket(box, O);
   ovLive(box);
   ovRank(box, O);
+  ovOvernight(box, O);
   ovLimitUp(box, O);
   ovMoney(box, O);
   ovFutOI(box, O);
@@ -2674,7 +2718,7 @@ function sigBox() {
   };
   var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "訊號"), h("th", {}, "近 " + SIG.recent + " 日"), h("th", {}, "全部（" + SIG.days + " 日）"), h("th", {}, "平均賺／賠")));
   SIG.groups.forEach(function (g) {
-    t.appendChild(h("tr", {}, h("td", {}, g.label, g.kind === "gap" || g.kind === "long" ? null : h("div", {class: "tag"}, g.side === "short" ? "空" : "多")), cell(g.recent), cell(g.all),
+    t.appendChild(h("tr", {}, h("td", {}, g.label, g.kind === "gap" || g.kind === "long" || g.kind.indexOf("on_") === 0 ? null : h("div", {class: "tag"}, g.side === "short" ? "空" : "多")), cell(g.recent), cell(g.all),
       h("td", {}, g.all.n ? h("span", {}, h("span", {class: "up"}, fp(g.all.avgWin)), " ／ ", h("span", {class: "down"}, fp(g.all.avgLoss))) : "—")));
   });
   var tt = null, rows = SIG.groups.filter(function (g) { return g.byTime; });
@@ -2686,7 +2730,7 @@ function sigBox() {
   }
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")),
     h("div", {style: "padding:4px 12px 10px"}, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
-      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）。筆數少時參考價值低。")));
+      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。")));
 }
 
 // ---------- 策略優化（每晚回測） ----------
