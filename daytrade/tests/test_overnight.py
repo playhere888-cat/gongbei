@@ -69,3 +69,13 @@ def test_record_settle(tmp_path, monkeypatch):
     from dt import signals
     rows = signals.collect()
     assert any(x["kind"] == "on_lu" and x["ret"] == r["ro"] for x in rows)
+
+
+def test_notify_text_and_exit():
+    assert overnight.notify_text({"rows": []}) is None
+    doc = {"date": "2026-12-15", "regime": "空頭趨勢", "m3": -9.3,
+           "rows": [{"c": "1111", "n": "甲", "k": "lu", "close": 110.0, "chg": 10.0, "val": 3.2},
+                    {"c": "2222", "n": "乙", "k": "rev", "close": 50.0, "chg": -6.0, "val": 1.5}]}
+    t = overnight.notify_text(doc)
+    assert "現股買進→隔日開盤出" in t and "現股買進→隔日收盤出" in t and "14:00～14:30" in t
+    assert overnight.EXIT["rev"] == "rc"

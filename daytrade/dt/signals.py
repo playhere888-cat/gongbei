@@ -3,7 +3,7 @@
 來源（都是每天自動存的）：
 - data/flow/D.json：大單打入（flow）、盤中選股（pick）每則訊號到收盤的報酬（已扣約 flow_cost_pct 成本）
 - data/reviews/D.json：做多候選、竭盡缺口做空的盤後檢討（每檔 1 張，netPct 已扣手續費與稅）
-- data/overnight/D.json：隔日沖觀察名單（收盤進場 → 隔日開盤出，ro 已扣約 0.4% 成本）
+- data/overnight/D.json：隔日沖觀察名單（收盤進場 → 隔日開盤／收盤出，依各類建議出場；已扣約 0.4% 成本）
 輸出 docs/data/signals.json（網站「訊號績效」表）。"""
 import json
 import os
@@ -55,8 +55,9 @@ def collect(days=60):
     odays = sorted(f[:-5] for f in (os.listdir(ON_DIR) if os.path.isdir(ON_DIR) else []) if f.endswith(".json"))
     for d in odays[-days:]:
         for x in (_load(os.path.join(ON_DIR, d + ".json")) or {}).get("rows") or []:
-            if x.get("ro") is not None:
-                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": x["ro"]})
+            ret = x.get(x.get("exit") or "ro")   # 依建議出場（急跌翻紅是隔日收盤出）
+            if ret is not None:
+                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": ret})
     return rows
 
 

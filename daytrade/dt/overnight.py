@@ -19,6 +19,9 @@ from . import regime
 DIR = os.path.join("data", "overnight")
 COST = 0.4
 KINDS = {"lu": ("強勢漲停", 1), "rev": ("急跌翻紅", 1), "ld": ("跌停放空", -1), "weak": ("弱勢放空", -1)}
+# 建議出場（依 3 年回測）：急跌翻紅抱到隔日收盤較好（+3.8% vs 開盤出 +1.9%），其他隔日開盤出
+EXIT = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
+EXIT_TEXT = {"ro": "隔日開盤出", "rc": "隔日收盤出"}
 
 
 def _stock(c):
@@ -96,7 +99,7 @@ def scan(snaps, i, umin=1e8):
         k = f and kind_of(f)
         if not k or (KINDS[k][1] < 0 and not short_ok):
             continue
-        rows.append({"c": c, "n": q.get("name", c), "k": k, "side": "long" if KINDS[k][1] > 0 else "short",
+        rows.append({"c": c, "n": q.get("name", c), "k": k, "side": "long" if KINDS[k][1] > 0 else "short", "exit": EXIT[k],
                      "close": q["close"], "chg": round(f["chg"], 2), "val": round(q["value"] / 1e8, 2),
                      "vr5": round(f["vr5"], 2), "body": round(f["body"], 2), "candle": candle_text(f)})
     rows.sort(key=lambda r: (list(KINDS).index(r["k"]), -r["val"]))
@@ -174,3 +177,22 @@ def build(snaps, umin=1e8, write=True):
     prev = settle(scan(snaps, len(snaps) - 2, umin), snaps[-1])
     return {"today": today, "prev": prev, "names": {k: v[0] for k, v in KINDS.items()},
             "bt": backtest(snaps, umin), "btDays": len(snaps) - 26}
+
+
+def notify_text(doc, top=5):
+    """Discord：名單＋下單提醒（盤後定價 14:00～14:30）。沒有名單回傳 None。"""
+    rows = (doc or {}).get("rows") or []
+    if not rows:
+        return None
+    lines = [f"🌙 隔日沖觀察名單 {doc['date']}（{doc.get('regime') or '—'}・大盤近 3 日 {doc.get('m3', 0):+.1f}%）"]
+    for k, (name, sg) in KINDS.items():
+        rs = [r for r in rows if r["k"] == k]
+        if not rs:
+            continue
+        how = ("現股買進" if sg > 0 else "融券賣出") + "→" + EXIT_TEXT[EXIT[k]]
+        lines.append(f"{'🟥' if sg > 0 else '🟩'} {name}（{how}）")
+        lines += [f"  {r['c']} {r['n']} {r['close']:g}（{r['chg']:+.1f}%）{r['val']:g} 億" for r in rs[:top]]
+        if len(rs) > top:
+            lines.append(f"  …另 {len(rs) - top} 檔見網站")
+    lines.append("下單：14:00～14:30 盤後定價交易（以今日收盤價成交，不保證買到）；每檔小部位、分散。只是觀察名單，不是買賣建議。")
+    return "\n".join(lines)
