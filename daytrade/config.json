@@ -16,7 +16,7 @@
     "amp5_min": 3.0,
     "limit_down_pct": -9.4,
     "cluster_min": 2,
-    "max_picks": 8
+    "max_picks": 5
   },
   "outlook_filter": {
     "enabled": true,
