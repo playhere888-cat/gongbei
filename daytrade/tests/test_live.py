@@ -648,6 +648,24 @@ class TIntradayPick(unittest.TestCase):
         ev = mon.flow_eval("pick")
         self.assertEqual(ev["long"]["n"], 1); self.assertEqual(ev["short"]["n"], 1)
 
+    def test_pick_counts_est_quotes(self):
+        """盤中 MIS 大多數時刻沒有成交價（est＝中間價）：量照記、價格用最近成交價，方向看中間價有沒有越過上一輪委買賣價。"""
+        lc = live.live_cfg({})
+        mon = live.Monitor({}, lc); mon.uinfo = {"A": {"avgVal": 1e9}, "B": {"avgVal": 1e9}}
+        t0 = datetime(2026, 12, 14, 10, 0, tzinfo=TZ).timestamp()
+        q = lambda c, v, z, b, a, h, est=False: {"code": c, "z": z, "est": est, "y": 100.0, "o": 101.0, "h": h, "l": 100.0, "v": v,
+                                                "book": {"bid": [[b, 1]], "ask": [[a, 1]]}}
+        self.assertIsNone(mon.pick(q("A", 1000, 105.0, 104.9, 105.0, 105.0), t0))
+        self.assertIsNone(mon.pick(q("A", 1500, 105.05, 105.0, 105.1, 105.0, True), t0 + 60))   # 中間價 ≥ 上一輪委賣 → 買方
+        k, _ = mon.pick(q("A", 1900, 105.2, 105.1, 105.2, 105.2), t0 + 120)
+        self.assertEqual(k, "long")
+        self.assertEqual(mon.ustate["A"]["pk"]["z"], 105.2)
+        # 全部都是 est 而且中間價卡在買賣價之間 → 方向不明 → 不發
+        self.assertIsNone(mon.pick(q("B", 1000, 105.0, 104.9, 105.0, 105.0), t0))
+        for i, v in enumerate((1500, 1900, 2300)):
+            self.assertIsNone(mon.pick(q("B", v, 104.95, 104.9, 105.0, 105.0 + 0.1 * (i + 1), True), t0 + 60 * (i + 1)))
+        self.assertGreater(mon.pstat["unknown_side"], 0)
+
 
 class TProfiles(unittest.TestCase):
     def test_load_profiles_same_time(self):

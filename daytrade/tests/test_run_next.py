@@ -1,6 +1,8 @@
+from datetime import datetime
 from types import SimpleNamespace
 
 import run as R
+from dt.debug import TZ
 
 
 def test_next_trading_day():
@@ -19,6 +21,7 @@ def test_notified_marker(tmp_path, monkeypatch):
 def test_screen_next_skips_when_snapshot_stale(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     from datetime import datetime
+
     from dt.debug import TZ
     monkeypatch.setattr(R.store, "dates", lambda: ["2026-12-09"])
     class FakeDT(datetime):
@@ -39,6 +42,7 @@ def test_afternoon_uses_exchange_by_market_case(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     prev = {"date": "2026-12-10", "quotes": {"2330": {"market": "TWSE"}, "6488": {"market": "TPEX"}}}
     monkeypatch.setattr(R.S, "get_trading_date", lambda run, cfg: "2026-12-11")
+    _fix_now(monkeypatch, datetime(2026, 12, 11, 15, 0, tzinfo=TZ))
     monkeypatch.setattr(store, "load", lambda d: None)
     monkeypatch.setattr(store, "latest_before", lambda d: prev)
     asked, saved = [], []
@@ -54,3 +58,44 @@ def test_afternoon_uses_exchange_by_market_case(tmp_path, monkeypatch):
     R.cmd_afternoon({}, None)
     assert "tse_2330.tw" in asked and "otc_6488.tw" in asked
     assert saved and saved[0]["quotes"]["2330"]["market"] == "TWSE"
+
+
+def _fix_now(monkeypatch, t):
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return t
+    monkeypatch.setattr(R, "datetime", FakeDT)
+
+
+def _afternoon(monkeypatch, now, msg_d):
+    from dt import live, store
+    monkeypatch.setattr(R.S, "get_trading_date", lambda run, cfg: "2026-12-14")
+    _fix_now(monkeypatch, now)
+    monkeypatch.setattr(store, "load", lambda d: None)
+    monkeypatch.setattr(store, "latest_before", lambda d: {"date": "2026-12-14", "quotes": {"2330": {"market": "TWSE"}}})
+
+    class FakeMis:
+        def fetch(self, ex):
+            return None, [{"c": str(1000 + i), "d": msg_d, "z": "10", "y": "10", "o": "10", "h": "10", "l": "10", "v": "5"}
+                          for i in range(900)]
+    monkeypatch.setattr(live, "Mis", FakeMis)
+    saved = []
+    monkeypatch.setattr(store, "save", lambda snap, keep: saved.append(snap))
+    monkeypatch.setattr(R, "cmd_screen", lambda cfg, args: 0)
+    monkeypatch.setattr(R.time if hasattr(R, "time") else __import__("time"), "sleep", lambda s: None)
+    R.cmd_afternoon({"skip_dates": []}, None)
+    return saved
+
+
+def test_afternoon_right_after_close_uses_today(tmp_path, monkeypatch):
+    """盤中監控 13:3x 觸發時月統計還停在昨天：改用今天，只收今天日期的 MIS 報價。"""
+    monkeypatch.chdir(tmp_path)
+    saved = _afternoon(monkeypatch, datetime(2026, 12, 15, 13, 36, tzinfo=TZ), "20261215")
+    assert saved and saved[0]["date"] == "2026-12-15"
+
+
+def test_afternoon_holiday_mis_still_old_skips(tmp_path, monkeypatch):
+    """休市日（颱風假）MIS 還是前一天的資料 → 不存今天的暫定快照。"""
+    monkeypatch.chdir(tmp_path)
+    assert not _afternoon(monkeypatch, datetime(2026, 12, 15, 13, 36, tzinfo=TZ), "20261214")

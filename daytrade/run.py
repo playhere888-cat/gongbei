@@ -116,6 +116,17 @@ def cmd_afternoon(cfg, args):
     td = S.get_trading_date(run, cfg)
     if not td:
         return finish(run, "⚠️ 盤後更新失敗：取不到最近交易日")
+    # 收盤後馬上跑（盤中監控 13:3x 觸發）時月統計還停在前一天：平日 13:30 後直接當今天，
+    # 只收 MIS 回應日期（d）是今天的報價；颱風假等休市日 MIS 仍是前一天 → 不足 800 檔自動略過
+    _now = datetime.now(TZ)
+    _iso, need_d = _now.date().isoformat(), None
+    if td < _iso and _now.weekday() < 5 and _iso not in cfg.get("skip_dates", []) and (_now.hour, _now.minute) >= (13, 25):
+        _ready = _now.replace(hour=13, minute=33, second=0, microsecond=0)
+        if _now < _ready:   # 等 13:30 收盤撮合的最終價出來
+            import time as _tm
+            _tm.sleep((_ready - _now).total_seconds())
+        run.note(f"交易日還停在 {td}，收盤後改用今天 {_iso}（只收今天日期的 MIS 報價）")
+        td, need_d = _iso, _now.strftime("%Y%m%d")
     existing = store.load(td)
     if existing and not (existing.get("meta") or {}).get("provisional"):
         run.note(f"{td} 官方快照已存在，略過暫定更新")
@@ -144,6 +155,8 @@ def cmd_afternoon(cfg, args):
         _t.sleep(1.1)
         for m in arr:
             code = str(m.get("c", "")).strip()
+            if need_d and str(m.get("d", "")) != need_d:
+                continue
             z, y = S.num(m.get("z")), S.num(m.get("y"))
             o, h, l = S.num(m.get("o")), S.num(m.get("h")), S.num(m.get("l"))
             v = S.num(m.get("v"))
