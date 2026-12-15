@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import disposal, overview, review
+from . import chips, disposal, overview, review
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -296,6 +296,10 @@ def build_overview(snaps, sectors, ext, dmap):
                            "val": round(g["w"] / 1e8, 1), "f1": round(g["f1"], 1), "f5": round(g["f5"], 1)}
                           for k, g in sec.items() if g["n"] >= 3), key=lambda x: -x["f5"])
     sec_flow = sector_flow(snaps, sectors, {x["s"]: x for x in sectors_out})
+    try:
+        chip = chips.build(snaps, sectors)
+    except Exception:  # noqa: BLE001  籌碼追蹤失敗不影響其他
+        chip = None
     # 法人頁：最新一日個股三大法人買賣超前 10（張；金額用當天收盤價估）
     ir = raw.get("instRank") or {}
     rank = None
@@ -334,7 +338,7 @@ def build_overview(snaps, sectors, ext, dmap):
     return {"idx": idx, "insti": ins, "margin": raw.get("margin"), "fut": raw.get("fut"), "breadth": breadth, "sectors": sectors_out, "instRank": rank,
             "cnt": cnt, "rank": ranking, "exr": exr, "lu": limit_up_view(snaps), "mgHist": sorted((raw.get("mgHist") or {}).items()),
             "oi": sorted((raw.get("oi") or {}).items()), "pcr": sorted((raw.get("pcr") or {}).items()),
-            "secDays": len(inst_days), "secFlow": sec_flow, "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
+            "secDays": len(inst_days), "secFlow": sec_flow, "chip": chip, "tdcc": ext.get("asof", {}).get("tdcc"), "tdccPrev": ext.get("asof", {}).get("tdccPrev")}
 
 
 ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#f5f2eb"/><rect x="154" y="31" width="328" height="287" fill="#c81e23"/><rect x="31" y="338" width="113" height="143" fill="#193ca0"/><rect x="430" y="410" width="51" height="71" fill="#f0c828"/><rect x="143" y="31" width="21" height="450" fill="#141414"/><rect x="31" y="154" width="133" height="20" fill="#141414"/><rect x="31" y="318" width="451" height="20" fill="#141414"/><rect x="420" y="338" width="20" height="143" fill="#141414"/><rect x="420" y="399" width="61" height="20" fill="#141414"/></svg>'
@@ -2362,7 +2366,8 @@ function drawPayoffs(O) {
 // ---------- 法人買賣超 ----------
 function renderInst() {
   var box = h("section", {class: "instp"}), R = MARKET.ov && MARKET.ov.instRank;
-  box.appendChild(h("h2", {class: "ptitle"}, "三大法人買賣超"));
+  chipBox(box);
+  box.appendChild(h("h2", {class: "ptitle", style: MARKET.ov && MARKET.ov.chip ? "margin-top:18px" : ""}, "三大法人買賣超"));
   if (!R) { box.appendChild(h("p", {class: "note"}, "個股法人資料還沒抓到（執行 extra 後會出現）。")); return box; }
   var who = state.instWho || "f", names = {f: "外資", i: "投信", d: "自營商", t: "三大合計"};
   box.appendChild(h("div", {class: "seg2"}, ["f", "i", "d", "t"].map(function (k) {
@@ -2389,6 +2394,49 @@ function renderInst() {
   table("賣超", R[who].sell, -1);
   box.appendChild(h("p", {class: "note"}, "外資不含外資自營商；自營商含自行買賣與避險。「連續」只算成交額較大的股票，天數依已累積的資料計算。點股票看 K 線。"));
   return box;
+}
+
+// ---------- 籌碼追蹤（外資／投信當日買賣超變化） ----------
+function chipBox(box) {
+  var C = MARKET.ov && MARKET.ov.chip;
+  if (!C) return;
+  box.appendChild(h("h2", {class: "ptitle"}, "🎯 籌碼追蹤"));
+  box.appendChild(h("p", {class: "meta"}, "資料日 " + C.date + "｜外資、投信買賣超明顯變化的個股 " + C.total + " 檔（占當日成交量 %，金額以收盤價估）"));
+  var N = C.names, S = C.stats || {}, B = S.base || {};
+  var pct = function (x) { return x == null ? "—" : (x > 0 ? "+" : "") + x.toFixed(1) + "%"; };
+  var who = state.chipKind && C.groups[state.chipKind] ? state.chipKind : Object.keys(C.groups)[0];
+  if (!who) { box.appendChild(h("p", {class: "note"}, "今天沒有符合條件的個股。")); return; }
+  box.appendChild(h("div", {class: "seg2", style: "flex-wrap:wrap"}, Object.keys(C.groups).map(function (k) {
+    return h("button", {class: k === who ? "on" : "", onclick: function () { state.chipKind = k; render(); }}, N[k] + " " + C.groups[k].length);
+  })));
+  var st = S[who];
+  if (st && B.d5 != null) {
+    var ex = st.d5 != null ? st.d5 - B.d5 : null;
+    box.appendChild(h("p", {class: "note"}, "近 " + C.days + " 個交易日同規則 " + st.n + " 次：隔日平均 " + pct(st.d1) + "（上漲 " + st.w1 + "%）、5 日平均 " + pct(st.d5) +
+      "（上漲 " + st.w5 + "%）；同期全部股票 5 日 " + pct(B.d5) + " → " + (ex == null ? "" : (ex >= 0 ? "比大盤好 " : "比大盤差 ") + Math.abs(ex).toFixed(1) + " 個百分點") + "（未扣成本）"));
+  }
+  C.groups[who].forEach(function (r) {
+    var s = BY_CODE[r.c];
+    box.appendChild(h("div", {class: "card clk", style: "padding:10px 12px;margin:8px 0", onclick: s ? function () { openDetail(r.c); } : null},
+      h("div", {}, h("b", {}, r.c + " " + r.n), " ", h("span", {class: cls(r.chg)}, r.close + "（" + pct(r.chg) + "）"),
+        h("span", {class: "tag", style: "margin-left:6px"}, r.sec || "")),
+      h("div", {class: "meta"}, "外資 ", h("b", {class: cls(r.f)}, (r.f > 0 ? "+" : "") + fi(r.f) + " 張"), "（" + pct(r.fp) + "，" + (r.fDays > 0 ? "連買 " + r.fDays : r.fDays < 0 ? "連賣 " + -r.fDays : "—") + "）　投信 ",
+        h("b", {class: cls(r.t)}, (r.t > 0 ? "+" : "") + fi(r.t) + " 張"), "（" + pct(r.tp) + "，" + (r.tDays > 0 ? "連買 " + r.tDays : r.tDays < 0 ? "連賣 " + -r.tDays : "—") + "）　" + (r.amt > 0 ? "+" : "") + r.amt.toFixed(2) + " 億"),
+      h("div", {style: "margin-top:4px;font-size:.92em"}, "👉 " + r.adv)));
+  });
+  var P = C.prev;
+  if (P && P.rows.length) {
+    box.appendChild(h("h3", {}, "昨天（" + P.date + "）名單今天表現" + (P.hit != null ? "：方向對 " + P.hit + "%" : "")));
+    var t = h("table", {class: "irk"}, h("tr", {}, h("th", {}, "類別"), h("th", {}, "股票"), h("th", {}, "今天"), h("th", {}, "法人續")));
+    P.rows.forEach(function (r) {
+      var s = BY_CODE[r.c];
+      t.appendChild(h("tr", {class: s ? "clk" : "", onclick: s ? function () { openDetail(r.c); } : null},
+        h("td", {class: "meta"}, N[r.kind]), h("td", {}, h("b", {}, r.c), " " + r.n),
+        h("td", {class: cls(r.chg)}, pct(r.chg)), h("td", {}, r.cont ? "✅" : "—")));
+    });
+    box.appendChild(t);
+  }
+  box.appendChild(h("p", {class: "note"}, "規則：土洋同買＝外資、投信同買合計 ≥ 成交量 8%；投信轉買＝前 5 日沒買、今買 ≥ 3%；投信連買＝連 3 天以上、今買 ≥ 2%；外資轉買＝前 3 日都賣、今買 ≥ 8%；法人逆勢買＝合計買 ≥ 10% 但收跌 ≥ 1%；土洋同賣／投信轉賣為警示。只列近 5 日均成交值 1 億以上、主角淨額 2000 萬以上。建議只是追蹤價位，不是買賣指令。"));
 }
 
 // ---------- 查詢個股 ----------
