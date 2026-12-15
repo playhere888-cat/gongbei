@@ -6,92 +6,59 @@ body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-s
 main{max-width:960px;margin:0 auto;padding:20px 14px 40px}table{width:100%;border-collapse:collapse;background:var(--c)}
 td{padding:6px 10px;border-bottom:1px solid #8883;vertical-align:top}tr.error td{background:#ff4d4f22}tr.warn td{background:#faad1422}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{color:#ff4d4f}.h{color:#2f9e44}.w{color:#d98e04}</style></head>
-<body><main><h1>除錯報告：live</h1><p>2026-12-14 13:29:37（台灣時間）　✅3 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49202498647">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
-<h2>備註</h2><ul><li>暫定盤後檢討：進場 0/5，淨損益 +0 元（每檔 1 張）</li><li>1 分 K 已存：405 檔</li></ul>
-<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>load_targets <b>(關鍵)</b></td><td>92 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;跳空候選池&quot;: 282,
+<body><main><h1>除錯報告：live</h1><p>2026-12-15 08:56:02（台灣時間）　✅1 ⚠️2 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49433632143">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
+<h2>備註</h2><ul><li>同時段量能基準：0 檔（近 5 日 1 分 K；沒有的用近 5 日均量 ÷ 54）</li><li>大單打入訊號到收盤（扣成本約 0.35%）：多 2 則 平均 +2.10% 勝率 100%</li><li>暫定盤後檢討：進場 0/0，淨損益 +0 元（每檔 1 張）</li><li>1 分 K 已存：403 檔</li></ul>
+<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='warn'><td>⚠️</td><td>load_targets <b>(關鍵)</b></td><td>77 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ 沒有候選可監控（強偏空歸零或無候選）</div><div class='h'>💡 仍啟動：只供應指數與全清單即時股價給網站，不發個股通知</div><pre>{
+ &quot;跳空候選池&quot;: 4,
  &quot;跳空模式／行情&quot;: {
   &quot;模式&quot;: &quot;竭盡缺口&quot;,
-  &quot;行情&quot;: null,
+  &quot;行情&quot;: &quot;空頭趨勢&quot;,
   &quot;啟用&quot;: true
  },
- &quot;大單門檻（萬元）&quot;: {
-  &quot;3564&quot;: 3000,
-  &quot;8088&quot;: 3000,
-  &quot;5475&quot;: 5228,
-  &quot;6221&quot;: 3000,
-  &quot;6425&quot;: 3000
- },
- &quot;候選日期&quot;: &quot;2026-12-14&quot;,
- &quot;監控檔數&quot;: 5,
- &quot;名單&quot;: {
-  &quot;3564&quot;: &quot;long&quot;,
-  &quot;8088&quot;: &quot;long&quot;,
-  &quot;5475&quot;: &quot;long&quot;,
-  &quot;6221&quot;: &quot;long&quot;,
-  &quot;6425&quot;: &quot;long&quot;
- }
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>mis_probe <b>(關鍵)</b></td><td>2178 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;大單門檻（萬元）&quot;: {},
+ &quot;候選日期&quot;: &quot;2026-12-15&quot;,
+ &quot;監控檔數&quot;: 0,
+ &quot;名單&quot;: {}
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>mis_probe <b>(關鍵)</b></td><td>1590 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;連線過程&quot;: [
+  &quot;cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant&quot;,
+  &quot;cookie 失敗: &lt;urlopen error [Errno -3] Temporary failure in name resolution&gt;&quot;,
+  &quot;cookie 失敗: HTTP 404 https://mis.twse.com.tw/stock/index.jsp&quot;,
+  &quot;cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant&quot;,
+  &quot;cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant&quot;,
   &quot;cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant&quot;
  ],
- &quot;回傳筆數&quot;: 7,
+ &quot;回傳筆數&quot;: 2,
  &quot;第一筆（欄位）&quot;: {
-  &quot;@&quot;: &quot;3564.tw&quot;,
-  &quot;tv&quot;: &quot;1&quot;,
-  &quot;ps&quot;: &quot;14&quot;,
-  &quot;pid&quot;: &quot;20.otc.tw|1402433&quot;,
-  &quot;pz&quot;: &quot;66.1000&quot;,
-  &quot;bp&quot;: &quot;0&quot;,
-  &quot;dy&quot;: &quot;2&quot;,
-  &quot;m%&quot;: &quot;006326&quot;,
-  &quot;^&quot;: &quot;20261214&quot;,
-  &quot;key&quot;: &quot;otc_3564.tw_20261214&quot;,
-  &quot;a&quot;: &quot;-&quot;,
-  &quot;b&quot;: &quot;66.1000_65.8000_65.6000_65.5000_65.3000_&quot;,
-  &quot;#&quot;: &quot;20.otc.tw|1402527&quot;,
-  &quot;c&quot;: &quot;3564&quot;,
-  &quot;d&quot;: &quot;20261214&quot;,
-  &quot;ch&quot;: &quot;3564.tw&quot;,
-  &quot;%&quot;: &quot;13:28:55&quot;,
-  &quot;tlong&quot;: &quot;1797226135000&quot;,
-  &quot;f&quot;: &quot;-&quot;,
-  &quot;g&quot;: &quot;388_4_6_2_6_&quot;,
-  &quot;ip&quot;: &quot;0&quot;,
-  &quot;mt&quot;: &quot;006326&quot;,
-  &quot;h&quot;: &quot;66.1000&quot;,
-  &quot;i&quot;: &quot;27&quot;,
-  &quot;it&quot;: &quot;12&quot;,
-  &quot;l&quot;: &quot;61.5000&quot;,
-  &quot;n&quot;: &quot;其陽&quot;,
-  &quot;o&quot;: &quot;61.5000&quot;,
-  &quot;p&quot;: &quot;0&quot;,
-  &quot;ex&quot;: &quot;otc&quot;,
-  &quot;s&quot;: &quot;1&quot;,
-  &quot;trade&quot;: {
-   &quot;t&quot;: &quot;13:24:55&quot;,
-   &quot;v&quot;: 1,
-   &quot;z&quot;: &quot;66.1000&quot;,
-   &quot;ft&quot;: 20
-  },
-  &quot;t&quot;: &quot;13:28:55&quot;,
-  &quot;u&quot;: &quot;66.1000&quot;,
-  &quot;v&quot;: &quot;6929&quot;,
-  &quot;w&quot;: &quot;54.1000&quot;,
-  &quot;nf&quot;: &quot;其陽科技股份有限公司&quot;,
-  &quot;y&quot;: &quot;60.1000&quot;,
-  &quot;z&quot;: &quot;66.1000&quot;,
-  &quot;ts&quot;: &quot;1&quot;
+  &quot;@&quot;: &quot;t00.tw&quot;,
+  &quot;tv&quot;: &quot;-&quot;,
+  &quot;c&quot;: &quot;t00&quot;,
+  &quot;#&quot;: &quot;3.tse.tw|t00|00:00:00&quot;,
+  &quot;d&quot;: &quot;20261215&quot;,
+  &quot;%&quot;: &quot;07:50:00&quot;,
+  &quot;ch&quot;: &quot;t00.tw&quot;,
+  &quot;tlong&quot;: &quot;1797292200000&quot;,
+  &quot;i&quot;: &quot;tidx.tw&quot;,
+  &quot;pid&quot;: &quot;3.tse.tw|t00|00:00:00&quot;,
+  &quot;it&quot;: &quot;t&quot;,
+  &quot;n&quot;: &quot;發行量加權股價指數&quot;,
+  &quot;ex&quot;: &quot;tse&quot;,
+  &quot;s&quot;: &quot;-&quot;,
+  &quot;t&quot;: &quot;07:50:00&quot;,
+  &quot;y&quot;: &quot;37028.17&quot;,
+  &quot;key&quot;: &quot;tse_t00.tw_20261215&quot;,
+  &quot;^&quot;: &quot;20261215&quot;
  }
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>summary</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;polls&quot;: 19,
- &quot;fail&quot;: 0,
- &quot;max_streak&quot;: 0,
- &quot;alerts&quot;: 0,
- &quot;sent&quot;: 5,
+}</pre></details></td></tr><tr class='warn'><td>⚠️</td><td>summary</td><td>0 ms</td><td><details open><summary>細節</summary><div class='w'>⚠ MIS 輪詢失敗 4 次，最後一次：URLError(gaierror(-3, &#x27;Temporary failure in name resolution&#x27;))</div><div class='h'>💡 偶發可忽略；一直失敗看 mis_probe 步驟</div><pre>{
+ &quot;polls&quot;: 651,
+ &quot;fail&quot;: 4,
+ &quot;max_streak&quot;: 1,
+ &quot;alerts&quot;: 123,
+ &quot;sent&quot;: 129,
  &quot;dc_fail&quot;: 0,
  &quot;dc_skipped&quot;: 0,
- &quot;last_error&quot;: null,
- &quot;last_dc_error&quot;: null
+ &quot;last_error&quot;: &quot;URLError(gaierror(-3, &#x27;Temporary failure in name resolution&#x27;))&quot;,
+ &quot;last_dc_error&quot;: null,
+ &quot;flows&quot;: 2
 }</pre></details></td></tr></table>
 <p><a href="debug.html">所有除錯報告</a>　<a href="index.html">候選頁</a></p></main></body></html>

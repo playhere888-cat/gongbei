@@ -1,103 +1,75 @@
 {
  "run": "live",
- "run_id": "20261214-132937",
- "started": "2026-12-14T13:29:37.332136+08:00",
- "summary": "✅3 ⚠️0 ❌0",
+ "run_id": "20261215-085602",
+ "started": "2026-12-15T08:56:02.109912+08:00",
+ "summary": "✅1 ⚠️2 ❌0",
  "notes": [
-  "暫定盤後檢討：進場 0/5，淨損益 +0 元（每檔 1 張）",
-  "1 分 K 已存：405 檔"
+  "同時段量能基準：0 檔（近 5 日 1 分 K；沒有的用近 5 日均量 ÷ 54）",
+  "大單打入訊號到收盤（扣成本約 0.35%）：多 2 則 平均 +2.10% 勝率 100%",
+  "暫定盤後檢討：進場 0/0，淨損益 +0 元（每檔 1 張）",
+  "1 分 K 已存：403 檔"
  ],
  "funnel": [],
  "steps": [
   {
    "name": "load_targets",
-   "status": "ok",
+   "status": "warn",
    "critical": true,
-   "ms": 92,
+   "ms": 77,
    "infos": {
-    "跳空候選池": 282,
+    "跳空候選池": 4,
     "跳空模式／行情": {
      "模式": "竭盡缺口",
-     "行情": null,
+     "行情": "空頭趨勢",
      "啟用": true
     },
-    "大單門檻（萬元）": {
-     "3564": 3000,
-     "8088": 3000,
-     "5475": 5228,
-     "6221": 3000,
-     "6425": 3000
-    },
-    "候選日期": "2026-12-14",
-    "監控檔數": 5,
-    "名單": {
-     "3564": "long",
-     "8088": "long",
-     "5475": "long",
-     "6221": "long",
-     "6425": "long"
-    }
+    "大單門檻（萬元）": {},
+    "候選日期": "2026-12-15",
+    "監控檔數": 0,
+    "名單": {}
    },
-   "warnings": [],
+   "warnings": [
+    "沒有候選可監控（強偏空歸零或無候選）"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "仍啟動：只供應指數與全清單即時股價給網站，不發個股通知"
+   ]
   },
   {
    "name": "mis_probe",
    "status": "ok",
    "critical": true,
-   "ms": 2178,
+   "ms": 1590,
    "infos": {
     "連線過程": [
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie 失敗: <urlopen error [Errno -3] Temporary failure in name resolution>",
+     "cookie 失敗: HTTP 404 https://mis.twse.com.tw/stock/index.jsp",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
+     "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant",
      "cookie OK: https://mis.twse.com.tw/stock/index?lang=zhHant"
     ],
-    "回傳筆數": 7,
+    "回傳筆數": 2,
     "第一筆（欄位）": {
-     "@": "3564.tw",
-     "tv": "1",
-     "ps": "14",
-     "pid": "20.otc.tw|1402433",
-     "pz": "66.1000",
-     "bp": "0",
-     "dy": "2",
-     "m%": "006326",
-     "^": "20261214",
-     "key": "otc_3564.tw_20261214",
-     "a": "-",
-     "b": "66.1000_65.8000_65.6000_65.5000_65.3000_",
-     "#": "20.otc.tw|1402527",
-     "c": "3564",
-     "d": "20261214",
-     "ch": "3564.tw",
-     "%": "13:28:55",
-     "tlong": "1797226135000",
-     "f": "-",
-     "g": "388_4_6_2_6_",
-     "ip": "0",
-     "mt": "006326",
-     "h": "66.1000",
-     "i": "27",
-     "it": "12",
-     "l": "61.5000",
-     "n": "其陽",
-     "o": "61.5000",
-     "p": "0",
-     "ex": "otc",
-     "s": "1",
-     "trade": {
-      "t": "13:24:55",
-      "v": 1,
-      "z": "66.1000",
-      "ft": 20
-     },
-     "t": "13:28:55",
-     "u": "66.1000",
-     "v": "6929",
-     "w": "54.1000",
-     "nf": "其陽科技股份有限公司",
-     "y": "60.1000",
-     "z": "66.1000",
-     "ts": "1"
+     "@": "t00.tw",
+     "tv": "-",
+     "c": "t00",
+     "#": "3.tse.tw|t00|00:00:00",
+     "d": "20261215",
+     "%": "07:50:00",
+     "ch": "t00.tw",
+     "tlong": "1797292200000",
+     "i": "tidx.tw",
+     "pid": "3.tse.tw|t00|00:00:00",
+     "it": "t",
+     "n": "發行量加權股價指數",
+     "ex": "tse",
+     "s": "-",
+     "t": "07:50:00",
+     "y": "37028.17",
+     "key": "tse_t00.tw_20261215",
+     "^": "20261215"
     }
    },
    "warnings": [],
@@ -106,23 +78,28 @@
   },
   {
    "name": "summary",
-   "status": "ok",
+   "status": "warn",
    "critical": false,
    "ms": 0,
    "infos": {
-    "polls": 19,
-    "fail": 0,
-    "max_streak": 0,
-    "alerts": 0,
-    "sent": 5,
+    "polls": 651,
+    "fail": 4,
+    "max_streak": 1,
+    "alerts": 123,
+    "sent": 129,
     "dc_fail": 0,
     "dc_skipped": 0,
-    "last_error": null,
-    "last_dc_error": null
+    "last_error": "URLError(gaierror(-3, 'Temporary failure in name resolution'))",
+    "last_dc_error": null,
+    "flows": 2
    },
-   "warnings": [],
+   "warnings": [
+    "MIS 輪詢失敗 4 次，最後一次：URLError(gaierror(-3, 'Temporary failure in name resolution'))"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "偶發可忽略；一直失敗看 mis_probe 步驟"
+   ]
   }
  ]
 }
