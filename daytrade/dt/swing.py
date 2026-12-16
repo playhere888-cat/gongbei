@@ -83,6 +83,16 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
         if (fpe is None or g < R["min_g"] or yoy < 0 or not R["fpe"][0] <= fpe <= R["fpe"][1]
                 or fpe / g > R["max_peg"] or mom < R["min_mom"] or dd > R["max_dd"]):
             continue
+        closes = [x["quotes"][c]["close"] for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")]
+        def ma(n):
+            return sum(closes[-n:]) / len(closes[-n:]) if len(closes) >= n else None
+        ma20, ma60 = ma(20), ma(60)
+        rsi = None
+        if len(closes) >= 15:
+            dif = [closes[i] - closes[i - 1] for i in range(len(closes) - 14, len(closes))]
+            gain = sum(d for d in dif if d > 0) / 14; loss = -sum(d for d in dif if d < 0) / 14
+            rsi = round(100 - 100 / (1 + gain / loss)) if loss else 100
+        v5 = sum(vals[-5:]) / len(vals[-5:]); v20 = sum(vals) / len(vals)
         rows.append({"code": c, "name": q.get("name", c), "sec": sectors.get(c) or "其他", "close": cl, "leader": c in leader_codes,
                      "pe": round(pe, 1), "fpe": round(fpe, 1), "peg": round(fpe / g, 2), "g": round(graw, 1),
                      "yoy": round(yoy, 1), "cyoy": round(cyoy, 1), "rev": e.get("rev"),
@@ -90,6 +100,10 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                      "accel": round(yoy - cyoy, 1), "eps9": round(eps9, 2), "e26": round(e26, 2),
                      "e27": round(e27, 2), "mom": round(mom, 1), "dd": round(dd, 1),
                      "pos": round((cl - lo) / (hi - lo) * 100) if hi > lo else 50,
+                     "ma20": round((cl / ma20 - 1) * 100, 1) if ma20 else None,
+                     "ma60": round((cl / ma60 - 1) * 100, 1) if ma60 else None,
+                     "rsi": rsi, "volr": round(v5 / v20, 2) if v20 else None,
+                     "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
                      "val": round(sum(vals) / len(vals) / 1e8, 1)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])

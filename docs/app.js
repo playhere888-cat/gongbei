@@ -2197,6 +2197,12 @@ function swingBox() {
         d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
           h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name, x.leader ? h("span", {class: "badge leader"}, "👑 產業龍頭") : null),
             h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%" + (x.revMoM != null ? "（月增 " + (x.revMoM > 0 ? "+" : "") + Math.round(x.revMoM) + "%" + (x.accel > 5 ? "・加速" : "") + "）" : "") + "　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
+            h("div", {class: "tag"}, "📐 " + (x.ma20 == null ? "" : "月線" + (x.ma20 >= 0 ? "上 +" : "下 ") + x.ma20 + "%") +
+              (x.ma60 == null ? "" : "・季線" + (x.ma60 >= 0 ? "上 +" : "下 ") + x.ma60 + "%") +
+              (x.rsi == null ? "" : "・RSI " + x.rsi + (x.rsi < 30 ? " 超賣" : x.rsi > 70 ? " 過熱" : "")) +
+              (x.volr == null ? "" : "・量比 " + x.volr) +
+              (x.mgChg == null ? "" : "・融資 " + (x.mgChg > 0 ? "+" : "") + x.mgChg + "張") +
+              (x.bigChg == null ? "" : "・大戶 " + (x.bigChg > 0 ? "+" : "") + x.bigChg + "%")),
           h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
       });
     });
