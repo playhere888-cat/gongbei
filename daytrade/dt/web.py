@@ -2681,6 +2681,51 @@ function swingBox() {
       li("⚠️ 明年 EPS 是用營收成長推估，不是法人共識；毛利率變化、業外與一次性損益都沒算進去，也還沒回測。只當研究起點，進場仍要看技術面與停損")]))));
   return box;
 }
+
+// ---------- 盤中篩選（即時報價 + 訊號事件） ----------
+var intraPreset = "strong";
+function intraBox() {
+  var box = h("div", {});
+  var qs = LIVE && LIVE.quotes;
+  if (!qs || !Object.keys(qs).length) {
+    box.appendChild(h("p", {class: "note"}, "盤中篩選在開盤後有即時報價時可用（約每 2 分鐘更新）。"));
+    return box;
+  }
+  var ev = {};
+  (LIVE.events || []).forEach(function (e) { if (e.code) (ev[e.code] = ev[e.code] || []).push(e); });
+  var rows = STOCKS.map(function (s) {
+    var q = qs[s.p.code]; if (!q || q.p == null) return null;
+    var v5 = (s.p.v || []).filter(function (x) { return x; }).slice(-5);
+    var avgV = v5.length ? v5.reduce(function (a, b) { return a + b; }, 0) / v5.length : null;
+    var yHigh = (s.p.h || []).filter(function (x) { return x; }).slice(-1)[0];
+    return {s: s, q: q, vr: avgV ? q.v / avgV : null, amt: q.p * q.v * 1000 / 1e8,
+            brk: yHigh ? q.p > yHigh : false, evs: ev[s.p.code] || []};
+  }).filter(Boolean);
+  var presets = [
+    ["strong", "🚀 強勢突破", function (r) { return r.q.chg >= 3 && r.brk; }, function (a, b) { return b.q.chg - a.q.chg; }],
+    ["vol", "📊 量增價漲", function (r) { return r.q.chg > 0 && r.vr >= 1.5; }, function (a, b) { return b.vr - a.vr; }],
+    ["streak", "🔥 大單連買", function (r) { return r.evs.some(function (e) { return e.type === "streak" && e.side === "long"; }); }, function (a, b) { return b.q.chg - a.q.chg; }],
+    ["sell", "🧊 大單連賣", function (r) { return r.evs.some(function (e) { return e.type === "streak" && e.side === "short"; }); }, function (a, b) { return a.q.chg - b.q.chg; }],
+    ["rebound", "↩️ 跌深反彈", function (r) { return r.q.l && r.q.p >= r.q.l * 1.03 && r.q.chg < 3; }, function (a, b) { return (b.q.p / b.q.l) - (a.q.p / a.q.l); }],
+    ["up", "🔺 漲幅排行", function (r) { return r.q.chg > 0; }, function (a, b) { return b.q.chg - a.q.chg; }],
+    ["down", "🔻 跌幅排行", function (r) { return r.q.chg < 0; }, function (a, b) { return a.q.chg - b.q.chg; }]
+  ];
+  box.appendChild(h("div", {class: "chips"}, presets.map(function (pr) {
+    return h("button", {class: "chip btn" + (intraPreset === pr[0] ? " on" : ""), onclick: function () { intraPreset = pr[0]; render(); }}, pr[1]);
+  })));
+  var cur = presets.filter(function (pr) { return pr[0] === intraPreset; })[0] || presets[0];
+  var hit = rows.filter(cur[2]).sort(cur[3]).slice(0, 30);
+  box.appendChild(h("p", {class: "note"}, cur[1] + "：共 " + rows.filter(cur[2]).length + " 檔（顯示前 " + hit.length + "）・即時報價約每 2 分鐘更新"));
+  if (!hit.length) box.appendChild(h("p", {class: "note"}, "目前沒有符合的股票。"));
+  hit.forEach(function (r) {
+    var tags = [];
+    if (r.brk) tags.push("突破昨高");
+    if (r.vr != null) tags.push("量比 " + r.vr.toFixed(1));
+    tags.push("成交 " + f2(r.amt) + " 億");
+    box.appendChild(stockRow(r.s, tags.join("　")));
+  });
+  return box;
+}
 function renderSearch() {
   var box = h("section", {class: "search-page"});
   var results = h("div", {});
@@ -2694,7 +2739,8 @@ function renderSearch() {
       hits.forEach(function (s) { results.appendChild(stockRow(s)); });
       return;
     }
-    var on = subNav("search", results, [["my", "我的追蹤"], ["swing", "📈 波段推薦"], ["hot", "🔥 熱門"]]);
+    var on = subNav("search", results, [["my", "我的追蹤"], ["intra", "⚡ 盤中篩選"], ["swing", "📈 波段推薦"], ["hot", "🔥 熱門"]]);
+    if (on("intra")) { results.appendChild(intraBox()); return; }
     if (on("swing")) { results.appendChild(swingBox() || h("p", {class: "note"}, "波段推薦還沒產生（盤後重建網頁後出現）。")); return; }
     if (on("hot")) {
       results.appendChild(h("h3", {}, "成交金額前 10"));
