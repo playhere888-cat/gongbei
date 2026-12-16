@@ -52,6 +52,9 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 "short_start_min": 15, "short_burst": 2.0, "ask_bid_ratio": 2.5, "pm_start": "12:00", "pm_bounce_pct": 0.8,
                 "pm_turn_pct": 0.4, "crash_pct": 1.5, "crash_sec": 180, "short_cooldown_sec": 900, "chase_pct": 8.0,
                 "mkt_open_low_pct": 0.5, "mkt_fade_pct": 0.3,
+                # 盤中反彈訊號：加權盤中低點跌幅達 rebound_drop_pct 後，自低點反彈且收復跌幅達門檻 → 分級通知（每級每天一次）
+                "rebound": True, "rebound_drop_pct": 2.0,
+                "rebound_levels": [[1.0, 35, "初步反彈"], [2.0, 60, "強勢反彈"], [3.0, 90, "接近翻紅"]],
                 # 全市場大單打入（收錄清單、約每分鐘一輪）：成交值 ≥ 近5日均成交值 × flow_ratio（夾在 flow_min～flow_max，以 60 秒計）
                 "flow": True, "flow_ratio": 0.05, "flow_min": 30_000_000, "flow_max": 500_000_000, "flow_start_min": 5,
                 "flow_pct_min": 1.0, "flow_pct_max": 7.5, "flow_cooldown_sec": 1800, "flow_max_per_code": 3, "flow_max_lines": 8,
@@ -108,6 +111,7 @@ class Monitor:
         self._fut_vol = 0                      # 上一筆累計量（算每分鐘量用）
         self.quotes = {}                       # 即時股價（監控名單＋網站收錄全清單）：{code: {p, chg, o, h, l, v, t}}
         self.pstat = {}                        # 盤中選股診斷：各條件擋掉幾次（寫進偵錯報告）
+        self.rebound_info = None               # 盤中反彈狀態（寫進 live_events 供網站顯示）
         self.prof = {}                         # 同時段量能基準 {code: [每分鐘前 5 分鐘平均量（張）]}（load_profiles）
 
     def feed_quote(self, q):
@@ -298,7 +302,8 @@ class Monitor:
             fut["sess"] = getattr(self, "fut_sess", "day")
             fut["ticks"] = self.fut_ticks[-900:]
         return {"ts": datetime.fromtimestamp(ts, TZ).strftime("%H:%M:%S"),
-                "twse": pick(self.index), "tpex": pick(self.otc), "fut": fut}
+                "twse": pick(self.index), "tpex": pick(self.otc), "fut": fut,
+                "rebound": self.rebound_info}
 
     def mkt(self):
         """大盤狀態：開低／開高走低（沒有指數資料時都是 False）。"""
@@ -308,6 +313,42 @@ class Monitor:
             return {"open_low": False, "fade": False}
         return {"open_low": o <= y * (1 - self.lc["mkt_open_low_pct"] / 100),
                 "fade": o > y and z <= o * (1 - self.lc["mkt_fade_pct"] / 100)}
+
+    def rebound(self, ts):
+        """盤中大跌後反彈訊號：低點跌幅夠深、自低點反彈幅度與收復比例達門檻 → 分級通知，每級每天一次。
+        回傳要推播的文字 list；狀態存 self.rebound_info 供網站顯示。"""
+        lc, ix = self.lc, self.index or {}
+        z, y, lo = ix.get("z"), ix.get("y"), ix.get("l")
+        if not lc.get("rebound", True) or not (z and y and lo) or lo >= y:
+            return []
+        drop = (lo / y - 1) * 100                      # 盤中低點跌幅（負值）
+        bounce = (z / lo - 1) * 100                    # 自低點反彈 %
+        recover = (z - lo) / (y - lo) * 100            # 收復跌幅比例 %
+        level = 0
+        if drop <= -lc["rebound_drop_pct"]:
+            for i, (b, r, _name) in enumerate(lc["rebound_levels"], 1):
+                if bounce >= b and recover >= r:
+                    level = i
+        name = lc["rebound_levels"][level - 1][2] if level else None
+        self.rebound_info = {"level": level, "name": name, "low": lo, "drop": round(drop, 2),
+                             "bounce": round(bounce, 2), "recover": round(recover), "z": z}
+        out = []
+        for i in range(1, level + 1):
+            if ("rebound", i) in self.sent:
+                continue
+            self.sent.add(("rebound", i))
+            nm = lc["rebound_levels"][i - 1][2]
+            up = sum(1 for q in self.quotes.values() if (q.get("chg") or 0) > 0)
+            dn = sum(1 for q in self.quotes.values() if (q.get("chg") or 0) < 0)
+            breadth = f"；收錄清單上漲 {up}／下跌 {dn}" if up + dn >= 50 else ""
+            fut = ""
+            if self.fut and self.fut.get("last") and self.fut.get("ref"):
+                fut = f"；台指期 {self.fut['last']:,.0f}（{(self.fut['last']/self.fut['ref']-1)*100:+.2f}%）"
+            out.append(f"📈 盤中反彈訊號（{nm}）：加權 {z:,.0f}，盤中低點 {lo:,.0f}（{drop:.2f}%）"
+                       f"→ 自低點反彈 +{bounce:.2f}%、已收復跌幅 {recover:.0f}%{breadth}{fut}")
+            self._event(ts, type="rebound", level=i, name=nm, z=z, low=lo,
+                        drop=round(drop, 2), bounce=round(bounce, 2), recover=round(recover))
+        return out
 
     @staticmethod
     def _side(z, st):
@@ -1333,6 +1374,10 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["alerts"] += 1
                     dc_send(text, stats, alerts=("到價" in text))
                     print("🔔", text)
+            for text in mon.rebound(ts):
+                stats["alerts"] += 1
+                dc_send(text, stats)
+                print("🔔", text)
             quiet_polls = 0 if active else quiet_polls + 1
             if quiet_polls * lc["poll_sec"] > 900 and now_fn() > opening + timedelta(minutes=15):
                 run.note("開盤後 15 分鐘仍沒有任何成交量：可能休市，提早結束")

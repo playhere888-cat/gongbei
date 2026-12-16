@@ -636,8 +636,13 @@ function setLiveTile(k, z, y, t) {
   var ts = document.getElementById("lv-ts");
   if (ts) ts.textContent = t;
 }
+var reboundShown = 0;
 function applyLiveIndex(ix) {
   if (!ix) return;
+  if (ix.rebound && ix.rebound.level > reboundShown) {
+    reboundShown = ix.rebound.level;
+    alertBanner("📈 盤中反彈訊號（" + ix.rebound.name + "）：自低點反彈 +" + ix.rebound.bounce + "%、已收復跌幅 " + ix.rebound.recover + "%");
+  }
   if (ix.twse && ix.twse.z) setLiveTile("twse", ix.twse.z, ix.twse.y, (ix.twse.t || ix.ts || "").slice(0, 5));
   if (ix.tpex && ix.tpex.z) setLiveTile("tpex", ix.tpex.z, ix.tpex.y, (ix.tpex.t || ix.ts || "").slice(0, 5));
   var f = ix.fut, v = document.getElementById("lv-fut-v"), box = document.getElementById("lv-fut-chart");

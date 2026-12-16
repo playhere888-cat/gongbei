@@ -359,6 +359,18 @@ EXPLORE_HTML = r'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>公杯會</title>
+<meta name="description" content="台股當沖候選篩選、大盤展望與個股關鍵價位，到價即時提醒。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="公杯會｜台股當沖候選・大盤展望">
+<meta property="og:description" content="台股當沖候選篩選、大盤展望與個股關鍵價位，到價即時提醒。">
+<meta property="og:url" content="https://playhere888-cat.github.io/gongbei/">
+<meta property="og:image" content="https://playhere888-cat.github.io/gongbei/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="公杯會｜台股當沖候選・大盤展望">
+<meta name="twitter:description" content="台股當沖候選篩選、大盤展望與個股關鍵價位，到價即時提醒。">
+<meta name="twitter:image" content="https://playhere888-cat.github.io/gongbei/og-image.png">
 <meta name="apple-mobile-web-app-title" content="公杯會">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#c81e23">
@@ -1145,8 +1157,13 @@ function setLiveTile(k, z, y, t) {
   var ts = document.getElementById("lv-ts");
   if (ts) ts.textContent = t;
 }
+var reboundShown = 0;
 function applyLiveIndex(ix) {
   if (!ix) return;
+  if (ix.rebound && ix.rebound.level > reboundShown) {
+    reboundShown = ix.rebound.level;
+    alertBanner("📈 盤中反彈訊號（" + ix.rebound.name + "）：自低點反彈 +" + ix.rebound.bounce + "%、已收復跌幅 " + ix.rebound.recover + "%");
+  }
   if (ix.twse && ix.twse.z) setLiveTile("twse", ix.twse.z, ix.twse.y, (ix.twse.t || ix.ts || "").slice(0, 5));
   if (ix.tpex && ix.tpex.z) setLiveTile("tpex", ix.tpex.z, ix.tpex.y, (ix.tpex.t || ix.ts || "").slice(0, 5));
   var f = ix.fut, v = document.getElementById("lv-fut-v"), box = document.getElementById("lv-fut-chart");

@@ -686,3 +686,27 @@ class TProfiles(unittest.TestCase):
         self.assertAlmostEqual(p["A"][60], 10.0)       # 5 分鐘：(1×5 + 3×5) / 2 天
         self.assertIsNone(p["A"][2])
 
+
+
+class TRebound(unittest.TestCase):
+    def test_levels_once_each(self):
+        mon = live.Monitor({}, LC)
+        ts = 1797210000
+        # 跌幅不夠深（低點 -1%）→ 不發
+        mon.index = {"z": 10050, "y": 10000, "l": 9900}
+        self.assertEqual(mon.rebound(ts), [])
+        # 2026-12-16 實際走勢：昨收 36102、低點 34848（-3.48%）
+        mon.index = {"z": 34935, "y": 36102, "l": 34848}   # 還在低點附近 → 不發
+        self.assertEqual(mon.rebound(ts), [])
+        mon.index = {"z": 35587, "y": 36102, "l": 34848}   # 反彈 +2.12%、收復 59% → 初步反彈
+        out = mon.rebound(ts)
+        self.assertEqual(len(out), 1)
+        self.assertIn("初步反彈", out[0])
+        self.assertEqual(mon.rebound(ts), [])               # 同級不重發
+        mon.index = {"z": 36033, "y": 36102, "l": 34848}   # 反彈 +3.40%、收復 94% → 強勢＋接近翻紅
+        out = mon.rebound(ts)
+        self.assertEqual(len(out), 2)
+        self.assertIn("強勢反彈", out[0])
+        self.assertIn("接近翻紅", out[1])
+        self.assertEqual(mon.rebound_info["level"], 3)
+        self.assertEqual([e["type"] for e in mon.events], ["rebound"] * 3)
