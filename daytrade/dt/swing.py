@@ -11,9 +11,9 @@ TOP = 2
 GROWTH_CAP = (-20.0, 40.0)
 RULES = {"min_value": 1e8,      # 近 20 日均成交金額
          "min_pe": 6.0,         # 目前本益比太低通常是景氣循環高峰（例如記憶體），明年 EPS 很難再成長
-         "min_g": 10.0, "fpe": (5.0, 20.0), "max_peg": 1.0,
+         "min_g": 5.0, "fpe": (5.0, 20.0), "max_peg": 1.0,
          "min_mom": -5.0,       # 今年年化 EPS 至少是近四季的 95%
-         "max_dd": -15.0}       # 從近半年高點回檔至少 15%
+         "max_dd": -10.0}       # 從近半年高點回檔至少 10%
 
 
 def _pct_rank(vals, reverse=False):
