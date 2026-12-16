@@ -1096,7 +1096,7 @@ function ovPicks(box) {
   var nd = MARKET.disp ? (MARKET.disp.active || []).length : 0, nr = MARKET.disp ? (MARKET.disp.risk || []).length : 0;
   var c = ovCard("那我該看哪幾檔？", "");
   var go = function (label, sub, t) { return h("div", {class: "go", onclick: function () { goTab(t); }}, h("div", {}, h("b", {}, label), h("div", {class: "meta small"}, sub)), h("span", {class: "meta"}, "›")); };
-  c.appendChild(go("今日當沖候選", "做多 " + nL + " 檔" + (nS ? "・做空 " + nS + " 檔" : ""), "picks"));
+  c.appendChild(go("今日候選", "做多 " + nL + " 檔" + (nS ? "・做空 " + nS + " 檔" : ""), "picks"));
   c.appendChild(go("處置／注意", "處置中 " + nd + " 檔、再注意就處置 " + nr + " 檔", "disp"));
   c.appendChild(go("自己篩選", "用條件找股票", "query"));
   box.appendChild(c);
@@ -1212,6 +1212,11 @@ function overnightBox() {
     if (!rs.length) { empty.push(NM[k]); return; }
     c.appendChild(h("div", {style: "margin-top:8px"}, h("b", {}, (isShort ? "🟩 " : "🟥 ") + NM[k] + " " + rs.length + " 檔"),
       h("span", {class: "tag", style: "margin-left:6px"}, (isShort ? "融券賣出" : "現股買進") + " → " + EX[EXK[k]])));
+    var btk = BT[k];
+    c.appendChild(h("p", {class: "note", style: "margin:2px 0 4px"},
+      "建議：" + (isShort ? "尾盤融券賣出（收盤價附近）" : "尾盤現股買進（收盤價附近，13:20 後分批）") +
+      "；隔天" + (EXK[k] === "ro" ? "開盤集合競價出場，不等盤中" : "看走勢：開高守均價線續抱、跌破昨收出場，收盤前了結") +
+      (btk ? "。歷史 " + btk.n + " 筆：開盤出平均 " + (btk.ro > 0 ? "+" : "") + f2(btk.ro) + "%、收盤出 " + (btk.rc > 0 ? "+" : "") + f2(btk.rc) + "%" : "")));
     rs.slice(0, 5).forEach(function (r) {
       var s = BY_CODE[r.c];
       c.appendChild(h("div", {class: "sfr", onclick: s ? function () { openDetail(r.c); } : null},
@@ -2108,10 +2113,24 @@ function syncAlertsDC() {
   else alertBanner(txt);
 }
 
+
+var LEADERS = null;
+function leaderBadge(code) {
+  if (!LEADERS) {
+    LEADERS = {};
+    var best = {};
+    STOCKS.forEach(function (s) {
+      var cap = s.p.e && s.p.e.cap;
+      if (s.p.sec && cap && (!best[s.p.sec] || cap > best[s.p.sec][1])) best[s.p.sec] = [s.p.code, cap];
+    });
+    Object.keys(best).forEach(function (sec) { LEADERS[best[sec][0]] = sec; });
+  }
+  return LEADERS[code] ? h("span", {class: "badge leader"}, "👑 產業龍頭") : null;
+}
 function stockRow(s, extra) {
   var m = s.m, p = s.p, pk = PICK_BY_CODE[p.code] || SHORT_BY_CODE[p.code];
   return h("div", {class: "srow", onclick: function () { openDetail(p.code); }},
-    h("div", {class: "sl"}, h("div", {}, h("b", {}, p.code), " " + p.name, pk ? h("span", {class: "badge pick"}, PICK_BY_CODE[p.code] ? "候選" : "空方候選") : null, dispBadge(m)),
+    h("div", {class: "sl"}, h("div", {}, h("b", {}, p.code), " " + p.name, leaderBadge(p.code), pk ? h("span", {class: "badge pick"}, PICK_BY_CODE[p.code] ? "候選" : "空方候選") : null, dispBadge(m)),
       h("div", {class: "tag"}, (p.sec || "") + "　" + mktName(p.mkt) + (extra ? "　" + extra : ""))),
     h("div", {class: "sr"}, (function () {
       var q = LIVE && LIVE.quotes && LIVE.quotes[p.code];
@@ -2332,9 +2351,9 @@ function rulesBox() {
 }
 function renderPicks() {
   var box = h("section", {});
-  box.appendChild(h("h2", {class: "ptitle"}, "今日當沖候選"));
+  box.appendChild(h("h2", {class: "ptitle"}, "今日候選"));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["rv", "檢討・績效"]]);
+  var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["rv", "檢討・績效"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
@@ -2806,7 +2825,7 @@ function buildOverlay() {
   overlay = h("div", {class: "overlay"});
   var top = h("div", {class: "top"},
     h("button", {class: "btn", onclick: function () { overlay.remove(); overlay = null; document.body.style.overflow = ""; if (state.tab === "search") render(); }}, "← 返回"),
-    h("b", {}, p.code + " " + p.name), h("span", {class: "tag"}, (p.sec || "") + " " + mktName(p.mkt)), lqSpan(p.code),
+    h("b", {}, p.code + " " + p.name), leaderBadge(p.code), h("span", {class: "tag"}, (p.sec || "") + " " + mktName(p.mkt)), lqSpan(p.code),
     CH.pick ? h("span", {class: "badge pick"}, (CH.side === "short" ? "今日做空候選 #" : "今日候選 #") + CH.pick.rank) : null,
     dispBadge(m), m.excluded ? h("span", {class: "badge"}, "排除名單：" + p.x.join("、")) : null,
     h("button", {class: "btn watch" + (isWatched(p.code) ? " on" : ""), onclick: function () { toggleWatch(p.code); try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} buildOverlay(); }},
