@@ -710,3 +710,26 @@ class TRebound(unittest.TestCase):
         self.assertIn("接近翻紅", out[1])
         self.assertEqual(mon.rebound_info["level"], 3)
         self.assertEqual([e["type"] for e in mon.events], ["rebound"] * 3)
+
+
+class TStreak(unittest.TestCase):
+    def _q(self, v, z):
+        return {"code": "AAA", "name": "A", "z": z, "y": 100.0, "o": 100.0, "v": v, "est": False,
+                "book": {"bid": [(z - 0.5, 10)], "ask": [(z + 0.5, 10)]}}
+
+    def test_consecutive_big_buy_phases(self):
+        from datetime import datetime
+        from dt.debug import TZ
+        mon = live.Monitor({}, LC)
+        mon.uinfo["AAA"] = {"avgVal": 2e9, "name": "A"}
+        t0 = datetime(2026, 12, 16, 9, 10, tzinfo=TZ).timestamp()   # 開盤時段
+        out = [mon.streak(self._q(1000 + 1500 * i, 101 + i), t0 + 60 * i) for i in range(6)]
+        self.assertEqual([bool(o) for o in out], [False, False, False, True, False, True])  # 連3、連5
+        self.assertIn("開盤大單連買", out[3][1])
+        self.assertIn("連 5 輪", out[5][1])
+        # 小量一輪 → 連續中斷；之後連賣 3 輪（尾盤）→ 連賣通知
+        t1 = datetime(2026, 12, 16, 13, 5, tzinfo=TZ).timestamp()
+        mon.streak(self._q(8600, 105), t1)                            # 量小，重置
+        out = [mon.streak(self._q(8600 + 1500 * (i + 1), 104 - i), t1 + 60 * (i + 1)) for i in range(3)]
+        self.assertTrue(out[2] and "尾盤大單連賣" in out[2][1])
+        self.assertEqual([e["phase"] for e in mon.events], ["開盤", "開盤", "尾盤"])

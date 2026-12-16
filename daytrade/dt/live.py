@@ -63,6 +63,10 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # 主動買（外盤）占 ≥ pick_share、漲 1%～8%、在開盤價之上 → 強；主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次。
                 "pick": True, "pick_start_min": 10, "pick_end_min": 210, "pick_pct_min": 1.0, "pick_pct_max": 8.0,
                 "pick_ratio": 3.0, "pick_share": 0.65, "pick_win_sec": 300, "pick_event": True, "pick_known_min": 0.3, "pick_max_lines": 8,
+                # 大單連買／連賣：同一檔連續 streak_n 輪（約每分鐘一輪）大額成交且同方向（外盤連買／內盤連賣）
+                # → 通知並標時段（開盤 <30 分、尾盤 ≥13:00、其餘盤中）；連到 streak_again 輪再通知一次
+                "streak": True, "streak_n": 3, "streak_again": 5, "streak_cooldown_sec": 1800,
+                "streak_max_per_code": 3, "streak_open_min": 30, "streak_close_min": 240,
                 "watch": [], "near_pct": 0.5, "price_alerts": [], "max_failures": 20, "report_every_min": 30}
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
       "Accept-Language": "zh-TW,zh;q=0.9", "Referer": "https://mis.twse.com.tw/stock/index?lang=zhHant"}
@@ -173,6 +177,57 @@ class Monitor:
         self._event(now_ts, type="flow", code=code, name=name, side=kind, val=round(val), z=z, pct=round(pct, 2), sec=round(dt))
         return (kind, f"{'🟥多' if kind == 'long' else '🟩空'} {code} {name} {z:g}（{pct:+.1f}%）"
                       f"{round(dt)}秒成交 {val / 1e8:.2f} 億（門檻 {thr * dt / 60 / 1e8:.2f} 億）")
+
+    def streak(self, q, now_ts):
+        """大單連買／連賣：收錄清單每輪（約 1 分鐘）成交值達大單門檻（同 flow 門檻）且方向相同，
+        連續 streak_n 輪 → 通知，標明時段（開盤／盤中／尾盤）；連到 streak_again 輪再通知一次。
+        未回測提示：記下訊號價，收盤後 flow_eval("streak") 算到收盤結果。"""
+        lc, code, z, y = self.lc, q.get("code"), q.get("z"), q.get("y")
+        if not lc.get("streak") or not code or not z or not y or q.get("est"):
+            return None
+        u = self.ustate.setdefault(code, {})
+        bk = q.get("book") or {}
+        prev, u["stk_prev"] = u.get("stk_prev"), {
+            "v": q["v"], "z": z, "ts": now_ts,
+            "bb": bk["bid"][0][0] if bk.get("bid") and bk["bid"][0][0] else None,
+            "ba": bk["ask"][0][0] if bk.get("ask") and bk["ask"][0][0] else None}
+        mins = self._mins(now_ts)
+        if not prev or q["v"] <= prev["v"] or now_ts - prev["ts"] > 150 or mins < 0 or mins >= 270:
+            return None
+        info = self.uinfo.get(code) or {}
+        if info.get("x"):
+            return None
+        dt = max(15.0, now_ts - prev["ts"])
+        val = (q["v"] - prev["v"]) * 1000 * z
+        avg = info.get("avgVal")
+        thr = min(lc["flow_max"], max(lc["flow_min"], avg * lc["flow_ratio"])) if avg else lc["big_value"]
+        side = self._side(z, {"ba": prev["ba"], "bb": prev["bb"], "z": prev["z"]}) if val >= thr * dt / 60 else 0
+        st = u.setdefault("stk", {"side": 0, "n": 0, "val": 0.0, "sent": 0})
+        if side and side == st["side"]:
+            st["n"], st["val"] = st["n"] + 1, st["val"] + val
+        elif side:
+            st.update(side=side, n=1, val=val, sent=0)
+        else:
+            st.update(side=0, n=0, val=0.0, sent=0)
+            return None
+        if st["n"] not in (lc["streak_n"], lc["streak_again"]) or st["sent"] >= st["n"]:
+            return None
+        if st["n"] == lc["streak_n"] and (now_ts - u.get("stk_last", -1e9) < lc["streak_cooldown_sec"]
+                                          or u.get("stk_cnt", 0) >= lc["streak_max_per_code"]):
+            return None   # 冷卻／每日上限只擋新的一串；同一串連到 again 輪的升級通知照發
+        pct = (z - y) / y * 100
+        if (side > 0 and pct > 9.0) or (side < 0 and pct < -9.0):
+            return None   # 已接近漲跌停，連買連賣多半是鎖單，不追
+        st["sent"] = st["n"]
+        if st["n"] == lc["streak_n"]:
+            u["stk_last"], u["stk_cnt"] = now_ts, u.get("stk_cnt", 0) + 1
+        phase = "開盤" if mins < lc["streak_open_min"] else "尾盤" if mins >= lc["streak_close_min"] else "盤中"
+        kind = "long" if side > 0 else "short"
+        name = q.get("name") or info.get("name") or ""
+        self._event(now_ts, type="streak", code=code, name=name, side=kind, phase=phase, n=st["n"],
+                    val=round(st["val"]), z=z, pct=round(pct, 2))
+        return (kind, f"{'🔥' if side > 0 else '🧊'}{phase}大單連{'買' if side > 0 else '賣'} {code} {name} {z:g}（{pct:+.1f}%）"
+                      f"連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
 
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
@@ -1457,7 +1512,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                 exch = resolve_ex(T)
                             dc_send(f"🔔 到價提醒已啟用：{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}", stats, alerts=True)
             if uni_chunks and stats["polls"] % 4 == 2:   # 全清單即時股價約每分鐘一輪＋大單打入掃描
-                flows, ups = [], []
+                flows, ups, stks = [], [], []
                 for chunk in uni_chunks:
                     try:
                         _raw, _arr = mis.fetch(chunk)
@@ -1469,6 +1524,9 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             f = mon.pick(_q, ts)
                             if f:
                                 ups.append(f)
+                            f = mon.streak(_q, ts)
+                            if f:
+                                stks.append(f)
                     except Exception:  # noqa: BLE001  單批失敗跳過，下一輪再抓
                         break
                 if flows:   # 一輪合併成一則，避免洗版
@@ -1477,6 +1535,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["flows"] = stats.get("flows", 0) + len(flows)
                     text = ("💥 大單打入（盤中選股提示，未回測，只供參考）\n" + "\n".join(f[1] for f in flows[:lc["flow_max_lines"]])
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
+                    dc_send(text, stats)
+                    print("🔔", text)
+                if stks:
+                    stks.sort(key=lambda f: f[0])
+                    stats["alerts"] += 1
+                    stats["streaks"] = stats.get("streaks", 0) + len(stks)
+                    text = ("🔥 大單連買／連賣訊號（未回測，只供參考）\n" + "\n".join(f[1] for f in stks[:8])
+                            + (f"\n…另 {len(stks) - 8} 檔見網站" if len(stks) > 8 else ""))
                     dc_send(text, stats)
                     print("🔔", text)
                 if ups:
@@ -1497,14 +1563,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
         backoff = min(4, 1 + streak // 5)
         sleep(max(1.0, lc["poll_sec"] * backoff - (now_fn() - t0).total_seconds()))
     try:
-        fe, pe = mon.flow_eval(), mon.flow_eval("pick")
-        for lab, ev in (("大單打入", fe), ("盤中選股", pe)):
+        fe, pe, se = mon.flow_eval(), mon.flow_eval("pick"), mon.flow_eval("streak")
+        for lab, ev in (("大單打入", fe), ("盤中選股", pe), ("大單連買連賣", se)):
             if ev["long"]["n"] or ev["short"]["n"]:
                 msg = "、".join(f"{'多' if k == 'long' else '空'} {v['n']} 則 平均 {v['avg']:+.2f}% 勝率 {v['win']}%"
                                for k, v in ev.items() if v["n"])
                 run.note(f"{lab}訊號到收盤（扣成本約 {lc['flow_cost_pct']}%）：{msg}")
                 dc_send(f"📊 今日{lab}訊號結果（訊號價→收盤，扣成本約 {lc['flow_cost_pct']}%）：{msg}", stats)
-        if any(ev[k]["n"] for ev in (fe, pe) for k in ("long", "short")):
+        if any(ev[k]["n"] for ev in (fe, pe, se) for k in ("long", "short")):
             save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe)
     except Exception as ex:  # noqa: BLE001
         run.note(f"大單訊號結算失敗：{ex!r}"[:200])
