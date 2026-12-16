@@ -2025,7 +2025,7 @@ function renderOutlook() {
   var box = h("section", {class: "ovp"}), O = MARKET.outlook;
   box.appendChild(h("h2", {class: "ptitle"}, "大盤預估"));
   if (!O) { box.appendChild(h("p", {class: "note"}, "大盤預估資料還沒產生（等下一次 screen/extra 執行後出現）。")); return box; }
-  var on = subNav("outlook", box, [["sum", "總覽"], ["tech", "波浪・斐波"], ["opt", "選擇權"]]);
+  var on = subNav("outlook", box, [["sum", "今日盤勢"], ["tech", "波浪・斐波"], ["opt", "選擇權"]]);
   var b = O.bias || {};
   var c1 = ovCard("綜合偏向：" + (b.label || "—") + "（" + (b.score > 0 ? "+" : "") + b.score + "）",
     "加權收 " + fmt1(O.taiex.close) + "（" + olPct(O.taiex.chg) + "）");
