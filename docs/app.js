@@ -2175,6 +2175,12 @@ function swingBox() {
 
 // ---------- 盤中篩選（即時報價 + 訊號事件） ----------
 var intraPreset = "strong";
+function intraCustom() {
+  var c = {};
+  try { c = JSON.parse(localStorage.getItem("dt_intra_custom") || "{}"); } catch (e) {}
+  return {dir: c.dir || "long", chg: c.chg != null ? c.chg : 2, vr: c.vr || 0, amt: c.amt || 0, brk: !!c.brk};
+}
+
 function intraBox() {
   var box = h("div", {});
   var qs = LIVE && LIVE.quotes;
@@ -2199,11 +2205,35 @@ function intraBox() {
     ["sell", "🧊 大單連賣", function (r) { return r.evs.some(function (e) { return e.type === "streak" && e.side === "short"; }); }, function (a, b) { return a.q.chg - b.q.chg; }],
     ["rebound", "↩️ 跌深反彈", function (r) { return r.q.l && r.q.p >= r.q.l * 1.03 && r.q.chg < 3; }, function (a, b) { return (b.q.p / b.q.l) - (a.q.p / a.q.l); }],
     ["up", "🔺 漲幅排行", function (r) { return r.q.chg > 0; }, function (a, b) { return b.q.chg - a.q.chg; }],
-    ["down", "🔻 跌幅排行", function (r) { return r.q.chg < 0; }, function (a, b) { return a.q.chg - b.q.chg; }]
+    ["down", "🔻 跌幅排行", function (r) { return r.q.chg < 0; }, function (a, b) { return a.q.chg - b.q.chg; }],
+    ["custom", "⚙️ 自訂", function (r) {
+      var c = intraCustom();
+      if (c.dir === "long" ? r.q.chg < c.chg : r.q.chg > -c.chg) return false;
+      if (c.vr && (r.vr == null || r.vr < c.vr)) return false;
+      if (c.amt && r.amt < c.amt) return false;
+      if (c.brk && !r.brk) return false;
+      return true;
+    }, function (a, b) { return Math.abs(b.q.chg) - Math.abs(a.q.chg); }]
   ];
   box.appendChild(h("div", {class: "chips"}, presets.map(function (pr) {
     return h("button", {class: "chip btn" + (intraPreset === pr[0] ? " on" : ""), onclick: function () { intraPreset = pr[0]; render(); }}, pr[1]);
   })));
+
+  if (intraPreset === "custom") {
+    var c = intraCustom();
+    var sel = function (key, label, opts) {
+      return h("label", {class: "tag", style: "display:inline-flex;align-items:center;gap:4px;margin:2px 8px 2px 0"}, label,
+        h("select", {onchange: function (e) { c[key] = key === "dir" ? e.target.value : +e.target.value; lsSet("dt_intra_custom", c); render(); }},
+          opts.map(function (o) { return h("option", {value: o[0], selected: String(c[key]) === String(o[0]) ? "selected" : null}, o[1]); })));
+    };
+    box.appendChild(h("div", {class: "card flat", style: "padding:10px 12px;margin:8px 0"},
+      sel("dir", "方向", [["long", "做多"], ["short", "做空"]]),
+      sel("chg", "漲跌幅≥", [[0, "0%"], [1, "1%"], [2, "2%"], [3, "3%"], [5, "5%"], [7, "7%"]]),
+      sel("vr", "量比≥", [[0, "不限"], [1, "1.0"], [1.5, "1.5"], [2, "2.0"], [3, "3.0"]]),
+      sel("amt", "成交≥", [[0, "不限"], [1, "1億"], [3, "3億"], [5, "5億"], [10, "10億"]]),
+      h("label", {class: "tag", style: "display:inline-flex;align-items:center;gap:4px"}, "突破昨高",
+        h("input", {type: "checkbox", checked: c.brk ? "checked" : null, onchange: function (e) { c.brk = e.target.checked; lsSet("dt_intra_custom", c); render(); }}))));
+  }
   var cur = presets.filter(function (pr) { return pr[0] === intraPreset; })[0] || presets[0];
   var hit = rows.filter(cur[2]).sort(cur[3]).slice(0, 30);
   box.appendChild(h("p", {class: "note"}, cur[1] + "：共 " + rows.filter(cur[2]).length + " 檔（顯示前 " + hit.length + "）・即時報價約每 2 分鐘更新"));
