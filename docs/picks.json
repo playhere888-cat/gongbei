@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-17",
- "generatedAt": "2026-12-16T22:34:04+08:00",
+ "generatedAt": "2026-12-17T06:35:35+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -322,6 +322,14 @@
     "name": "中美晶",
     "market": "TPEX",
     "prevClose": 144.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6213",
+    "name": "聯茂",
+    "market": "TWSE",
+    "prevClose": 470.5,
     "canShort": true,
     "prevLimitUp": true
    },
