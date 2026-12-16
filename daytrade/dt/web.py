@@ -520,6 +520,16 @@ body{font:14.5px/1.55 -apple-system,system-ui,"Noto Sans TC",sans-serif;letter-s
 .disclaimer p{margin:4px 0}
 
 .tbl.picks th,.tbl.picks td{padding:4px 4px}.tbl.picks .tag{margin-top:1px;line-height:1.35}
+
+/* 查詢頁生動配色 */
+.search-page .subnav button.on{background:linear-gradient(135deg,#0f5fa8,#0ca678);border-color:transparent;color:#fff}
+.search-page .srow{border-left:4px solid var(--accent)}
+.search-page .srow:nth-child(3n){border-left-color:#f08c00}
+.search-page .srow:nth-child(3n+1){border-left-color:#0ca678}
+.search-page .srow:nth-child(3n+2){border-left-color:#ae3ec9}
+.search-page h3::before{background:linear-gradient(180deg,#f08c00,#e64980)}
+.search.big{border:2px solid var(--accent);background:var(--card)}
+.badge.leader{background:#f59f0026;color:#b7791f;font-weight:600}
 </style>
 </head>
 <body>
@@ -2680,7 +2690,7 @@ function swingBox() {
       d.appendChild(h("div", {class: "tag", style: "margin:8px 0 0"}, g.sec + "（" + g.n + " 檔通過）"));
       g.items.forEach(function (x) {
         d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
-          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name),
+          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name, x.leader ? h("span", {class: "badge leader"}, "👑 產業龍頭") : null),
             h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%" + (x.revMoM != null ? "（月增 " + (x.revMoM > 0 ? "+" : "") + Math.round(x.revMoM) + "%" + (x.accel > 5 ? "・加速" : "") + "）" : "") + "　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
           h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
       });

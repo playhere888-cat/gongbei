@@ -54,6 +54,12 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
         if isinstance(v, (list, dict)):
             bad |= set(v)
     last = snaps[-1]
+    leaders = {}
+    for c, e in ext.items():
+        sec, cap = sectors.get(c), (e or {}).get("cap")
+        if sec and cap and cap > leaders.get(sec, (None, 0))[1]:
+            leaders[sec] = (c, cap)
+    leader_codes = {c for c, _ in leaders.values()}
     rows = []
     for c, q in last["quotes"].items():
         if not (len(c) == 4 and c.isdigit() and not c.startswith("00")) or c in bad:
@@ -77,7 +83,7 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
         if (fpe is None or g < R["min_g"] or yoy < 0 or not R["fpe"][0] <= fpe <= R["fpe"][1]
                 or fpe / g > R["max_peg"] or mom < R["min_mom"] or dd > R["max_dd"]):
             continue
-        rows.append({"code": c, "name": q.get("name", c), "sec": sectors.get(c) or "其他", "close": cl,
+        rows.append({"code": c, "name": q.get("name", c), "sec": sectors.get(c) or "其他", "close": cl, "leader": c in leader_codes,
                      "pe": round(pe, 1), "fpe": round(fpe, 1), "peg": round(fpe / g, 2), "g": round(graw, 1),
                      "yoy": round(yoy, 1), "cyoy": round(cyoy, 1), "rev": e.get("rev"),
                      "revMoM": round(e["revMoM"], 1) if e.get("revMoM") is not None else None,
