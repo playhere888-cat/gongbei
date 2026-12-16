@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-17",
- "generatedAt": "2026-12-16T13:41:23+08:00",
+ "generatedAt": "2026-12-16T14:25:41+08:00",
  "reason": null,
  "warnings": [
   "法人資料未取得，法人加分停用"
@@ -384,6 +384,14 @@
     "name": "騰輝電子-KY",
     "market": "TWSE",
     "prevClose": 343.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "7767",
+    "name": "仁大資訊",
+    "market": "TPEX",
+    "prevClose": 91.1,
     "canShort": true,
     "prevLimitUp": true
    },
