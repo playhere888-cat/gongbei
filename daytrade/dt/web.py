@@ -497,10 +497,37 @@ h1{font-size:1.25rem;margin:4px 0}h3{font-size:.95rem;margin:0 0 6px}
 .blk{background:var(--card);border-radius:10px;padding:10px 12px}
 .kv{width:100%;border-collapse:collapse;font-size:13px}.kv td{padding:4px 0;border-bottom:1px solid var(--line)}.kv td:last-child{text-align:right}
 .detail>.note{grid-column:1/-1}
+
+/* ===== 專業整潔版面（2026-12-16 重整） ===== */
+:root{--bg:#f4f6f8;--card:#fff;--fg:#17202b;--mute:#64748b;--line:rgba(100,116,139,.18);--accent:#0f5fa8;--en:#0f5fa8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--card:#161b24;--fg:#e6ebf2;--mute:#8b98a9;--line:rgba(139,152,169,.18);--accent:#5aa9e6;--en:#5aa9e6}}
+:root[data-theme=dark]{--bg:#0d1117;--card:#161b24;--fg:#e6ebf2;--mute:#8b98a9;--line:rgba(139,152,169,.18);--accent:#5aa9e6;--en:#5aa9e6}
+body{font:14.5px/1.55 -apple-system,system-ui,"Noto Sans TC",sans-serif;letter-spacing:.01em}
+#app{max-width:960px;padding:16px 14px calc(128px + env(safe-area-inset-bottom))}
+.ov,.card{border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 2px rgba(15,23,42,.05),0 4px 16px rgba(15,23,42,.04)}
+.srow{border-radius:12px;padding:11px 14px;margin:7px 0;transition:border-color .15s,transform .15s}
+.srow:active{transform:scale(.995)}
+.ptitle{font-size:1.25rem!important;letter-spacing:.03em}
+.subnav{padding:10px 14px;margin:0 -14px 14px}
+.subnav button{padding:7px 16px;font-size:13.5px}
+.chip.btn{padding:6px 13px;font-size:13px}
+.note{font-size:12.5px;line-height:1.6}
+.tag{font-size:11.5px}
+.bnav{background:color-mix(in srgb,var(--card) 94%,transparent)}
+.disclaimer{max-width:960px;margin:0 auto;padding:18px 20px calc(96px + env(safe-area-inset-bottom));color:var(--mute);font-size:11.5px;line-height:1.75;border-top:1px solid var(--line)}
+.disclaimer b{color:var(--fg);font-size:12px;letter-spacing:.05em}
+.disclaimer p{margin:4px 0}
 </style>
 </head>
 <body>
 <div id="app">載入中…</div>
+<footer class="disclaimer">
+<b>免責聲明</b>
+<p>本網站（公杯會）為個人研究與學習工具，所提供之選股、訊號、波段推薦、產業分類、評分與價位等資訊，僅供參考，不構成任何投資建議、要約或招攬，亦非證券投資顧問服務。</p>
+<p>資料來源為臺灣證券交易所、證券櫃檯買賣中心、期貨交易所、經濟部等公開資訊，惟不保證即時性、完整性與正確性；盤中報價約每 2 分鐘更新，與實際成交可能有落差，請以官方資料為準。</p>
+<p>歷史回測與訊號統計為過去資料之模擬結果，不代表未來績效。投資有風險，進場前請自行評估並設定停損，盈虧自負；本站不對任何投資決策或損失負責。</p>
+<p>本站與臺灣證券交易所、櫃買中心、期交所及各上市公司無任何合作或隸屬關係，相關商標與名稱權利屬各權利人所有。</p>
+</footer>
 <script src="lwc.js"></script>
 <script src="app.js"></script>
 </body>
