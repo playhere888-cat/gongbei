@@ -105,5 +105,16 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP):
         groups.append({"sec": sec, "n": len(a), "items": a[:top]})
     groups.sort(key=lambda g: -g["items"][0]["score"])
     ai_rows = sorted((r for r in rows if r["code"] in AI_CODES), key=lambda r: (-r["score"], r["fpe"]))
+    oth = [r for r in rows if r["code"] not in AI_CODES]
+
+    def med(rs, k):
+        vals = sorted(r[k] for r in rs if r.get(k) is not None)
+        return round(vals[len(vals) // 2], 1) if vals else None
+
+    def agg(rs):
+        return {"n": len(rs), "score": med(rs, "score"), "fpe": med(rs, "fpe"), "g": med(rs, "g"),
+                "revMoM": med(rs, "revMoM"), "dd": med(rs, "dd")}
+
     return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES,
-            "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP]}}
+            "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP]},
+            "cmp": {"ai": agg(ai_rows), "oth": agg(oth)}}   # AI vs 其他產業（通過名單中位數）

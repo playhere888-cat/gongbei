@@ -2650,6 +2650,13 @@ function swingBox() {
   };
   if (S.ai && S.ai.items && S.ai.items.length)
     box.appendChild(table([{sec: "🤖 AI 概念股（波段前 " + S.ai.items.length + "）", n: S.ai.n, items: S.ai.items}]));
+  if (S.cmp && S.cmp.ai && S.cmp.oth) {
+    var A = S.cmp.ai, O = S.cmp.oth;
+    box.appendChild(h("p", {class: "note"}, "AI vs 其他產業（通過名單中位數）：" +
+      "通過 " + A.n + " vs " + O.n + " 檔・分數 " + A.score + " vs " + O.score +
+      "・明年PE " + A.fpe + " vs " + O.fpe + "・營收成長 +" + A.g + "% vs +" + O.g +
+      "%・月增 +" + A.revMoM + "% vs +" + O.revMoM + "%・回檔 " + A.dd + "% vs " + O.dd + "%"));
+  }
   box.appendChild(table(S.groups.slice(0, 4)));
   if (S.groups.length > 4) box.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "其他 " + (S.groups.length - 4) + " 個產業")), h("div", {style: "padding:0 8px 6px"}, table(S.groups.slice(4)))));
   var R = S.rules || {}, A = S.asof || {}, li = function (x) { return h("li", {}, x); };
