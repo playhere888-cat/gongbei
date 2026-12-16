@@ -1369,7 +1369,7 @@ function bottomNav() {
   var seen = lsGet("dt_disp_seen"), act = MARKET.disp ? (MARKET.disp.active || []).map(function (d) { return d.code + "@" + d.start; }) : [];
   if (state.tab === "disp") { lsSet("dt_disp_seen", act); seen = act; }
   var nd = act.filter(function (k) { return seen.indexOf(k) < 0; }).length;
-  return h("nav", {class: "bnav"}, [["picks", "候選"], ["outlook", "大盤預估"], ["query", "篩選"], ["search", "查詢"], ["inst", "法人"], ["disp", "處置"], ["ov", "盤後總覽"]].map(function (x) {
+  return h("nav", {class: "bnav"}, [["picks", "選股"], ["outlook", "大盤預估"], ["query", "篩選"], ["search", "查詢"], ["inst", "法人"], ["disp", "處置"], ["ov", "盤後總覽"]].map(function (x) {
     var on = state.tab === x[0];
     return h("button", {class: on ? "on" : "", "aria-current": on ? "page" : null, onclick: function () { goTab(x[0]); }},
       icon(x[0]), h("span", {}, x[1]), x[0] === "disp" && nd ? h("i", {class: "dot"}, nd) : null);
