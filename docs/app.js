@@ -2736,7 +2736,11 @@ function buildOverlay() {
     CH.pick ? h("span", {class: "badge pick"}, (CH.side === "short" ? "今日做空候選 #" : "今日候選 #") + CH.pick.rank) : null,
     dispBadge(m), m.excluded ? h("span", {class: "badge"}, "排除名單：" + p.x.join("、")) : null,
     h("button", {class: "btn watch" + (isWatched(p.code) ? " on" : ""), onclick: function () { toggleWatch(p.code); try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} buildOverlay(); }},
-      isWatched(p.code) ? "★ 已追蹤" : "☆ 追蹤"));
+      isWatched(p.code) ? "★ 已追蹤" : "☆ 追蹤"),
+    h("button", {class: "btn", title: "官方分點進出（盤後16:00公布，需驗證碼）", onclick: function () {
+      window.open(p.mkt === "TPEX" ? "https://www.tpex.org.tw/zh-tw/mainboard/trading/info/brokerBS.html"
+                                   : "https://bsr.twse.com.tw/bshtm/", "_blank");
+    }}, "🏦 分點"));
   overlay.appendChild(top);
   var bt = briefOf(m);
   if (bt.length) { overlay.appendChild(h("div", {class: "one small", style: "margin:6px 0 0"}, "💡 " + briefLine(m, bt))); overlay.appendChild(briefTags(bt)); }
