@@ -31,7 +31,7 @@ jobs:
           git config user.name "dt-bot"
           git config user.email "dt-bot@users.noreply.github.com"
           while kill -0 $pid 2>/dev/null; do
-            for i in $(seq 1 12); do kill -0 $pid 2>/dev/null || break; sleep 10; done
+            for i in $(seq 1 6); do kill -0 $pid 2>/dev/null || break; sleep 10; done
             kill -0 $pid 2>/dev/null || break
             if [ -f ../docs/data/live_events.json ]; then
               git add ../docs/data/live_events.json
