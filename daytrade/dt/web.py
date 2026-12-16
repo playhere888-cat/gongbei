@@ -2650,6 +2650,11 @@ function swingBox() {
   };
   if (S.ai && S.ai.items && S.ai.items.length)
     box.appendChild(table([{sec: "🤖 AI 概念股（波段前 " + S.ai.items.length + "）", n: S.ai.n, items: S.ai.items}]));
+  if (S.ai && S.ai.cats && S.ai.cats.length) {
+    box.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "🗺️ AI 產業鏈分類（每類前 2）")),
+      h("div", {style: "padding:0 8px 6px"}, table(S.ai.cats.filter(function (c) { return c.items.length; })
+        .map(function (c) { return {sec: c.cat, n: c.n, items: c.items}; })))));
+  }
   if (S.orders && (S.orders.ict || S.orders.elec)) {
     var od = function (o) { return o ? Math.round(o.usd_m / 100) / 10 + " 億美元（年增 " + (o.yoy > 0 ? "+" : "") + o.yoy + "%、月增 " + (o.mom > 0 ? "+" : "") + o.mom + "%）" : "—"; };
     var ym = (S.orders.ict || S.orders.elec).ym;
