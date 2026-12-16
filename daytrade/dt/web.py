@@ -2798,6 +2798,10 @@ function swingBox() {
               (x.volr == null ? "" : "・量比 " + x.volr) +
               (x.mgChg == null ? "" : "・融資 " + (x.mgChg > 0 ? "+" : "") + x.mgChg + "張") +
               (x.bigChg == null ? "" : "・大戶 " + (x.bigChg > 0 ? "+" : "") + x.bigChg + "%")),
+            h("div", {class: "tag"}, "🏰 " + (x.leader ? "產業龍頭・" : "") +
+              (x.roe == null ? "" : "ROE " + x.roe + "%") +
+              (x.dy == null ? "" : "・殖利率 " + x.dy + "%") +
+              (x.pb == null ? "" : "・股價淨值比 " + x.pb)),
           h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
       });
     });

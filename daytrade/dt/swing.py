@@ -104,6 +104,8 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                      "ma60": round((cl / ma60 - 1) * 100, 1) if ma60 else None,
                      "rsi": rsi, "volr": round(v5 / v20, 2) if v20 else None,
                      "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
+                     "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
+                     "dy": e.get("dy"), "pb": e.get("pb"),
                      "val": round(sum(vals) / len(vals) / 1e8, 1)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])
