@@ -631,7 +631,15 @@ def fetch_txo(run, cfg, spot):
             st.warn("TXO 清單無可解析報價")
             return None
         # 月選（新格式 exp＝YYYY-MM）：挑最近到期、且現價 ±3% 內有成對報價的月份
+        # 到期日（每月第三個星期三）收盤後自動展延到下一個月，避免用已結算合約的殘值權利金
+        def third_wed(y, m):
+            d = datetime(y, m, 1).date()
+            return d + timedelta(days=(2 - d.weekday()) % 7 + 14)
+        _now = datetime.now(TZ)
         _months = sorted({r["exp"] for r in rows if re.fullmatch(r"\d{4}-\d{2}", str(r["exp"]))})
+        _months = [_e for _e in _months
+                   if third_wed(int(_e[:4]), int(_e[5:])) > _now.date()
+                   or (third_wed(int(_e[:4]), int(_e[5:])) == _now.date() and _now.hour * 60 + _now.minute < 13 * 60 + 30)]
         _best = None
         for _e in _months:
             _pr = {}
@@ -666,10 +674,6 @@ def fetch_txo(run, cfg, spot):
         call, put = pair[atm]["C"], pair[atm]["P"]
         straddle = call + put
         today = datetime.now(TZ).date()
-        # 月選到期＝當月第三個星期三；過了就下個月
-        def third_wed(y, m):
-            d = datetime(y, m, 1).date()
-            return d + timedelta(days=(2 - d.weekday()) % 7 + 14)
         _em = str(rows[0].get("exp") or "") if rows else ""
         if re.fullmatch(r"\d{4}-\d{2}", _em):   # 新格式：用代號的到期月份
             exp = third_wed(int(_em[:4]), int(_em[5:]))
