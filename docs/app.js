@@ -2125,7 +2125,7 @@ function swingBox() {
   var S = MARKET.swing;
   if (!S || !S.groups || !S.groups.length) return null;
   var box = h("div", {});
-  box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 15% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
+  box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 10% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
   var table = function (gs) {
     var d = h("div", {});
     gs.forEach(function (g) {
