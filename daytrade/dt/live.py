@@ -62,7 +62,7 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # 盤中選股訊號（量比＋主動買賣比，收錄清單、約每分鐘一輪）：09:10～12:30，近 5 分鐘量比 ≥ pick_ratio、
                 # 主動買（外盤）占 ≥ pick_share、漲 1%～8%、在開盤價之上 → 強；主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次。
                 "pick": True, "pick_start_min": 10, "pick_end_min": 210, "pick_pct_min": 1.0, "pick_pct_max": 8.0,
-                "pick_ratio": 3.0, "pick_share": 0.65, "pick_win_sec": 300, "pick_event": True, "pick_known_min": 0.3, "pick_max_lines": 8,
+                "pick_ratio": 3.0, "pick_share": 0.65, "pick_short_max_drop": 3.0, "pick_short_idx_drop": 2.0, "pick_win_sec": 300, "pick_event": True, "pick_known_min": 0.3, "pick_max_lines": 8,
                 # 大單連買／連賣：同一檔連續 streak_n 輪（約每分鐘一輪）大額成交且同方向（外盤連買／內盤連賣）
                 # → 通知並標時段（開盤 <30 分、尾盤 ≥13:00、其餘盤中）；連到 streak_again 輪再通知一次
                 "streak": True, "streak_n": 3, "streak_again": 5, "streak_cooldown_sec": 1800,
@@ -285,8 +285,9 @@ class Monitor:
         new_lo = bool(q.get("l") and prev.get("l") and q["l"] < prev["l"] and z <= q["l"] * 1.003)
         if share >= lc["pick_share"] and lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o and (new_hi or not ev):
             kind, sh = "long", share
-        elif (1 - share) >= lc["pick_share"] and -lc["pick_pct_max"] <= pct <= -lc["pick_pct_min"] and z < o \
-                and (new_lo or not ev) and info.get("dt", True) and not info.get("dts"):
+        elif (1 - share) >= lc["pick_share"] and -lc.get("pick_short_max_drop", 3.0) <= pct <= -lc["pick_pct_min"] and z < o \
+                and (new_lo or not ev) and info.get("dt", True) and not info.get("dts") \
+                and not self._idx_deep_drop(lc.get("pick_short_idx_drop", 2.0)):
             kind, sh = "short", 1 - share
         else:
             up = lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o
@@ -359,6 +360,12 @@ class Monitor:
         return {"ts": datetime.fromtimestamp(ts, TZ).strftime("%H:%M:%S"),
                 "twse": pick(self.index), "tpex": pick(self.otc), "fut": fut,
                 "rebound": self.rebound_info}
+
+    def _idx_deep_drop(self, pct):
+        """指數盤中跌幅是否已逾 pct%（跌深不追空用；無指數資料回 False）。"""
+        ix = self.index or {}
+        z, y = ix.get("z"), ix.get("y")
+        return bool(z and y and (z - y) / y * 100 <= -pct)
 
     def mkt(self):
         """大盤狀態：開低／開高走低（沒有指數資料時都是 False）。"""
