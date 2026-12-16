@@ -176,6 +176,30 @@ body{font:14.5px/1.55 -apple-system,system-ui,"Noto Sans TC",sans-serif;letter-s
 .badge.leader{background:#f59f0026;color:#b7791f;font-weight:600}
 
 table.irk th,table.irk td{padding:3px 6px}.sfr{padding:4px 0}
+
+/* 電腦／手機協調 */
+@media(min-width:900px){
+  #app{max-width:1180px;padding:22px 24px 140px}
+  body{font-size:15.5px}
+  .ptitle{font-size:26px}
+  .card,.ov{padding:18px 20px}
+  .wrap{overflow-x:visible}
+  table.tbl,table.irk{width:100%}
+  .bnav{max-width:720px;left:50%;transform:translateX(-50%);border-radius:18px 18px 0 0}
+  canvas.chart,.chart{max-height:420px}
+}
+@media(max-width:640px){
+  #app{padding:10px 8px calc(112px + env(safe-area-inset-bottom))}
+  body{font-size:14.5px}
+  .ptitle{font-size:20px;margin:6px 0 8px}
+  .card,.ov{padding:12px 12px;border-radius:14px}
+  .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .subnav{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .subnav::-webkit-scrollbar{display:none}
+  .subnav button{flex:0 0 auto}
+  h3{font-size:16px}
+  .srow{padding:9px 10px}
+}
 </style>
 </head>
 <body>
