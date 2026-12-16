@@ -152,15 +152,15 @@ def record(snaps, umin=1e8):
     return today
 
 
-def freeze(day):
-    """推播後凍結當天名單（之後重建網站不覆蓋），讓結算的就是實際看到、下單的那份。"""
+def freeze(day, **extra):
+    """凍結當天名單（之後重建網站不覆蓋），讓結算的就是實際看到、下單的那份；extra 一併寫入（例如 risk）。"""
     path = os.path.join(DIR, f"{day}.json")
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return False
-    doc["frozen"] = True
+    doc.update(extra, frozen=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False)
     return True
@@ -200,6 +200,10 @@ def notify_text(doc, top=5):
     if not rows:
         return None
     lines = [f"🌙 隔日沖觀察名單 {doc['date']}（{doc.get('regime') or '—'}・大盤近 3 日 {doc.get('m3', 0):+.1f}%）"]
+    rk = doc.get("risk")
+    if rk:
+        lines.append(f"隔夜風險：做多 {LIGHT[rk.get('long')]}／放空 {LIGHT[rk.get('short')]}　{'、'.join(rk.get('notes') or [])}")
+        lines.append(f"👉 {rk.get('advice')}")
     for k, (name, sg) in KINDS.items():
         rs = [r for r in rows if r["k"] == k]
         if not rs:
@@ -209,5 +213,93 @@ def notify_text(doc, top=5):
         lines += [f"  {r['c']} {r['n']} {r['close']:g}（{r['chg']:+.1f}%）{r['val']:g} 億" for r in rs[:top]]
         if len(rs) > top:
             lines.append(f"  …另 {len(rs) - top} 檔見網站")
-    lines.append("下單：14:00～14:30 盤後定價交易（以今日收盤價成交，不保證買到）；每檔小部位、分散。只是觀察名單，不是買賣建議。")
+    lines.append("下單：14:00～14:30 盤後定價交易（以今日收盤價成交，不保證買到）；每檔小部位、分散。美股開盤後會再推夜盤避險提示。只是觀察名單，不是買賣建議。")
     return "\n".join(lines)
+
+
+# ---------- 隔夜大盤風險（美股期貨／VIX）與夜盤避險 ----------
+# 回測：隔日沖四類對「隔天大盤開盤跳空」的 beta 都約 1（強勢漲停 0.91、急跌翻紅 0.94、跌停放空 0.99、弱勢放空 1.03），
+# 大盤開 −1.5% 以下時強勢漲停平均 −1.6%、開 +1.5% 以上 +3.8%；放空相反。所以避險用 1:1 名目金額的微台指（每點 10 元）。
+US_LIVE = (("ES=F", "S&P 期貨"), ("NQ=F", "那斯達克期貨"), ("^VIX", "VIX"))
+YAHOO_LIVE = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1d&interval=5m"
+
+
+def fetch_us_live(cfg=None, get=None):
+    """美股期貨與 VIX 即時：{sym: {name, price, prev, chg}}（chg＝相對前一交易日收盤／結算 %）；抓不到的略過。"""
+    import urllib.parse
+    import urllib.request
+    cfg = cfg or {}
+
+    def _get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=cfg.get("timeout", 20)) as r:
+            return json.loads(r.read().decode("utf-8"))
+    get = get or _get
+    out = {}
+    for sym, name in US_LIVE:
+        try:
+            res = (get(YAHOO_LIVE.format(sym=urllib.parse.quote(sym, safe="")))["chart"]["result"] or [None])[0]
+            meta = res["meta"]
+            px, prev = meta.get("regularMarketPrice"), meta.get("chartPreviousClose") or meta.get("previousClose")
+            if px and prev:
+                out[sym] = {"name": name, "price": round(px, 2), "prev": round(prev, 2), "chg": round((px / prev - 1) * 100, 2)}
+        except Exception:  # noqa: BLE001, S112  單檔失敗略過（燈號會註明抓不到）
+            continue
+    return out
+
+
+def risk_light(live, us=None):
+    """隔夜風險燈號：{long: 燈, short: 燈, notes, advice}；燈＝green／yellow／red。
+    live：fetch_us_live 的結果；us：大盤預估的美股收盤（outlook.json 的 us，取 S&P 近 5 日）。
+    門檻是經驗值（美股期貨跌 0.8%、VIX 30 等），未回測；回測只確認了「隔天大盤跳空」對隔日沖影響很大。"""
+    fut = [v["chg"] for k, v in live.items() if k in ("ES=F", "NQ=F")]
+    vix = live.get("^VIX") or {}
+    spx5 = ((us or {}).get("^SPX") or {}).get("chg5")
+    notes = [f"{v['name']} {v['chg']:+.2f}%" + (f"（{v['price']:g}）" if k == "^VIX" else "") for k, v in live.items()]
+    if spx5 is not None:
+        notes.append(f"S&P 近 5 日 {spx5:+.1f}%")
+    if not fut and not vix:
+        return {"long": None, "short": None, "notes": ["美股期貨／VIX 抓不到，無法判斷"], "advice": "隔夜風險不明：部位比平常小"}
+    lo, hi = (min(fut), max(fut)) if fut else (0.0, 0.0)
+    v, vc = vix.get("price") or 0, vix.get("chg") or 0
+    if lo <= -0.8 or v >= 30 or (v >= 25 and vc >= 10):
+        lg = "red"
+    elif lo <= -0.3 or v >= 22 or vc >= 5 or (spx5 is not None and spx5 <= -3):
+        lg = "yellow"
+    else:
+        lg = "green"
+    sg = "red" if hi >= 0.8 else "yellow" if hi >= 0.3 or (v and v < 15) else "green"
+    adv = {"red": "做多隔日沖減半或不做", "yellow": "做多隔日沖部位減量，晚上看避險提示", "green": "做多照常"}[lg]
+    adv += "；" + {"red": "放空先不做（美股強、隔天容易開高）", "yellow": "放空減量", "green": "放空照常"}[sg]
+    return {"long": lg, "short": sg, "notes": notes, "advice": adv}
+
+
+LIGHT = {"green": "🟢", "yellow": "🟡", "red": "🔴", None: "⚪"}
+
+
+def hedge_plan(doc, fut, live, capital=1_000_000, trig=0.5):
+    """夜盤避險提示：名單多空 → 淨方向；美股期貨或台指夜盤朝不利方向走超過 trig% 就建議用微台指反向避險。
+    fut：台指期夜盤報價（fetch_fut_quote：last、rate）；capital：隔日沖部位金額（config overnight.capital）。
+    回傳 {need, side, lots, text}；名單空白回傳 None。"""
+    rows = (doc or {}).get("rows") or []
+    if not rows:
+        return None
+    nl, ns = sum(r["side"] == "long" for r in rows), sum(r["side"] == "short" for r in rows)
+    net = 1 if nl >= ns else -1          # 名單以做多為主 → 怕大盤跌
+    px = (fut or {}).get("last")
+    tx = (fut or {}).get("rate")
+    us = [v["chg"] for k, v in (live or {}).items() if k in ("ES=F", "NQ=F")]
+    vals = us + ([tx] if tx is not None else [])
+    worst = (min(vals) if net > 0 else max(vals)) if vals else 0.0
+    need = (worst <= -trig) if net > 0 else (worst >= trig)
+    lots = max(1, round(capital / (px * 10))) if px else None
+    side = "放空" if net > 0 else "買進"
+    head = f"🌃 夜盤避險提示 {doc['date']} 隔日沖名單（多 {nl}／空 {ns}）"
+    mk = "、".join([f"{v['name']} {v['chg']:+.2f}%" for v in (live or {}).values()] + ([f"台指夜盤 {tx:+.2f}%（{px:g}）"] if tx is not None and px else []))
+    if need and lots:
+        act = f"建議{side}約 {lots} 口微台指（每 {capital / 1e4:,.0f} 萬部位；beta≈1、微台每點 10 元），隔天開盤出隔日沖時同步平倉"
+    elif need:
+        act = f"建議{side}微台指避險（抓不到夜盤價，口數＝部位 ÷（台指 × 10））"
+    else:
+        act = "目前不需避險（美股／夜盤沒有明顯不利），睡前可再看一次"
+    return {"need": need, "side": side, "lots": lots, "text": f"{head}\n{mk}\n👉 {act}\n只是提示，不是買賣建議。"}

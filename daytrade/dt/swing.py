@@ -1,0 +1,85 @@
+"""波段個股推薦：大盤修正後、各產業挑估值低且 EPS／營收成長動能強的 2 檔。
+
+明年 EPS 是模型估計（不是法人共識）：
+  今年 EPS ≈ 前三季累計 EPS × 4/3
+  明年 EPS ≈ 今年 EPS × (1 + 成長率)，成長率 = 單月營收年增與累計營收年增的平均，限制在 −20%～+40%
+排序看三件事（各自在通過名單內排名後加權）：明年本益比低 40%、營收成長 30%、EPS 動能 30%
+（EPS 動能 = 今年年化 EPS ÷ 近四季 EPS − 1，近四季 EPS 由收盤價 ÷ 本益比反推）。
+"""
+
+TOP = 2
+GROWTH_CAP = (-20.0, 40.0)
+RULES = {"min_value": 1e8,      # 近 20 日均成交金額
+         "min_pe": 6.0,         # 目前本益比太低通常是景氣循環高峰（例如記憶體），明年 EPS 很難再成長
+         "min_g": 10.0, "fpe": (5.0, 20.0), "max_peg": 1.0,
+         "min_mom": -5.0,       # 今年年化 EPS 至少是近四季的 95%
+         "max_dd": -15.0}       # 從近半年高點回檔至少 15%
+
+
+def _pct_rank(vals, reverse=False):
+    order = sorted(range(len(vals)), key=lambda i: vals[i], reverse=reverse)
+    n = max(len(vals) - 1, 1)
+    out = [0.0] * len(vals)
+    for r, i in enumerate(order):
+        out[i] = 1 - r / n
+    return out
+
+
+def candidates(snaps, ext, sectors=None, excl=None, rules=None):
+    """回傳通過條件的個股（含分數），未分產業。"""
+    R = {**RULES, **(rules or {})}
+    sectors, excl = sectors or {}, excl or {}
+    bad = set()
+    for v in excl.values():
+        if isinstance(v, (list, dict)):
+            bad |= set(v)
+    last = snaps[-1]
+    rows = []
+    for c, q in last["quotes"].items():
+        if not (len(c) == 4 and c.isdigit() and not c.startswith("00")) or c in bad:
+            continue
+        e, cl = ext.get(c) or {}, q.get("close")
+        vals = [s["quotes"][c]["value"] for s in snaps[-20:] if c in s["quotes"]]
+        if not cl or not vals or sum(vals) / len(vals) < R["min_value"]:
+            continue
+        eps9, yoy, cyoy, pe = e.get("eps"), e.get("revYoY"), e.get("revCumYoY"), e.get("pe")
+        if not eps9 or eps9 <= 0 or yoy is None or cyoy is None or not pe or pe < R["min_pe"]:
+            continue
+        hist = [s["quotes"][c]["close"] for s in snaps if c in s["quotes"]]
+        hi, lo = max(hist), min(hist)
+        e26, ttm = eps9 * 4 / 3, cl / pe
+        graw = 0.5 * yoy + 0.5 * cyoy
+        g = max(GROWTH_CAP[0], min(GROWTH_CAP[1], graw))
+        e27 = e26 * (1 + g / 100)
+        fpe = cl / e27 if e27 > 0 else None
+        mom = (e26 / ttm - 1) * 100
+        dd = (cl / hi - 1) * 100
+        if (fpe is None or g < R["min_g"] or yoy < 0 or not R["fpe"][0] <= fpe <= R["fpe"][1]
+                or fpe / g > R["max_peg"] or mom < R["min_mom"] or dd > R["max_dd"]):
+            continue
+        rows.append({"code": c, "name": q.get("name", c), "sec": sectors.get(c) or "其他", "close": cl,
+                     "pe": round(pe, 1), "fpe": round(fpe, 1), "peg": round(fpe / g, 2), "g": round(graw, 1),
+                     "yoy": round(yoy, 1), "cyoy": round(cyoy, 1), "eps9": round(eps9, 2), "e26": round(e26, 2),
+                     "e27": round(e27, 2), "mom": round(mom, 1), "dd": round(dd, 1),
+                     "pos": round((cl - lo) / (hi - lo) * 100) if hi > lo else 50,
+                     "val": round(sum(vals) / len(vals) / 1e8, 1)})
+    if rows:
+        a = _pct_rank([r["fpe"] for r in rows])
+        b = _pct_rank([min(r["g"], GROWTH_CAP[1]) for r in rows], reverse=True)  # 爆量成長不額外加分
+        m = _pct_rank([r["mom"] for r in rows], reverse=True)
+        for r, x, y, z in zip(rows, a, b, m):
+            r["score"] = round(100 * (0.4 * x + 0.3 * y + 0.3 * z))
+    return rows
+
+
+def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP):
+    rows = candidates(snaps, ext, sectors, excl)
+    by = {}
+    for r in rows:
+        by.setdefault(r["sec"], []).append(r)
+    groups = []
+    for sec, a in by.items():
+        a.sort(key=lambda r: (-r["score"], r["fpe"]))
+        groups.append({"sec": sec, "n": len(a), "items": a[:top]})
+    groups.sort(key=lambda g: -g["items"][0]["score"])
+    return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES}

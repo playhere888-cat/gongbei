@@ -200,24 +200,36 @@ def cmd_afternoon(cfg, args):
 
 
 def notify_overnight(cfg, td):
-    """收盤後名單一出來就推播（14:30 盤後定價截止前才推；每天一次）。"""
+    """收盤後名單一出來：算隔夜風險燈號（美股期貨／VIX）→ 寫進名單並凍結 → 重建網站 → 推播。
+    只在當天 14:28 前做（盤後定價 14:30 截止）；每天一次。"""
     from dt import overnight
-    if not (cfg.get("overnight") or {}).get("notify", True):
-        return
+    oc = cfg.get("overnight") or {}
     now = datetime.now(TZ)
     mark = os.path.join("data", "overnight_notified.json")
     if td != now.date().isoformat() or (now.hour, now.minute) >= (14, 28) or _read_json(mark, {}).get("date") == td:
         return
     doc = _read_json(os.path.join(overnight.DIR, f"{td}.json"), None)
-    text = overnight.notify_text(doc)
-    if not text:
+    if not doc or doc.get("frozen"):
         return
     run = Run("overnight")
+    with run.step("risk") as st:
+        live = overnight.fetch_us_live(cfg)
+        risk = overnight.risk_light(live, (_read_json(os.path.join("data", "outlook.json"), {}) or {}).get("us"))
+        risk["at"] = now.strftime("%H:%M")
+        st.info("隔夜風險", f"做多 {risk['long']}／放空 {risk['short']}：{risk['advice']}（{'、'.join(risk['notes'])}）")
+        if not live:
+            st.warn("美股期貨／VIX 抓不到", "Yahoo 可能擋雲端 IP；燈號會顯示不明")
+    overnight.freeze(td, risk=risk)
+    doc["risk"] = risk
+    try:
+        web.build_web(Run("web"), cfg)   # 網站同步顯示燈號
+    except Exception as ex:  # noqa: BLE001
+        run.note(f"網站重建失敗：{ex!r}"[:200])
+    text = overnight.notify_text(doc) if oc.get("notify", True) else None
 
     def _mark():
         with open(mark, "w", encoding="utf-8") as f:
             json.dump({"date": td}, f)
-        overnight.freeze(td)
     finish(run, text, on_sent=_mark)
 
 
