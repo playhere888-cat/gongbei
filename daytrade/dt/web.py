@@ -567,6 +567,8 @@ table.tbl,table.irk{font-size:15.5px}
 .subnav button{font-size:16px;padding:9px 16px}
 .chip{font-size:14.5px}
 @media(max-width:640px){body{font-size:15.5px}.ptitle{font-size:23px}table.tbl,table.irk{font-size:14.5px}.subnav button{font-size:15px;padding:8px 13px}}
+
+.num{font-weight:700;color:var(--accent)}.num.up{color:var(--up)}.num.down{color:var(--down)}
 </style>
 </head>
 <body>
@@ -2018,6 +2020,27 @@ function renderOverview() {
   return box;
 }
 
+
+function colorNums(root) {
+  // 波浪・斐波／選擇權頁：數字上色（正紅、負綠、一般數字藍粗體）
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  var nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(function (n) {
+    if (!/[0-9]/.test(n.nodeValue) || n.parentNode.closest("svg,canvas,script")) return;
+    var frag = document.createDocumentFragment(), last = 0, m;
+    var re = /([+＋\-−]\s?\d[\d,]*\.?\d*%?|\d[\d,]*\.?\d*%|\d[\d,]{3,}\.?\d*)/g;
+    while ((m = re.exec(n.nodeValue))) {
+      frag.appendChild(document.createTextNode(n.nodeValue.slice(last, m.index)));
+      var sp = document.createElement("span");
+      sp.className = /^[+＋]/.test(m[0]) ? "up num" : /^[-−]/.test(m[0]) ? "down num" : "num";
+      sp.textContent = m[0];
+      frag.appendChild(sp);
+      last = m.index + m[0].length;
+    }
+    if (last) { frag.appendChild(document.createTextNode(n.nodeValue.slice(last))); n.parentNode.replaceChild(frag, n); }
+  });
+}
 // ---------- 大盤預估（美股隔夜＋斐波那契＋波浪） ----------
 function olPct(x) { return x == null ? "—" : (x > 0 ? "+" : "") + Number(x).toFixed(2) + "%"; }
 function olCls(x) { return x == null ? "" : x > 0 ? "up" : x < 0 ? "down" : ""; }
@@ -2151,6 +2174,7 @@ function renderOutlook() {
   }
   if (on("tech")) { box.appendChild(c4); box.appendChild(c3); }
   if (on("opt")) box.appendChild(typeof c5 !== "undefined" && c5 ? c5 : h("p", {class: "note"}, "今天沒有選擇權策略建議。"));
+  if (!on("sum")) colorNums(box);
   if (!on("sum")) box.appendChild(h("p", {class: "note"}, "波浪為程式自動數浪（多尺度 zigzag＋規則檢查），可能與人工判讀不同；斐波那契與波浪是機率工具不是預言，請搭配停損紀律。"));
   requestAnimationFrame(function () { if (on("tech")) { drawOutlookTV(cv, O); drawFibTV(fibCv, O); } if (on("opt")) drawPayoffs(O); });
   return box;
