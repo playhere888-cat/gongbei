@@ -1,12 +1,13 @@
 {
  "run": "afternoon",
- "run_id": "20261215-151950",
- "started": "2026-12-15T15:19:50.500893+08:00",
- "summary": "✅3 ⚠️1 ❌0",
+ "run_id": "20261216-133634",
+ "started": "2026-12-16T13:36:34.486033+08:00",
+ "summary": "✅4 ⚠️0 ❌0",
  "notes": [
-  "MIS 取得 1644/1954 檔",
-  "2026-12-15 暫定快照已存：1644 檔（MIS 最終價，成交值為估算）",
-  "加權指數暫定收盤 36102.06 已寫入大盤預估"
+  "交易日還停在 2026-12-15，收盤後改用今天 2026-12-16（只收今天日期的 MIS 報價）",
+  "MIS 取得 1710/1949 檔",
+  "2026-12-16 暫定快照已存：1710 檔（MIS 最終價，成交值為估算）",
+  "加權指數暫定收盤 36866.52 已寫入大盤預估"
  ],
  "funnel": [],
  "steps": [
@@ -14,9 +15,9 @@
    "name": "trading_date",
    "status": "ok",
    "critical": true,
-   "ms": 1008,
+   "ms": 1330,
    "infos": {
-    "http": "1276B application/json;charset=UTF-8",
+    "http": "1451B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&response=json",
     "最近交易日": "2026-12-15"
    },
@@ -28,9 +29,9 @@
    "name": "outlook:us",
    "status": "ok",
    "critical": false,
-   "ms": 8062,
+   "ms": 8110,
    "infos": {
-    "http": "2345B application/json;charset=utf-8",
+    "http": "2315B application/json;charset=utf-8",
     "檔數": 5
    },
    "warnings": [],
@@ -41,11 +42,11 @@
    "name": "outlook:taiex",
    "status": "ok",
    "critical": false,
-   "ms": 2585,
+   "ms": 2788,
    "infos": {
     "http": "2317B application/json;charset=UTF-8",
     "月份補抓": 2,
-    "交易日數": 495
+    "交易日數": 496
    },
    "warnings": [],
    "error": null,
@@ -53,27 +54,14 @@
   },
   {
    "name": "outlook:txo",
-   "status": "warn",
+   "status": "ok",
    "critical": false,
-   "ms": 414563,
+   "ms": 9583,
    "infos": {
-    "txo解析": "原始 3185 筆，解析 156 筆，CP分布 {'C': 156}，P代號 0 筆，P價格欄 0 筆，範例 {'SymbolID': 'TXO28800C7-O', 'CBidPrice1': '8170.000', 'CAskPrice1': '8330.000', 'COpenPrice': '0.000', 'CHighPrice': '0.000', 'CLowPrice': '0.000', 'CLastPrice': '0.000', 'CRefPrice': '9170.000', 'CCeilPrice': '12870.00",
-    "txo到期查詢": "202612W1 失敗 期交所 getQuoteList 失敗：RtCode=2 查無資料",
-    "txo賣權明細": "補入 0 筆",
-    "txo結算CSV": "2026/12/11 第2次 期交所回傳 HTML（可能查無資料）"
+    "txo解析": "原始 3477 筆，月選 2212 筆（代號月份字母：A～L 買權、M～X 賣權）",
+    "txo": "ATM 36,850 跨式 17 點，隱含波動 0.0%，到期 2026-12-16（1 天）"
    },
-   "warnings": [
-    "期交所 getQuoteList 第1次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第2次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第3次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第1次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第2次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第3次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第1次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第2次失敗：RtCode=2 查無資料",
-    "期交所 getQuoteList 第3次失敗：RtCode=2 查無資料",
-    "TXO 無成對買賣權（解析 156 筆，範例 ['TXO28800C7-O', 'TXO29000C7-O', 'TXO29200C7-O']）"
-   ],
+   "warnings": [],
    "error": null,
    "hints": []
   }

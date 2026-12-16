@@ -1,0 +1,34 @@
+{
+ "run": "overnight",
+ "run_id": "20261216-134129",
+ "started": "2026-12-16T13:41:29.645790+08:00",
+ "summary": "✅2 ⚠️0 ❌0",
+ "notes": [],
+ "funnel": [],
+ "steps": [
+  {
+   "name": "risk",
+   "status": "ok",
+   "critical": false,
+   "ms": 195,
+   "infos": {
+    "隔夜風險": "做多 yellow／放空 red：做多隔日沖部位減量，晚上看避險提示；放空先不做（美股強、隔天容易開高）（S&P 期貨 +0.66%、那斯達克期貨 +1.18%、VIX +3.21%（25.4）、S&P 近 5 日 -3.3%）"
+   },
+   "warnings": [],
+   "error": null,
+   "hints": []
+  },
+  {
+   "name": "discord",
+   "status": "ok",
+   "critical": false,
+   "ms": 167,
+   "infos": {
+    "結果": "已送出"
+   },
+   "warnings": [],
+   "error": null,
+   "hints": []
+  }
+ ]
+}
