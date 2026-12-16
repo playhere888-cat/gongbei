@@ -217,6 +217,7 @@ def notify_overnight(cfg, td):
     def _mark():
         with open(mark, "w", encoding="utf-8") as f:
             json.dump({"date": td}, f)
+        overnight.freeze(td)
     finish(run, text, on_sent=_mark)
 
 

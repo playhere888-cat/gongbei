@@ -79,3 +79,13 @@ def test_notify_text_and_exit():
     t = overnight.notify_text(doc)
     assert "現股買進→隔日開盤出" in t and "現股買進→隔日收盤出" in t and "14:00～14:30" in t
     assert overnight.EXIT["rev"] == "rc"
+
+
+def test_freeze_keeps_pushed_list(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    s = _snaps({"1111": _q(101, 110, 99, 110, 100, 2500)})
+    overnight.record(s)
+    assert overnight.freeze("2026-12-01")
+    s[-1]["quotes"]["1111"] = _q(101, 110, 99, 105, 100, 2500)   # 晚上正式資料不同：不再是漲停
+    doc = overnight.record(s)
+    assert doc["frozen"] and [r["k"] for r in doc["rows"]] == ["lu"]

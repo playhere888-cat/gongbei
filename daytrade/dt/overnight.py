@@ -9,7 +9,7 @@
   放空兩類只在「空頭趨勢」且大盤近 3 日下跌時列出（大盤一反彈放空容易被軋）；樣本多來自 2026，2024／2025 是賠的，屬高風險。
 爆量（≥ 5 日均量 2～3 倍）在四類都明顯變差：漲停爆量＝出貨、跌停爆量＝恐慌見底。
 
-每天名單存 data/overnight/D.json（同一天重跑會覆蓋；隔天有收盤後就結算 ro／rc 並凍結），訊號績效看板讀這裡。
+每天名單存 data/overnight/D.json（同一天重跑會覆蓋，推播後凍結；隔天有收盤後就結算 ro／rc），訊號績效看板讀這裡。
 """
 import json
 import os
@@ -145,10 +145,25 @@ def record(snaps, umin=1e8):
                 old = json.load(f)
         except (OSError, ValueError):
             old = None
-    if not (old and old.get("settled")):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(today, f, ensure_ascii=False)
+    if old and (old.get("settled") or old.get("frozen")):
+        return old   # 已推播（使用者據此下單）或已結算：不再被晚上的正式資料覆蓋
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(today, f, ensure_ascii=False)
     return today
+
+
+def freeze(day):
+    """推播後凍結當天名單（之後重建網站不覆蓋），讓結算的就是實際看到、下單的那份。"""
+    path = os.path.join(DIR, f"{day}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return False
+    doc["frozen"] = True
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+    return True
 
 
 def backtest(snaps, umin=1e8, start=25):
