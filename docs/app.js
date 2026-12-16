@@ -2503,7 +2503,20 @@ function sigBox(open) {
   };
   var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "訊號"), h("th", {}, "近 " + SIG.recent + " 日"), h("th", {}, "全部（" + SIG.days + " 日）"), h("th", {}, "平均賺／賠")));
   SIG.groups.forEach(function (g) {
-    t.appendChild(h("tr", {}, h("td", {}, g.label, g.kind === "gap" || g.kind === "long" || g.kind.indexOf("on_") === 0 ? null : h("div", {class: "tag"}, g.side === "short" ? "空" : "多")), cell(g.recent), cell(g.all),
+    t.appendChild(h("tr", {style: "cursor:pointer", title: "點看這類訊號篩出的個股", onclick: function () {
+      var old = document.getElementById("sigDetail"); if (old) old.remove();
+      var rows = (SIG.rows || []).filter(function (r) { return r.kind === g.kind && r.side === g.side; }).slice(-30).reverse();
+      var d = h("div", {id: "sigDetail"}, h("h4", {}, g.label + "（" + (g.side === "short" ? "空" : "多") + "）篩出的個股 " + rows.length + " 筆"));
+      if (!rows.length) d.appendChild(h("p", {class: "note"}, "這類訊號的個股明細累積中（新版開始記錄）。"));
+      rows.forEach(function (r) {
+        d.appendChild(h("div", {class: "srow", style: "padding:7px 12px;margin:4px 0", onclick: function () { if (BY_CODE[r.code]) openDetail(r.code, r.side); }},
+          h("div", {class: "sl"}, h("div", {}, h("b", {}, r.code), " " + (r.name || ""), leaderBadge(r.code)),
+            h("div", {class: "tag"}, md(r.date) + " " + (r.t || "").slice(0, 5))),
+          h("div", {class: "sr"}, h("b", {class: cls(r.ret)}, fp(r.ret)))));
+      });
+      t.parentNode.parentNode.appendChild(d);
+      d.scrollIntoView({behavior: "smooth", block: "nearest"});
+    }}, h("td", {}, g.label, g.kind === "gap" || g.kind === "long" || g.kind.indexOf("on_") === 0 ? null : h("div", {class: "tag"}, g.side === "short" ? "空" : "多")), cell(g.recent), cell(g.all),
       h("td", {}, g.all.n ? h("span", {}, h("span", {class: "up"}, fp(g.all.avgWin)), " ／ ", h("span", {class: "down"}, fp(g.all.avgLoss))) : "—")));
   });
   var tt = null, rows = SIG.groups.filter(function (g) { return g.byTime; });
