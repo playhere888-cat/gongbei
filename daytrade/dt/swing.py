@@ -117,4 +117,5 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP):
 
     return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES,
             "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP]},
-            "cmp": {"ai": agg(ai_rows), "oth": agg(oth)}}   # AI vs 其他產業（通過名單中位數）
+            "cmp": {"ai": agg(ai_rows), "oth": agg(oth)},   # AI vs 其他產業（通過名單中位數）
+            "orders": orders}

@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import chips, disposal, overnight, overview, review, swing
+from . import chips, disposal, orders, overnight, overview, review, swing
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -97,7 +97,7 @@ def build_web(run, cfg, out_dir="docs"):
             st.warn(f"總覽計算失敗：{ex!r}"[:300])
             ov = None
         try:  # 波段推薦（查詢頁）
-            sw = swing.build(snaps, ext["stocks"], sectors, excl, asof=ext.get("asof"))
+            sw = swing.build(snaps, ext["stocks"], sectors, excl, asof=ext.get("asof"), orders=orders.load())
         except Exception as ex:  # noqa: BLE001
             st.warn(f"波段推薦計算失敗：{ex!r}"[:300])
             sw = None
@@ -2650,6 +2650,11 @@ function swingBox() {
   };
   if (S.ai && S.ai.items && S.ai.items.length)
     box.appendChild(table([{sec: "🤖 AI 概念股（波段前 " + S.ai.items.length + "）", n: S.ai.n, items: S.ai.items}]));
+  if (S.orders && (S.orders.ict || S.orders.elec)) {
+    var od = function (o) { return o ? Math.round(o.usd_m / 100) / 10 + " 億美元（年增 " + (o.yoy > 0 ? "+" : "") + o.yoy + "%、月增 " + (o.mom > 0 ? "+" : "") + o.mom + "%）" : "—"; };
+    var ym = (S.orders.ict || S.orders.elec).ym;
+    box.appendChild(h("p", {class: "note"}, "📦 外銷訂單（" + ym + "，經濟部）：資通產品 " + od(S.orders.ict) + "・電子產品 " + od(S.orders.elec) + "。接單領先出貨 1～2 個月，年增轉弱＝AI 訂單需求降溫訊號。"));
+  }
   if (S.cmp && S.cmp.ai && S.cmp.oth) {
     var A = S.cmp.ai, O = S.cmp.oth;
     box.appendChild(h("p", {class: "note"}, "AI vs 其他產業（通過名單中位數）：" +
