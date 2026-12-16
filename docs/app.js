@@ -2230,8 +2230,7 @@ function renderSearch() {
       hits.forEach(function (s) { results.appendChild(stockRow(s)); });
       return;
     }
-    var on = subNav("search", results, [["my", "我的追蹤"], ["intra", "⚡ 盤中篩選"], ["swing", "📈 波段推薦"], ["hot", "🔥 熱門"]]);
-    if (on("intra")) { results.appendChild(intraBox()); return; }
+    var on = subNav("search", results, [["my", "我的追蹤"], ["swing", "📈 波段推薦"], ["hot", "🔥 熱門"]]);
     if (on("swing")) { results.appendChild(swingBox() || h("p", {class: "note"}, "波段推薦還沒產生（盤後重建網頁後出現）。")); return; }
     if (on("hot")) {
       results.appendChild(h("h3", {}, "成交金額前 10"));
@@ -2292,7 +2291,8 @@ function renderPicks() {
   var box = h("section", {});
   box.appendChild(h("h2", {class: "ptitle"}, "今日當沖候選"));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "今日候選"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
+  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
+  if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
   if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
