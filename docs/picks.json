@@ -1,41 +1,9 @@
 {
  "tradeDate": "2026-12-17",
- "generatedAt": "2026-12-16T14:25:41+08:00",
+ "generatedAt": "2026-12-16T17:36:37+08:00",
  "reason": null,
- "warnings": [
-  "法人資料未取得，法人加分停用"
- ],
+ "warnings": [],
  "picks": [
-  {
-   "market": "TPEX",
-   "symbol": "6418",
-   "name": "詠昇",
-   "tradeDate": "2026-12-17",
-   "entryPrice": 42.25,
-   "stopPrice": 39.6,
-   "targetPrice": 44.85,
-   "riskReward": 0.98,
-   "volumeRatio": 3.25,
-   "changePct": 9.9,
-   "turnoverYi": 2.02,
-   "amp5": 8.88,
-   "sector": "電子零組件",
-   "tags": [
-    "族群帶頭",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量3.2倍、成交2.0億、5日振幅8.9%、電子零組件同族群6檔發動、月營收年增45%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    91,
-    182
-   ],
-   "prevClose": 42.2,
-   "openMin": 42.2,
-   "openMax": 43.45,
-   "openHi": 42.2,
-   "rank": 1
-  },
   {
    "market": "TPEX",
    "symbol": "3260",
@@ -45,26 +13,28 @@
    "stopPrice": 280.0,
    "targetPrice": 301.5,
    "riskReward": 0.95,
-   "volumeRatio": 4.87,
+   "volumeRatio": 4.94,
    "changePct": 9.83,
-   "turnoverYi": 59.31,
+   "turnoverYi": 57.55,
    "amp5": 5.21,
    "sector": "半導體",
    "tags": [
     "族群帶頭",
+    "外資買超",
+    "投信買超",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量4.9倍、成交59.3億、5日振幅5.2%、半導體同族群13檔發動、月營收年增180%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.9倍、成交57.5億、5日振幅5.2%、半導體同族群16檔發動、外資買超、投信買超、月營收年增180%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    2098,
-    4195
+    2062,
+    4125
    ],
    "prevClose": 290.5,
    "openMin": 290.5,
    "openMax": 299.0,
    "openHi": 290.5,
-   "rank": 2
+   "rank": 1
   },
   {
    "market": "TPEX",
@@ -75,25 +45,26 @@
    "stopPrice": 1145.0,
    "targetPrice": 1280.0,
    "riskReward": 0.93,
-   "volumeRatio": 3.06,
+   "volumeRatio": 3.15,
    "changePct": 2.56,
-   "turnoverYi": 10.28,
+   "turnoverYi": 10.1,
    "amp5": 7.84,
    "sector": "半導體",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量3.1倍、成交10.3億、5日振幅7.8%、半導體同族群13檔發動、月營收年增48%",
+   "reason": "量3.1倍、成交10.1億、5日振幅7.8%、半導體同族群16檔發動、外資買超、月營收年增48%",
    "posMax": [
-    495,
-    990
+    491,
+    983
    ],
    "prevClose": 1200.0,
    "openMin": 1200.0,
    "openMax": 1235.0,
    "openHi": 1210.0,
-   "rank": 3
+   "rank": 2
   },
   {
    "market": "TWSE",
@@ -104,25 +75,26 @@
    "stopPrice": 31.45,
    "targetPrice": 35.3,
    "riskReward": 0.97,
-   "volumeRatio": 2.6,
+   "volumeRatio": 2.61,
    "changePct": 2.5,
-   "turnoverYi": 5.61,
+   "turnoverYi": 5.2,
    "amp5": 8.18,
    "sector": "電子零組件",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.6倍、成交5.6億、5日振幅8.2%、電子零組件同族群6檔發動、月營收年增116%",
+   "reason": "量2.6倍、成交5.2億、5日振幅8.2%、電子零組件同族群5檔發動、外資買超、月營收年增116%",
    "posMax": [
-    317,
-    633
+    308,
+    617
    ],
    "prevClose": 32.75,
    "openMin": 32.75,
    "openMax": 33.7,
    "openHi": 33.35,
-   "rank": 4
+   "rank": 3
   },
   {
    "market": "TWSE",
@@ -133,9 +105,9 @@
    "stopPrice": 69.9,
    "targetPrice": 78.6,
    "riskReward": 0.98,
-   "volumeRatio": 2.42,
+   "volumeRatio": 2.43,
    "changePct": 9.93,
-   "turnoverYi": 18.81,
+   "turnoverYi": 18.14,
    "amp5": 8.29,
    "sector": "數位雲端",
    "tags": [
@@ -143,15 +115,45 @@
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.4倍、成交18.8億、5日振幅8.3%、數位雲端同族群6檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量2.4倍、成交18.1億、5日振幅8.3%、數位雲端同族群6檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    926,
-    1852
+    912,
+    1825
    ],
    "prevClose": 74.2,
    "openMin": 74.2,
    "openMax": 76.4,
    "openHi": 74.2,
+   "rank": 4
+  },
+  {
+   "market": "TWSE",
+   "symbol": "3189",
+   "name": "景碩",
+   "tradeDate": "2026-12-17",
+   "entryPrice": 412.5,
+   "stopPrice": 391.0,
+   "targetPrice": 433.5,
+   "riskReward": 0.98,
+   "volumeRatio": 2.66,
+   "changePct": 4.37,
+   "turnoverYi": 209.27,
+   "amp5": 7.3,
+   "sector": "半導體",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "營收成長"
+   ],
+   "reason": "量2.7倍、成交209.3億、5日振幅7.3%、半導體同族群16檔發動、外資買超、月營收年增55%",
+   "posMax": [
+    11408,
+    22816
+   ],
+   "prevClose": 406.0,
+   "openMin": 406.0,
+   "openMax": 418.0,
+   "openHi": 412.0,
    "rank": 5
   }
  ],
@@ -422,8 +424,8 @@
   ],
   "regime": {
    "label": "空頭趨勢",
-   "dist": -2.1,
-   "slope": -2.49,
+   "dist": -2.17,
+   "slope": -2.5,
    "asof": "2026-12-16"
   }
  },
