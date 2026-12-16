@@ -38,3 +38,10 @@ def test_top_two_per_sector():
         ext[c] = {"eps": 6.0, "pe": 10.0, "revYoY": 30.0 + i, "revCumYoY": 30.0}
     r = swing.build(snaps, ext, {c: "電子" for c in ext})
     assert r["n"] == 3 and len(r["groups"][0]["items"]) == 2
+
+
+def test_ai_section():
+    r = swing.build(_snaps(code="3231"), _ext() | {"3231": _ext()["1234"]}, {"3231": "電腦及週邊"})
+    assert r["ai"]["n"] == 1 and r["ai"]["items"][0]["code"] == "3231"
+    r2 = swing.build(_snaps(), _ext(), {"1234": "半導體"})
+    assert r2["ai"]["n"] == 0 and r2["ai"]["items"] == []

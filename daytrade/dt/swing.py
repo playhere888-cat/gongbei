@@ -16,6 +16,22 @@ RULES = {"min_value": 1e8,      # 近 20 日均成交金額
          "max_dd": -10.0}       # 從近半年高點回檔至少 10%
 
 
+
+# AI 概念股名單（台股 AI 供應鏈：晶片/ASIC、伺服器組裝、散熱、PCB/載板、封測、光通訊、電源、設備）
+AI_CODES = {
+    "2330", "2454", "3443", "3661", "2379", "3034", "6531", "3529", "6643", "6533", "5269", "4919",  # 晶片/ASIC/IP
+    "2317", "2382", "3231", "6669", "2376", "2356", "2324", "4938", "2357", "2377", "2353",            # 伺服器/組裝
+    "3017", "3324", "3653", "2308", "2301", "6282", "6415", "6138", "3588", "2436",                    # 散熱/電源
+    "3037", "8046", "3189", "2368", "2313", "4958", "6271", "2385",                                    # PCB/載板
+    "3711", "2449", "6257", "6239", "8150", "2369",                                                    # 封測
+    "8299", "2344", "2408", "6770",                                                                    # 記憶體
+    "2345", "6285", "3596", "5388", "4979", "3450", "3163", "6442", "3081", "3363", "4908",            # 網通/光通訊
+    "6515", "2360", "3583", "3131", "6187", "6640", "2467", "3413", "6196", "3030", "6223", "6510",    # 設備/檢測
+    "6488", "5483", "3532", "3707", "3105", "2455", "8086", "1560",                                    # 矽晶圓/化合物
+    "1503", "1519", "1513", "3023",                                                                    # 重電/連接器（AI 資料中心電力）
+}
+AI_TOP = 5
+
 def _pct_rank(vals, reverse=False):
     order = sorted(range(len(vals)), key=lambda i: vals[i], reverse=reverse)
     n = max(len(vals) - 1, 1)
@@ -82,4 +98,6 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP):
         a.sort(key=lambda r: (-r["score"], r["fpe"]))
         groups.append({"sec": sec, "n": len(a), "items": a[:top]})
     groups.sort(key=lambda g: -g["items"][0]["score"])
-    return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES}
+    ai_rows = sorted((r for r in rows if r["code"] in AI_CODES), key=lambda r: (-r["score"], r["fpe"]))
+    return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES,
+            "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP]}}
