@@ -94,7 +94,7 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
     return rows
 
 
-def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP):
+def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP, orders=None):
     rows = candidates(snaps, ext, sectors, excl)
     by = {}
     for r in rows:
