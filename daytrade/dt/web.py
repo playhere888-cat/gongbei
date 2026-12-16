@@ -2574,7 +2574,12 @@ function checkAlerts(qs) {
   if (changed) { try { localStorage.setItem("dt_alert_fired", JSON.stringify(fired)); } catch (e) {} }
 }
 function syncAlertsDC() {
-  var arr = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; }).map(function (c) { return {code: c, kind: "levels", name: BY_CODE[c].p.name}; });
+  var sw = {};
+  ((MARKET.swing && MARKET.swing.groups) || []).forEach(function (g) { g.items.forEach(function (x) { sw[x.code] = {sec: g.sec, fpe: x.fpe, g: Math.round(x.g), mom: Math.round(x.mom), dd: Math.round(x.dd)}; }); });
+  var arr = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; }).map(function (c) {
+    var a = {code: c, kind: "levels", name: BY_CODE[c].p.name};
+    if (sw[c]) a.swing = sw[c];  // 波段推薦：讓 Muse 一起追蹤估值與成長
+    return a; });
   var txt = "同步到價提醒：" + JSON.stringify({alerts: arr});
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { alertBanner("已複製同步指令，貼到 Muse 對話給大拇哥即可同步 DC 通知"); }, function () { alertBanner(txt); });
   else alertBanner(txt);
@@ -2587,7 +2592,7 @@ function stockRow(s, extra) {
       h("div", {class: "tag"}, (p.sec || "") + "　" + mktName(p.mkt) + (extra ? "　" + extra : ""))),
     h("div", {class: "sr"}, (function () {
       var q = LIVE && LIVE.quotes && LIVE.quotes[p.code];
-      var px = q && q.p != null ? q.p : f2(m.close), cg = q && q.p != null ? q.chg : m.chg;
+      var px = q && q.p != null ? +Number(q.p).toFixed(2) : f2(m.close), cg = q && q.p != null ? q.chg : m.chg;
       return [h("b", {class: cls(cg), "data-lp": p.code}, px), h("div", {class: cls(cg) + " small", "data-lc": p.code}, q && q.p != null ? ((cg > 0 ? "+" : "") + cg + "%") : fp(cg))];
     })()));
 }
@@ -2616,11 +2621,20 @@ function swingBox() {
         d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
           h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name),
             h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
-          h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
+          h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close))),
+          BY_CODE[x.code] ? h("button", {class: "lnk", style: "font-size:18px;padding:0 2px", title: "追蹤", onclick: function (ev) {
+            ev.stopPropagation(); toggleWatch(x.code); render(); }}, isWatched(x.code) ? "★" : "☆") : null));
       });
     });
     return d;
   };
+  var all = [];
+  S.groups.forEach(function (g) { g.items.forEach(function (x) { if (BY_CODE[x.code]) all.push(x.code); }); });
+  box.appendChild(h("div", {class: "chips"}, h("button", {class: "chip btn", onclick: function () {
+    var w = lsGet("dt_watch");
+    lsSet("dt_watch", w.concat(all.filter(function (c) { return w.indexOf(c) < 0; })));
+    syncAlertsDC(); render();
+  }}, "★ 全部加入追蹤並同步 Muse（" + all.length + " 檔）")));
   box.appendChild(table(S.groups.slice(0, 4)));
   if (S.groups.length > 4) box.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "其他 " + (S.groups.length - 4) + " 個產業")), h("div", {style: "padding:0 8px 6px"}, table(S.groups.slice(4)))));
   var R = S.rules || {}, A = S.asof || {}, li = function (x) { return h("li", {}, x); };
