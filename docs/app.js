@@ -2133,7 +2133,7 @@ function swingBox() {
       g.items.forEach(function (x) {
         d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
           h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name),
-            h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
+            h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%" + (x.revMoM != null ? "（月增 " + (x.revMoM > 0 ? "+" : "") + Math.round(x.revMoM) + "%" + (x.accel > 5 ? "・加速" : "") + "）" : "") + "　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
           h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
       });
     });
@@ -2151,7 +2151,7 @@ function swingBox() {
       li("條件：近20日均成交 ≥ 1 億、營收成長 ≥ " + R.min_g + "%、單月營收年增 ≥ 0、明年本益比 " + (R.fpe || [5, 20]).join("～") + " 倍、PEG ≤ " + R.max_peg),
       li("EPS 動能＝今年年化 EPS ÷ 近四季 EPS − 1，需 ≥ " + R.min_mom + "%；回檔＝距近半年高點，需 ≤ " + R.max_dd + "%"),
       li("目前本益比 < " + R.min_pe + " 倍的排除：多半是景氣循環高峰（如記憶體），獲利難再成長"),
-      li("排序：明年本益比低 40%、營收成長 30%、EPS 動能 30%；每產業取前 2 檔"),
+      li("排序：明年本益比低 35%、營收成長 25%、EPS 動能 25%、營收品質 15%（單月年增高於累計＝近月加速＋月增率）；每產業取前 2 檔，AI 概念股另取前 5"),
       li("⚠️ 明年 EPS 是用營收成長推估，不是法人共識；毛利率變化、業外與一次性損益都沒算進去，也還沒回測。只當研究起點，進場仍要看技術面與停損")]))));
   return box;
 }

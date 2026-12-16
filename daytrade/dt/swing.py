@@ -3,7 +3,8 @@
 明年 EPS 是模型估計（不是法人共識）：
   今年 EPS ≈ 前三季累計 EPS × 4/3
   明年 EPS ≈ 今年 EPS × (1 + 成長率)，成長率 = 單月營收年增與累計營收年增的平均，限制在 −20%～+40%
-排序看三件事（各自在通過名單內排名後加權）：明年本益比低 40%、營收成長 30%、EPS 動能 30%
+排序看四件事（各自在通過名單內排名後加權）：明年本益比低 35%、營收成長 25%、EPS 動能 25%、
+營收品質 15%（單月年增高於累計年增＝近月加速，加月增率）
 （EPS 動能 = 今年年化 EPS ÷ 近四季 EPS − 1，近四季 EPS 由收盤價 ÷ 本益比反推）。
 """
 
@@ -75,7 +76,9 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
             continue
         rows.append({"code": c, "name": q.get("name", c), "sec": sectors.get(c) or "其他", "close": cl,
                      "pe": round(pe, 1), "fpe": round(fpe, 1), "peg": round(fpe / g, 2), "g": round(graw, 1),
-                     "yoy": round(yoy, 1), "cyoy": round(cyoy, 1), "eps9": round(eps9, 2), "e26": round(e26, 2),
+                     "yoy": round(yoy, 1), "cyoy": round(cyoy, 1), "rev": e.get("rev"),
+                     "revMoM": round(e["revMoM"], 1) if e.get("revMoM") is not None else None,
+                     "accel": round(yoy - cyoy, 1), "eps9": round(eps9, 2), "e26": round(e26, 2),
                      "e27": round(e27, 2), "mom": round(mom, 1), "dd": round(dd, 1),
                      "pos": round((cl - lo) / (hi - lo) * 100) if hi > lo else 50,
                      "val": round(sum(vals) / len(vals) / 1e8, 1)})
@@ -83,8 +86,11 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
         a = _pct_rank([r["fpe"] for r in rows])
         b = _pct_rank([min(r["g"], GROWTH_CAP[1]) for r in rows], reverse=True)  # 爆量成長不額外加分
         m = _pct_rank([r["mom"] for r in rows], reverse=True)
-        for r, x, y, z in zip(rows, a, b, m):
-            r["score"] = round(100 * (0.4 * x + 0.3 * y + 0.3 * z))
+        # 營收品質：單月年增高於累計年增＝近月加速（accel），再加月增率；兩者各半
+        q1 = _pct_rank([r["accel"] for r in rows], reverse=True)
+        q2 = _pct_rank([r["revMoM"] if r["revMoM"] is not None else -999 for r in rows], reverse=True)
+        for r, x, y, z, w, v in zip(rows, a, b, m, q1, q2):
+            r["score"] = round(100 * (0.35 * x + 0.25 * y + 0.25 * z + 0.15 * (0.5 * w + 0.5 * v)))
     return rows
 
 
