@@ -554,7 +554,7 @@ function render() {
   app.appendChild(h("details", {class: "grp foot"}, h("summary", {}, h("span", {class: "gname"}, "⚙️ 外觀・資料來源・偵錯")),
     h("div", {style: "padding:2px 12px 10px"}, themeBar(), sourceLine(), debugBar())));
   app.appendChild(h("p", {class: "note", style: "text-align:center;font-size:12px"}, "僅依公開資料與固定規則計算，不是投資建議。"));
-  if (LIVE && LIVE.index) applyLiveIndex(LIVE.index);
+  if (LIVE && LIVE.index && liveFresh()) applyLiveIndex(LIVE.index);
 }
 
 // 外觀：跟隨系統／淺色／深色（存在這台裝置）
@@ -595,7 +595,15 @@ function renderHot(boxEl) {
   });
   if (live) box.appendChild(h("p", {class: "note"}, "盤中以即時成交金額排序（約每 2 分鐘更新）"));
 }
+
+function liveFresh() {
+  // 過期資料防護：live_events 不是今天（台北）就不套用即時價，避免顯示舊收盤誤導
+  if (!LIVE || !LIVE.date) return false;
+  var today = new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Taipei"});
+  return LIVE.date === today;
+}
 function applyLiveQuotes(qs) {
+  if (!liveFresh()) return;
   var lb = document.getElementById("live-breadth");
   if (lb) {
     var up = 0, dn = 0, lu = 0, ld = 0, t = "";
@@ -631,7 +639,7 @@ function startLivePoll() {
   var tick = function () {
     if (document.hidden) return;
     fetch("data/live_events.json", {cache: "no-cache"}).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j) { LIVE = j; if (j.index) applyLiveIndex(j.index); if (j.quotes) applyLiveQuotes(j.quotes); } }).catch(function () {});
+      .then(function (j) { if (j) { LIVE = j; if (j.index && liveFresh()) applyLiveIndex(j.index); if (j.quotes) applyLiveQuotes(j.quotes); } }).catch(function () {});
   };
   liveTimer = setInterval(tick, 20000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
@@ -2146,6 +2154,10 @@ function swingBox() {
       h("div", {style: "padding:0 8px 6px"}, table(S.ai.cats.filter(function (c) { return c.items.length; })
         .map(function (c) { return {sec: c.cat, n: c.n, items: c.items}; })))));
   }
+  if (S.perf && S.perf.days) {
+    var pf = function (k, lab) { var x = S.perf[k]; return x && x.n ? lab + " 平均 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + " 筆・勝率 " + x.win + "%）" : lab + " 累積中"; };
+    box.appendChild(h("p", {class: "note"}, "📈 AI 前5 入選後績效（已記錄 " + S.perf.days + " 天）：" + pf("d5", "5日") + "・" + pf("d10", "10日") + "・" + pf("d20", "20日")));
+  }
   if (S.orders && (S.orders.ict || S.orders.elec)) {
     var od = function (o) { return o ? Math.round(o.usd_m / 100) / 10 + " 億美元（年增 " + (o.yoy > 0 ? "+" : "") + o.yoy + "%、月增 " + (o.mom > 0 ? "+" : "") + o.mom + "%）" : "—"; };
     var ym = (S.orders.ict || S.orders.elec).ym;
@@ -2403,6 +2415,34 @@ function gapBox() {
 }
 
 // ---------- 訊號績效看板（累積勝率、期望值） ----------
+
+function cumChart(groups) {
+  var gs = groups.filter(function (g) { return g.cum && g.cum.length > 1; });
+  if (!gs.length) return null;
+  var W = 640, H = 180, pad = 28;
+  var all = gs.flatMap(function (g) { return g.cum.map(function (p) { return p[1]; }); });
+  var lo = Math.min(0, Math.min.apply(null, all)), hi = Math.max(0, Math.max.apply(null, all));
+  var n = Math.max.apply(null, gs.map(function (g) { return g.cum.length; }));
+  var X = function (i) { return pad + i / Math.max(n - 1, 1) * (W - pad * 2); };
+  var Y = function (v) { return H - pad - (v - lo) / ((hi - lo) || 1) * (H - pad * 2); };
+  var colors = ["#e03131", "#2b8a3e", "#1c7ed6", "#f08c00", "#ae3ec9", "#0ca678", "#e64980", "#868e96"];
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart" role="img" aria-label="訊號累積報酬曲線">';
+  svg += '<line x1="' + pad + '" y1="' + Y(0) + '" x2="' + (W - pad) + '" y2="' + Y(0) + '" stroke="var(--line)"/>';
+  svg += '<text x="2" y="' + (Y(hi) + 4) + '" font-size="11" fill="var(--mute)">' + hi.toFixed(0) + '%</text>';
+  svg += '<text x="2" y="' + (Y(lo) + 4) + '" font-size="11" fill="var(--mute)">' + lo.toFixed(0) + '%</text>';
+  gs.forEach(function (g, gi) {
+    var pts = g.cum.map(function (p, i) { return X(i).toFixed(1) + "," + Y(p[1]).toFixed(1); }).join(" ");
+    svg += '<polyline points="' + pts + '" fill="none" stroke="' + colors[gi % colors.length] + '" stroke-width="2"/>';
+  });
+  svg += "</svg>";
+  var legend = gs.map(function (g, gi) {
+    return '<span style="color:' + colors[gi % colors.length] + '">■</span> ' + g.label + (g.side === "short" ? "空" : "多") +
+      " " + (g.cum[g.cum.length - 1][1] > 0 ? "+" : "") + g.cum[g.cum.length - 1][1] + "%";
+  }).join("　");
+  var d = h("div", {});
+  d.innerHTML = "<h4>累積報酬曲線（每筆報酬直接加總，扣成本）</h4>" + svg + '<p class="note">' + legend + "</p>";
+  return d;
+}
 function sigBox(open) {
   if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");
   var cell = function (x) {
@@ -2422,7 +2462,7 @@ function sigBox(open) {
     });
   }
   var inner = h("div", {style: "padding:4px 12px 10px"}, open ? h("p", {class: "note"}, "所有訊號的歷史績效公開統計，自動累積、扣成本後計算。績效不好也會照實顯示——這是本站和報明牌最大的不同。") : null,
-    h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
+    open ? cumChart(SIG.groups) : null, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
       h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。"));
   if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")), inner);

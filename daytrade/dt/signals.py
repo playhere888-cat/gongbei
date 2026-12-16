@@ -75,6 +75,10 @@ def build(out_dir="docs", days=60, recent=20):
                 continue
             g = {"kind": kind, "label": LABEL[kind], "side": side, "all": stats([r["ret"] for r in rs]),
                  "recent": stats([r["ret"] for r in rs if r["date"] >= cut])}
+            cum, pts = 0.0, []
+            for r in sorted(rs, key=lambda x: (x["date"], x["t"])):
+                cum += r["ret"]; pts.append([r["date"], round(cum, 2)])
+            g["cum"] = pts
             if kind in ("flow", "pick", "streak"):
                 g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
             out["groups"].append(g)

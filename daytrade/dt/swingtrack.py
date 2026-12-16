@@ -1,0 +1,49 @@
+"""波段推薦績效追蹤：每天存當日 AI 前5 與各產業前2，追蹤入選後 5/10/20 日報酬。"""
+import json
+import os
+
+PATH = os.path.join("data", "swing_hist.json")
+
+
+def _load():
+    try:
+        with open(PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def record(sw):
+    """把今日波段名單存檔（同日覆蓋），回傳歷史 dict。"""
+    if not sw or not sw.get("date"):
+        return _load()
+    hist = _load()
+    codes = [i["code"] for i in (sw.get("ai") or {}).get("items", [])]
+    hist[sw["date"]] = {"ai": codes, "close": {i["code"]: i["close"] for i in (sw.get("ai") or {}).get("items", [])}}
+    hist = dict(sorted(hist.items())[-120:])
+    os.makedirs("data", exist_ok=True)
+    with open(PATH, "w", encoding="utf-8") as f:
+        json.dump(hist, f, ensure_ascii=False)
+    return hist
+
+
+def perf(hist, snaps):
+    """snaps 為舊→新快照；算 AI 前5 入選後 5/10/20 個交易日的平均報酬（%）。"""
+    dates = [s["date"] for s in snaps]
+    pos = {d: i for i, d in enumerate(dates)}
+    out = {}
+    for n in (5, 10, 20):
+        rets = []
+        for d, rec in hist.items():
+            i = pos.get(d)
+            if i is None or i + n >= len(snaps):
+                continue
+            fut = snaps[i + n]["quotes"]
+            for code, c0 in (rec.get("close") or {}).items():
+                q = fut.get(code)
+                if q and c0:
+                    rets.append((q["close"] / c0 - 1) * 100)
+        out[f"d{n}"] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
+                        "win": round(sum(r > 0 for r in rets) / len(rets) * 100) if rets else None}
+    out["days"] = len(hist)
+    return out
