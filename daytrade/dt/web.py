@@ -2060,6 +2060,11 @@ function renderOutlook() {
   c1.appendChild(bar);
   c1.appendChild(h("div", {class: "biaslab"}, h("span", {}, "偏空"), h("span", {}, "中性"), h("span", {}, "偏多")));
   c1.appendChild(h("div", {class: "notes2"}, (b.notes || []).map(function (n) { return h("div", {class: "note"}, "・" + n); })));
+  if (on("sum") && LIVE && LIVE.preopen && LIVE.preopen.date === new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Taipei"})) {
+    var pc = ovCard("🌅 開盤前報告", "08:45 自動整理・同步推 Discord");
+    pc.appendChild(h("p", {class: "note", style: "white-space:pre-line;font-size:15px"}, LIVE.preopen.text));
+    box.appendChild(pc);
+  }
   if (on("sum")) { box.appendChild(c1); box.appendChild(futCard()); }
   // 美股隔夜
   var usDate = ""; Object.keys(O.us || {}).forEach(function (k) { if (O.us[k].date > usDate) usDate = O.us[k].date; });

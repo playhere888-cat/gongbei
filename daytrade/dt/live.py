@@ -888,6 +888,8 @@ def write_events(mon, day, ts=None):
             doc = {"date": day, "events": mon.events, "quotes": mon.quotes, "index": mon.index_block(ts or time.time())}
             if getattr(mon, "hedge", None):
                 doc["hedge"] = mon.hedge   # 夜盤避險提示（網站隔日沖卡片顯示）
+            if getattr(mon, "preopen", None):
+                doc["preopen"] = mon.preopen   # 開盤前報告（網站今日盤勢顯示）
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass
@@ -1293,6 +1295,28 @@ class GapWatch:
                 + "\n⚠️ 3 年回測每筆約 −0.6%（收盤常鎖漲停買不回），請控制部位")
 
 
+
+def preopen_report(mk, picks, trial=None):
+    """開盤前報告：美股收盤/VIX/台指期夜盤/試撮漲跌家數/綜合偏向/今日候選。查不到寫查不到。"""
+    o = (mk or {}).get("outlook") or {}
+    us = o.get("us") or {}
+    def pct(v):
+        return f"{v:+.2f}%" if isinstance(v, (int, float)) else "查不到"
+    lines = ["🌅 開盤前報告"]
+    names = [("^SOX", "費半"), ("^NDQ", "Nasdaq"), ("^SPX", "S&P 500"), ("TSM.US", "台積電ADR"), ("^VIX", "VIX")]
+    lines.append("美股收盤：" + "、".join(f"{n} {pct((us.get(k) or {}).get('chg'))}" for k, n in names))
+    lines.append(f"台指期夜盤：{pct(o.get('night_chg'))}")
+    if trial:
+        lines.append(f"試撮漲跌家數（收錄清單）：上漲 {trial['up']}、下跌 {trial['down']}、平盤 {trial['flat']}")
+    else:
+        lines.append("試撮漲跌家數：查不到")
+    b = o.get("bias") or {}
+    lines.append(f"綜合偏向：{b.get('label', '查不到')}（{b.get('score', '—')}）")
+    pk = (picks or {}).get("picks") or []
+    lines.append("今日候選：" + ("、".join(f"{x.get('symbol')} {x.get('name', '')}" for x in pk[:5]) if pk else "無"))
+    lines.append("資料來源：Yahoo Finance／證交所 MIS／公杯會盤後資料；資料整理，非投資建議。")
+    return "\n".join(lines)
+
 def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=None):
     run = Run("live")
     lc = live_cfg(cfg)
@@ -1332,6 +1356,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     # 網站即時股價：收錄清單（market.json 的股票）分批抓 MIS，約每分鐘更新一輪
     uni_chunks = []
     STOCKS = {}
+    _mk = {}
     try:
         with open(os.path.join(os.path.dirname(EVENTS_PATH), "market.json"), encoding="utf-8") as f:
             _mk = json.load(f)
@@ -1356,7 +1381,30 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
         # 台指期 08:45 開盤：等待期間先抓期貨分K寫即時檔，開盤立即更新
         fut_open = hm("08:45", today)
         run.note(f"等到 {lc['start']} 才開始個股監控；08:45 起先更新台指期")
+        sent_preopen = False
         while now_fn() < start:
+            if now_fn() >= fut_open and not sent_preopen:
+                sent_preopen = True
+                trial = None
+                try:
+                    up = down = flat = 0
+                    for chunk in uni_chunks:
+                        _, arr = mis.fetch(chunk)
+                        for m in arr:
+                            try:
+                                z, y = float(m.get("z")), float(m.get("y"))
+                            except (TypeError, ValueError):
+                                continue
+                            if z > y: up += 1
+                            elif z < y: down += 1
+                            else: flat += 1
+                    if up + down + flat:
+                        trial = {"up": up, "down": down, "flat": flat}
+                except Exception:  # noqa: BLE001 試撮抓不到就寫查不到
+                    trial = None
+                mon.preopen = {"date": today.strftime("%Y-%m-%d"), "text": preopen_report(_mk, picks, trial)}
+                dc_send(mon.preopen["text"], stats)
+                write_events(mon, today.strftime("%Y-%m-%d"), now_fn().timestamp())
             if now_fn() >= fut_open:
                 q = fetch_fut_quote(cfg, "day")
                 if q:
