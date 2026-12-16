@@ -13,7 +13,7 @@ from .overnight import EXIT
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
 ON_DIR = os.path.join("data", "overnight")
-LABEL = {"flow": "大單打入", "pick": "盤中選股", "long": "做多候選", "gap": "竭盡缺口做空",
+LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "long": "做多候選", "gap": "竭盡缺口做空",
          "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
 
@@ -42,7 +42,7 @@ def collect(days=60):
     fdays = sorted(f[:-5] for f in (os.listdir(FLOW_DIR) if os.path.isdir(FLOW_DIR) else []) if f.endswith(".json"))
     for d in fdays[-days:]:
         for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
-            if e.get("ret") is not None and e.get("type") in ("flow", "pick"):
+            if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak"):
                 rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": e["ret"]})
     rdays = sorted(f[:-5] for f in (os.listdir(REVIEW_DIR) if os.path.isdir(REVIEW_DIR) else []) if f.endswith(".json"))
     for d in rdays[-days:]:
@@ -68,14 +68,14 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "gap", "pick", "flow", "on_lu", "on_rev", "on_ld", "on_weak"):
+    for kind in ("long", "gap", "pick", "flow", "streak", "on_lu", "on_rev", "on_ld", "on_weak"):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:
                 continue
             g = {"kind": kind, "label": LABEL[kind], "side": side, "all": stats([r["ret"] for r in rs]),
                  "recent": stats([r["ret"] for r in rs if r["date"] >= cut])}
-            if kind in ("flow", "pick"):
+            if kind in ("flow", "pick", "streak"):
                 g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
             out["groups"].append(g)
     os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)

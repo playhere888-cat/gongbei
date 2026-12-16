@@ -2291,8 +2291,9 @@ function renderPicks() {
   var box = h("section", {});
   box.appendChild(h("h2", {class: "ptitle"}, "今日當沖候選"));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
+  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["sig", "📊 訊號績效"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
+  if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
   if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
@@ -2372,7 +2373,7 @@ function gapBox() {
 }
 
 // ---------- 訊號績效看板（累積勝率、期望值） ----------
-function sigBox() {
+function sigBox(open) {
   if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");
   var cell = function (x) {
     if (!x || !x.n) return h("td", {}, "—");
@@ -2390,9 +2391,11 @@ function sigBox() {
       tt.appendChild(h("tr", {}, [h("td", {}, b.from + "～" + (b.to === "13:31" ? "13:30" : b.to))].concat(rows.map(function (g) { return cell(g.byTime[i]); }))));
     });
   }
-  return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")),
-    h("div", {style: "padding:4px 12px 10px"}, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
-      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。")));
+  var inner = h("div", {style: "padding:4px 12px 10px"}, open ? h("p", {class: "note"}, "所有訊號的歷史績效公開統計，自動累積、扣成本後計算。績效不好也會照實顯示——這是本站和報明牌最大的不同。") : null,
+    h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
+      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。"));
+  if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
+  return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")), inner);
 }
 
 // ---------- 策略優化（每晚回測） ----------
