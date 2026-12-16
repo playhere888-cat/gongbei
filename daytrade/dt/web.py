@@ -402,13 +402,22 @@ body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,"Not
 .btn.wide{display:block;width:100%;margin:8px 0;padding:8px}
 .go{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .src{font-size:11px;color:var(--mute);line-height:1.5;margin:4px 0 0}.src a{color:var(--mute)}
+.subnav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 12px;padding:8px 12px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.subnav::-webkit-scrollbar{display:none}.subnav button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:500;letter-spacing:.02em}
+.subnav button.on{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:600}
 .seg2{display:flex;background:var(--line);border-radius:10px;padding:3px;gap:3px;margin:6px 0}.seg2 button{flex:1;border:0;background:none;padding:7px 0;border-radius:8px;font-size:14px;color:var(--fg)}
 .seg2 button.on{background:var(--card);color:var(--accent);font-weight:600;box-shadow:0 1px 2px #0002}.instp h2{font-size:1.1rem;margin:4px 0 8px}
 table.irk{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;font-size:12px}table.irk th{font-weight:400;color:var(--mute);text-align:right;padding:6px}
 table.irk td{padding:6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}table.irk td:nth-child(2),table.irk th:nth-child(2){text-align:left;white-space:normal}
 table.irk tr.clk{cursor:pointer}
 .chip.btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}#pickerTop{scroll-margin-top:12px}.rule .rl{flex:1 1 auto;font-size:13px;font-weight:600}.grp .rule{margin:6px 0;background:var(--bg)}
-.ptitle{font-size:1.15rem!important;font-weight:700;margin:2px 0 10px!important}
+.ptitle{font-size:1.2rem!important;font-weight:700;letter-spacing:.02em;margin:2px 0 8px!important}
+body{-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.ov,.card,.srow{box-shadow:0 1px 2px rgba(15,23,42,.04),0 1px 8px rgba(15,23,42,.03)}
+.ov{border-radius:16px}.ovh h3{font-weight:700;letter-spacing:.01em}
+#app>section>h3,.search-page h3{position:relative;padding-left:10px;font-size:1rem;font-weight:700}
+#app>section>h3::before,.search-page h3::before{content:"";position:absolute;left:0;top:3px;bottom:3px;width:3px;border-radius:2px;background:var(--accent)}
+.grp{background:var(--card)}.grp summary .gname{font-weight:600}
 .lvc{width:100%;height:auto;display:block;margin:4px 0 10px}.lvc .gl{stroke:var(--line);stroke-width:.6}.lvc .bl{stroke:var(--mute);stroke-width:.8}
 .lvc .ax{fill:var(--mute);font-size:10px}.lvc .pl{fill:none;stroke:#4c6fbf;stroke-width:1.6;stroke-linejoin:round}.lvc .vu{fill:var(--up)}.lvc .vd{fill:var(--down)}
 .chd{margin:12px 0 0}.chd b{font-size:1.05rem;color:var(--accent)}.chv{font-size:1.15rem;font-weight:700;margin:2px 0}
@@ -1020,16 +1029,28 @@ async function init() {
   window.addEventListener("resize", function () { if (overlay) redrawChart(); });
 }
 
+// 頁內分頁按鈕：每頁的子分頁記在這台裝置，下次打開停在同一個
+function subNav(tab, box, opts) {
+  var key = "dt_sub_" + tab, cur = (state.sub || {})[tab];
+  if (!cur) { try { cur = localStorage.getItem(key); } catch (e) {} }
+  if (!opts.some(function (o) { return o[0] === cur; })) cur = opts[0][0];
+  box.appendChild(h("div", {class: "subnav"}, opts.map(function (o) {
+    return h("button", {class: o[0] === cur ? "on" : "", onclick: function () {
+      state.sub = state.sub || {}; state.sub[tab] = o[0];
+      try { localStorage.setItem(key, o[0]); } catch (e) {}
+      render(); window.scrollTo(0, 0);
+    }}, o[1]); })));
+  return function (k) { return k === cur; };
+}
 function render() {
   var app = document.getElementById("app");
   app.innerHTML = "";
   var view = {picks: renderPicks, ov: renderOverview, outlook: renderOutlook, inst: renderInst, query: renderQuery, search: renderSearch, disp: renderDisp}[state.tab] || renderPicks;
   app.appendChild(view());
   app.appendChild(bottomNav());
-  app.appendChild(themeBar());
-  app.appendChild(h("p", {class: "note"}, "僅依公開資料與固定規則計算，不是投資建議；進場價為「昨高上方一檔」，未使用今日試撮價。"));
-  app.appendChild(sourceLine());
-  app.appendChild(debugBar());
+  app.appendChild(h("details", {class: "grp foot"}, h("summary", {}, h("span", {class: "gname"}, "⚙️ 外觀・資料來源・偵錯")),
+    h("div", {style: "padding:2px 12px 10px"}, themeBar(), sourceLine(), debugBar())));
+  app.appendChild(h("p", {class: "note", style: "text-align:center;font-size:12px"}, "僅依公開資料與固定規則計算，不是投資建議。"));
   if (LIVE && LIVE.index) applyLiveIndex(LIVE.index);
 }
 
@@ -1881,17 +1902,11 @@ function briefTags(tags) { return h("div", {class: "chips"}, tags.map(function (
 function renderOverview() {
   var box = h("section", {class: "ovp"}), O = MARKET.ov;
   if (!O) { box.appendChild(h("p", {class: "note"}, "盤後總覽資料還沒產生。")); return box; }
-  ovMarket(box, O);
-  ovLive(box);
-  ovRank(box, O);
-  ovLimitUp(box, O);
-  ovMoney(box, O);
-  ovFutOI(box, O);
-  ovExr(box, O);
-  ovSecFlow(box, O);
-  ovSectors(box, O);
-  ovTdcc(box, O);
-  ovPicks(box);
+  var on = subNav("ov", box, [["m", "大盤"], ["live", "盤中訊號"], ["money", "資金籌碼"], ["sec", "產業族群"]]);
+  if (on("m")) { ovMarket(box, O); ovRank(box, O); ovLimitUp(box, O); ovExr(box, O); }
+  if (on("live")) ovLive(box);
+  if (on("money")) { ovMoney(box, O); ovFutOI(box, O); }
+  if (on("sec")) { ovSecFlow(box, O); ovSectors(box, O); ovTdcc(box, O); ovPicks(box); }
   box.appendChild(h("p", {class: "note"}, "為規則式整理，非投資建議。"));
   return box;
 }
@@ -1903,6 +1918,7 @@ function renderOutlook() {
   var box = h("section", {class: "ovp"}), O = MARKET.outlook;
   box.appendChild(h("h2", {class: "ptitle"}, "大盤預估"));
   if (!O) { box.appendChild(h("p", {class: "note"}, "大盤預估資料還沒產生（等下一次 screen/extra 執行後出現）。")); return box; }
+  var on = subNav("outlook", box, [["sum", "總覽"], ["tech", "波浪・斐波"], ["opt", "選擇權"]]);
   var b = O.bias || {};
   var c1 = ovCard("綜合偏向：" + (b.label || "—") + "（" + (b.score > 0 ? "+" : "") + b.score + "）",
     "加權收 " + fmt1(O.taiex.close) + "（" + olPct(O.taiex.chg) + "）");
@@ -1912,8 +1928,7 @@ function renderOutlook() {
   c1.appendChild(bar);
   c1.appendChild(h("div", {class: "biaslab"}, h("span", {}, "偏空"), h("span", {}, "中性"), h("span", {}, "偏多")));
   c1.appendChild(h("div", {class: "notes2"}, (b.notes || []).map(function (n) { return h("div", {class: "note"}, "・" + n); })));
-  box.appendChild(c1);
-  box.appendChild(futCard());
+  if (on("sum")) { box.appendChild(c1); box.appendChild(futCard()); }
   // 美股隔夜
   var usDate = ""; Object.keys(O.us || {}).forEach(function (k) { if (O.us[k].date > usDate) usDate = O.us[k].date; });
   var c2 = ovCard("美股隔夜", "Yahoo Finance 日收盤" + (usDate ? "・美東 " + usDate + " 收盤（台灣時間隔日凌晨）" : ""));
@@ -1928,7 +1943,7 @@ function renderOutlook() {
   c2.appendChild(h("div", {class: "wrap"}, t));
   if (O.night_chg != null) c2.appendChild(h("p", {class: "note"}, "台指夜盤 " + olPct(O.night_chg) + "（夜盤收盤後更新）"));
   c2.appendChild(h("p", {class: "note"}, "近兩年統計：費半單日跌逾 2% 時，台股隔日平均 −1.55%、81% 收跌；S&P 跌逾 2% 時平均 −2.82%。"));
-  box.appendChild(c2);
+  if (on("sum")) box.appendChild(c2);
   // 選擇權策略建議
   var op = O.options;
   if (op) {
@@ -1962,7 +1977,6 @@ function renderOutlook() {
       c5.appendChild(h("p", {class: "note"}, h("b", {}, "失效點："), p.invalid));
     });
     c5.appendChild(h("p", {class: "note"}, op.note || ""));
-    box.appendChild(c5);
   }
   // 波浪預測（獨立卡：圖＋浪表＋下一浪目標＋多尺度一致性）
   var c3 = ovCard("波浪預測", "加權指數日收盤；自動判讀僅供參考");
@@ -2007,7 +2021,6 @@ function renderOutlook() {
       }).join("；")));
     }
   }
-  box.appendChild(c3);
   // 斐波那契數列（獨立卡：共振區階梯圖＋回測可信度）
   var ff = O.fib_forecast;
   var c4 = ovCard("斐波那契數列", "三錨點回檔共振區：重疊處支撐壓力較強");
@@ -2028,13 +2041,10 @@ function renderOutlook() {
       return (b.ratio * 100).toFixed(1) + "%：" + (b.bounce == null ? "樣本不足" : b.bounce + "%（n=" + b.n + "）");
     }).join("、")));
   }
-  box.appendChild(c4);
-  // 順序：美股隔夜 → 斐波 → 波浪 → 選擇權
-  box.appendChild(c4);
-  box.appendChild(c3);
-  if (typeof c5 !== "undefined" && c5) box.appendChild(c5);
-  box.appendChild(h("p", {class: "note"}, "波浪為程式自動數浪（多尺度 zigzag＋規則檢查），可能與人工判讀不同；斐波那契與波浪是機率工具不是預言，請搭配停損紀律。"));
-  requestAnimationFrame(function () { drawOutlookTV(cv, O); drawFibTV(fibCv, O); drawPayoffs(O); });
+  if (on("tech")) { box.appendChild(c4); box.appendChild(c3); }
+  if (on("opt")) box.appendChild(typeof c5 !== "undefined" && c5 ? c5 : h("p", {class: "note"}, "今天沒有選擇權策略建議。"));
+  if (!on("sum")) box.appendChild(h("p", {class: "note"}, "波浪為程式自動數浪（多尺度 zigzag＋規則檢查），可能與人工判讀不同；斐波那契與波浪是機率工具不是預言，請搭配停損紀律。"));
+  requestAnimationFrame(function () { if (on("tech")) { drawOutlookTV(cv, O); drawFibTV(fibCv, O); } if (on("opt")) drawPayoffs(O); });
   return box;
 }
 
@@ -2453,8 +2463,9 @@ function drawPayoffs(O) {
 // ---------- 法人買賣超 ----------
 function renderInst() {
   var box = h("section", {class: "instp"}), R = MARKET.ov && MARKET.ov.instRank;
-  chipBox(box);
-  box.appendChild(h("h2", {class: "ptitle", style: MARKET.ov && MARKET.ov.chip ? "margin-top:18px" : ""}, "三大法人買賣超"));
+  var on = subNav("inst", box, [["chip", "🎯 籌碼追蹤"], ["rank", "法人買賣超"]]);
+  if (on("chip")) { chipBox(box); return box; }
+  box.appendChild(h("h2", {class: "ptitle"}, "三大法人買賣超"));
   if (!R) { box.appendChild(h("p", {class: "note"}, "個股法人資料還沒抓到（執行 extra 後會出現）。")); return box; }
   var who = state.instWho || "f", names = {f: "外資", i: "投信", d: "自營商", t: "三大合計"};
   box.appendChild(h("div", {class: "seg2"}, ["f", "i", "d", "t"].map(function (k) {
@@ -2587,7 +2598,7 @@ function stockRow(s, extra) {
       h("div", {class: "tag"}, (p.sec || "") + "　" + mktName(p.mkt) + (extra ? "　" + extra : ""))),
     h("div", {class: "sr"}, (function () {
       var q = LIVE && LIVE.quotes && LIVE.quotes[p.code];
-      var px = q && q.p != null ? q.p : f2(m.close), cg = q && q.p != null ? q.chg : m.chg;
+      var px = q && q.p != null ? +Number(q.p).toFixed(2) : f2(m.close), cg = q && q.p != null ? q.chg : m.chg;
       return [h("b", {class: cls(cg), "data-lp": p.code}, px), h("div", {class: cls(cg) + " small", "data-lc": p.code}, q && q.p != null ? ((cg > 0 ? "+" : "") + cg + "%") : fp(cg))];
     })()));
 }
@@ -2606,7 +2617,6 @@ function swingBox() {
   var S = MARKET.swing;
   if (!S || !S.groups || !S.groups.length) return null;
   var box = h("div", {});
-  box.appendChild(h("h3", {}, "📈 波段推薦（各產業 2 檔）"));
   box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 15% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
   var table = function (gs) {
     var d = h("div", {});
@@ -2648,21 +2658,24 @@ function renderSearch() {
       hits.forEach(function (s) { results.appendChild(stockRow(s)); });
       return;
     }
+    var on = subNav("search", results, [["my", "我的追蹤"], ["swing", "📈 波段推薦"], ["hot", "🔥 熱門"]]);
+    if (on("swing")) { results.appendChild(swingBox() || h("p", {class: "note"}, "波段推薦還沒產生（盤後重建網頁後出現）。")); return; }
+    if (on("hot")) {
+      results.appendChild(h("h3", {}, "成交金額前 10"));
+      var hotBox = h("div", {id: "hot-list"});
+      results.appendChild(hotBox);
+      renderHot(hotBox);
+      return;
+    }
+    var w = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; });
+    results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤"), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
+    if (!w.length) results.appendChild(h("p", {class: "note"}, "在個股頁按「☆ 追蹤」加入；追蹤中的股票會依關鍵價位到價通知，取消追蹤即停止。"));
+    w.forEach(function (c) { results.appendChild(stockRow(BY_CODE[c])); });
     var rec = lsGet("dt_recent").filter(function (c) { return BY_CODE[c]; });
     results.appendChild(h("div", {class: "sh"}, h("h3", {}, "最近查詢"), rec.length ? h("button", {class: "lnk", onclick: function () { lsSet("dt_recent", []); draw(); }}, "清除") : null));
     if (!rec.length) results.appendChild(h("p", {class: "note"}, "還沒有查詢紀錄"));
     else results.appendChild(h("div", {class: "chips"}, rec.map(function (c) {
       return h("button", {class: "chip btn", onclick: function () { openDetail(c); }}, c + " " + BY_CODE[c].p.name); })));
-    var w = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; });
-    results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤"), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
-    if (!w.length) results.appendChild(h("p", {class: "note"}, "在個股頁按「☆ 追蹤」加入；追蹤中的股票會依關鍵價位到價通知，取消追蹤即停止。"));
-    w.forEach(function (c) { results.appendChild(stockRow(BY_CODE[c])); });
-    var sw = swingBox();
-    if (sw) results.appendChild(sw);
-    results.appendChild(h("h3", {}, "熱門（成交金額前 10）"));
-    var hotBox = h("div", {id: "hot-list"});
-    results.appendChild(hotBox);
-    renderHot(hotBox);
   };
   var input = h("input", {id: "q", class: "search big", type: "search", inputmode: "search", autocomplete: "off",
     placeholder: "代碼或公司名稱（如 2330 或 台積電）", value: state.q || "",
@@ -2706,6 +2719,9 @@ function renderPicks() {
   var box = h("section", {});
   box.appendChild(h("h2", {class: "ptitle"}, "今日當沖候選"));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
+  var on = subNav("picks", box, [["c", "今日候選"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
+  if (on("on")) { box.appendChild(overnightBox()); return box; }
+  if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -2716,7 +2732,8 @@ function renderPicks() {
   }
   if (!PICKS) { box.appendChild(h("p", {class: "note"}, "還沒有 picks.json（等第一次 screen 執行後產生）。")); return box; }
   if (PICKS.reason) box.appendChild(h("p", {class: "note"}, PICKS.reason));
-  (PICKS.warnings || []).forEach(function (w) { box.appendChild(h("p", {class: "warn"}, "⚠️ " + w)); });
+  (PICKS.warnings || []).forEach(function (w) {  // 大盤偏空那句上面已經講了，不重複
+    if (!(OL && OL.bias && w.indexOf("大盤預估") === 0)) box.appendChild(h("p", {class: "warn"}, "⚠️ " + w)); });
   if (!PICKS.picks.length && !PICKS.shorts.length) box.appendChild(h("p", {class: "note"}, PICKS.reason ? "今天資料不足、暫不出候選。" : "今天沒有任何一檔通過全部條件。"));
   var view = "compact";
   try { view = localStorage.getItem("dt_picks_view") || "compact"; } catch (e) {}
@@ -2743,10 +2760,6 @@ function renderPicks() {
     box.appendChild(PICKS.picks.length ? table(PICKS.picks, "long") : h("p", {class: "note"}, "今天沒有做多候選。"));
     box.appendChild(gapBox());
     box.appendChild(h("p", {class: "note"}, "點一檔看 K 線與進場條件；切到「詳細」看入選理由。"));
-    box.appendChild(overnightBox());
-    box.appendChild(reviewBox());
-    box.appendChild(sigBox());
-    box.appendChild(rulesBox());
     return box;
   }
   var pickCard = function (x, side) {
@@ -2763,10 +2776,6 @@ function renderPicks() {
   if (PICKS.picks.length) box.appendChild(h("p", {class: "note warn"}, "⚠️ 做多候選：近 3 年回測每筆平均淨虧約 0.6%，請控制部位。"));
   PICKS.picks.forEach(function (x) { box.appendChild(pickCard(x, "long")); });
   box.appendChild(gapBox());
-  box.appendChild(overnightBox());
-  box.appendChild(reviewBox());
-  box.appendChild(sigBox());
-  box.appendChild(rulesBox());
   return box;
 }
 
