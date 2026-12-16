@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import chips, disposal, overnight, overview, review
+from . import chips, disposal, overnight, overview, review, swing
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -96,8 +96,13 @@ def build_web(run, cfg, out_dir="docs"):
         except Exception as ex:  # noqa: BLE001  總覽失敗不影響其他頁
             st.warn(f"總覽計算失敗：{ex!r}"[:300])
             ov = None
+        try:  # 波段推薦（查詢頁）
+            sw = swing.build(snaps, ext["stocks"], sectors, excl, asof=ext.get("asof"))
+        except Exception as ex:  # noqa: BLE001
+            st.warn(f"波段推薦計算失敗：{ex!r}"[:300])
+            sw = None
         c = cfg["criteria"]
-        doc = {"ov": ov, "outlook": _load(os.path.join("data", "outlook.json"), None),
+        doc = {"ov": ov, "swing": sw, "outlook": _load(os.path.join("data", "outlook.json"), None),
                "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "dataDate": latest["date"], "dates": ds,
                "universe_min_turnover": umin,
                "criteria": {k: c[k] for k in ("avg_days", "vol_ratio_min", "turnover_min", "amp5_min", "limit_down_pct", "max_picks")},
@@ -2597,6 +2602,39 @@ function searchHits(t) {
   });
   return hits.slice(0, 30);
 }
+function swingBox() {
+  var S = MARKET.swing;
+  if (!S || !S.groups || !S.groups.length) return null;
+  var box = h("div", {});
+  box.appendChild(h("h3", {}, "📈 波段推薦（各產業 2 檔）"));
+  box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 15% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
+  var table = function (gs) {
+    var d = h("div", {});
+    gs.forEach(function (g) {
+      d.appendChild(h("div", {class: "tag", style: "margin:8px 0 0"}, g.sec + "（" + g.n + " 檔通過）"));
+      g.items.forEach(function (x) {
+        d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
+          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name),
+            h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
+          h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
+      });
+    });
+    return d;
+  };
+  box.appendChild(table(S.groups.slice(0, 4)));
+  if (S.groups.length > 4) box.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "其他 " + (S.groups.length - 4) + " 個產業")), h("div", {style: "padding:0 8px 6px"}, table(S.groups.slice(4)))));
+  var R = S.rules || {}, A = S.asof || {}, li = function (x) { return h("li", {}, x); };
+  box.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📐 篩選規則與說明")),
+    h("div", {style: "padding:4px 12px 10px"}, h("ul", {class: "small"}, [
+      li("今年 EPS ≈ 前三季累計 EPS × 4/3（EPS 資料 " + (A.eps || "—") + "）"),
+      li("明年 EPS ≈ 今年 EPS ×（1 + 成長率）；成長率＝單月與累計營收年增的平均（營收 " + (A.revenue || "—") + "），計算時上限 40%"),
+      li("條件：近20日均成交 ≥ 1 億、營收成長 ≥ " + R.min_g + "%、單月營收年增 ≥ 0、明年本益比 " + (R.fpe || [5, 20]).join("～") + " 倍、PEG ≤ " + R.max_peg),
+      li("EPS 動能＝今年年化 EPS ÷ 近四季 EPS − 1，需 ≥ " + R.min_mom + "%；回檔＝距近半年高點，需 ≤ " + R.max_dd + "%"),
+      li("目前本益比 < " + R.min_pe + " 倍的排除：多半是景氣循環高峰（如記憶體），獲利難再成長"),
+      li("排序：明年本益比低 40%、營收成長 30%、EPS 動能 30%；每產業取前 2 檔"),
+      li("⚠️ 明年 EPS 是用營收成長推估，不是法人共識；毛利率變化、業外與一次性損益都沒算進去，也還沒回測。只當研究起點，進場仍要看技術面與停損")]))));
+  return box;
+}
 function renderSearch() {
   var box = h("section", {class: "search-page"});
   var results = h("div", {});
@@ -2619,6 +2657,8 @@ function renderSearch() {
     results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤"), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
     if (!w.length) results.appendChild(h("p", {class: "note"}, "在個股頁按「☆ 追蹤」加入；追蹤中的股票會依關鍵價位到價通知，取消追蹤即停止。"));
     w.forEach(function (c) { results.appendChild(stockRow(BY_CODE[c])); });
+    var sw = swingBox();
+    if (sw) results.appendChild(sw);
     results.appendChild(h("h3", {}, "熱門（成交金額前 10）"));
     var hotBox = h("div", {id: "hot-list"});
     results.appendChild(hotBox);
