@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-17",
- "generatedAt": "2026-12-16T17:36:37+08:00",
+ "generatedAt": "2026-12-16T18:06:05+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -98,62 +98,62 @@
   },
   {
    "market": "TWSE",
-   "symbol": "6614",
-   "name": "資拓宏宇",
+   "symbol": "8271",
+   "name": "宇瞻",
    "tradeDate": "2026-12-17",
-   "entryPrice": 74.3,
-   "stopPrice": 69.9,
-   "targetPrice": 78.6,
-   "riskReward": 0.98,
-   "volumeRatio": 2.43,
-   "changePct": 9.93,
-   "turnoverYi": 18.14,
-   "amp5": 8.29,
-   "sector": "數位雲端",
+   "entryPrice": 143.5,
+   "stopPrice": 139.5,
+   "targetPrice": 147.0,
+   "riskReward": 0.88,
+   "volumeRatio": 4.6,
+   "changePct": 7.17,
+   "turnoverYi": 3.2,
+   "amp5": 3.71,
+   "sector": "半導體",
    "tags": [
     "族群帶頭",
-    "營收成長",
-    "昨日漲停"
+    "營收成長"
    ],
-   "reason": "量2.4倍、成交18.1億、5日振幅8.3%、數位雲端同族群6檔發動、月營收年增190%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.6倍、成交3.2億、5日振幅3.7%、半導體同族群16檔發動、月營收年增194%",
    "posMax": [
-    912,
-    1825
+    125,
+    251
    ],
-   "prevClose": 74.2,
-   "openMin": 74.2,
-   "openMax": 76.4,
-   "openHi": 74.2,
+   "prevClose": 142.0,
+   "openMin": 142.0,
+   "openMax": 146.0,
+   "openHi": 143.0,
    "rank": 4
   },
   {
    "market": "TWSE",
-   "symbol": "3189",
-   "name": "景碩",
+   "symbol": "3035",
+   "name": "智原",
    "tradeDate": "2026-12-17",
-   "entryPrice": 412.5,
-   "stopPrice": 391.0,
-   "targetPrice": 433.5,
-   "riskReward": 0.98,
-   "volumeRatio": 2.66,
-   "changePct": 4.37,
-   "turnoverYi": 209.27,
-   "amp5": 7.3,
+   "entryPrice": 185.5,
+   "stopPrice": 179.5,
+   "targetPrice": 191.0,
+   "riskReward": 0.92,
+   "volumeRatio": 4.07,
+   "changePct": 9.79,
+   "turnoverYi": 34.17,
+   "amp5": 4.47,
    "sector": "半導體",
    "tags": [
     "族群帶頭",
     "外資買超",
-    "營收成長"
+    "營收成長",
+    "昨日漲停"
    ],
-   "reason": "量2.7倍、成交209.3億、5日振幅7.3%、半導體同族群16檔發動、外資買超、月營收年增55%",
+   "reason": "量4.1倍、成交34.2億、5日振幅4.5%、半導體同族群16檔發動、外資買超、月營收年增40%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    11408,
-    22816
+    1374,
+    2749
    ],
-   "prevClose": 406.0,
-   "openMin": 406.0,
-   "openMax": 418.0,
-   "openHi": 412.0,
+   "prevClose": 185.0,
+   "openMin": 185.0,
+   "openMax": 190.5,
+   "openHi": 185.0,
    "rank": 5
   }
  ],
@@ -210,14 +210,6 @@
     "name": "麗臺",
     "market": "TWSE",
     "prevClose": 93.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2471",
-    "name": "資通",
-    "market": "TWSE",
-    "prevClose": 101.0,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -302,14 +294,6 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "4576",
-    "name": "大銀微系統",
-    "market": "TWSE",
-    "prevClose": 238.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
     "symbol": "4919",
     "name": "新唐",
     "market": "TWSE",
@@ -366,14 +350,6 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "6614",
-    "name": "資拓宏宇",
-    "market": "TWSE",
-    "prevClose": 74.2,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
     "symbol": "6669",
     "name": "緯穎",
     "market": "TWSE",
@@ -386,14 +362,6 @@
     "name": "騰輝電子-KY",
     "market": "TWSE",
     "prevClose": 343.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7767",
-    "name": "仁大資訊",
-    "market": "TPEX",
-    "prevClose": 91.1,
     "canShort": true,
     "prevLimitUp": true
    },
