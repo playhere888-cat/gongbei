@@ -569,6 +569,8 @@ table.tbl,table.irk{font-size:15.5px}
 @media(max-width:640px){body{font-size:15.5px}.ptitle{font-size:23px}table.tbl,table.irk{font-size:14.5px}.subnav button{font-size:15px;padding:8px 13px}}
 
 .num{font-weight:700;color:var(--accent)}.num.up{color:var(--up)}.num.down{color:var(--down)}
+
+.lvrow{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:6px 0;background:var(--bg);border-radius:10px;font-size:16px}.lvrow.scen{font-size:15px}.lvlab{font-weight:700}.lvnum{font-size:19px}
 </style>
 </head>
 <body>
@@ -2161,16 +2163,29 @@ function renderOutlook() {
   if (ff && (ff.zones || []).length) {
     var supZ = ff.zones.filter(function (z) { return z.mid < O.taiex.close; }).pop();
     var resZ = ff.zones.filter(function (z) { return z.mid > O.taiex.close; })[0];
-    var chips = h("div", {class: "chips", style: "flex-wrap:nowrap;white-space:nowrap;font-size:12px"});
-    if (resZ) chips.appendChild(h("span", {class: "chip"}, "壓力 " + fmt1(resZ.mid) + "（" + olPct(resZ.dist) + "）"));
-    if (supZ) chips.appendChild(h("span", {class: "chip"}, "支撐 " + fmt1(supZ.mid) + "（" + olPct(supZ.dist) + "）" + (supZ.strong ? " ★強共振" : "")));
-    c4.appendChild(chips);
-    (ff.ladder || []).forEach(function (s) { c4.appendChild(h("p", {class: "note"}, "・" + s)); });
+    var lvRow = function (lab, z, col) {
+      return h("div", {class: "lvrow", style: "border-left:5px solid " + col},
+        h("span", {class: "lvlab", style: "color:" + col}, lab),
+        h("b", {class: "lvnum"}, fmt1(z.mid)),
+        h("span", {class: z.dist >= 0 ? "up" : "down"}, olPct(z.dist)),
+        z.strong ? h("span", {class: "badge leader"}, "★ 強共振") : null);
+    };
+    if (resZ) c4.appendChild(lvRow("🔴 壓力", resZ, "var(--up)"));
+    if (supZ) c4.appendChild(lvRow("🟢 支撐", supZ, "var(--down)"));
+    (ff.ladder || []).forEach(function (s) {
+      var icon = s.indexOf("守住") === 0 ? "🛡️" : s.indexOf("跌破") === 0 ? "⚠️" : s.indexOf("突破") === 0 ? "🚀" : "・";
+      c4.appendChild(h("div", {class: "lvrow scen"}, h("span", {}, icon), h("span", {}, s)));
+    });
   }
   if (ff && (ff.backtest || []).length) {
-    c4.appendChild(h("p", {class: "note"}, "歷史回測（" + (O.backtest_days || "") + "）：回檔位支撐反彈率 " + ff.backtest.map(function (b) {
-      return (b.ratio * 100).toFixed(1) + "%：" + (b.bounce == null ? "樣本不足" : b.bounce + "%（n=" + b.n + "）");
-    }).join("、")));
+    c4.appendChild(h("h4", {}, "歷史回測（" + (O.backtest_days || "") + "）回檔位支撐反彈率"));
+    var bt = h("table", {class: "irk"}, h("tr", {}, h("th", {}, "回檔位"), h("th", {}, "反彈率"), h("th", {}, "樣本")));
+    ff.backtest.forEach(function (b) {
+      bt.appendChild(h("tr", {}, h("td", {}, (b.ratio * 100).toFixed(1) + "%"),
+        h("td", {class: b.bounce == null ? "" : b.bounce >= 30 ? "up" : "down"}, b.bounce == null ? "樣本不足" : b.bounce + "%"),
+        h("td", {class: "meta"}, "n=" + b.n)));
+    });
+    c4.appendChild(h("div", {class: "wrap"}, bt));
   }
   if (on("tech")) { box.appendChild(c4); box.appendChild(c3); }
   if (on("opt")) box.appendChild(typeof c5 !== "undefined" && c5 ? c5 : h("p", {class: "note"}, "今天沒有選擇權策略建議。"));
