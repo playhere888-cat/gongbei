@@ -518,6 +518,8 @@ body{font:14.5px/1.55 -apple-system,system-ui,"Noto Sans TC",sans-serif;letter-s
 .disclaimer{max-width:960px;margin:0 auto;padding:18px 20px calc(96px + env(safe-area-inset-bottom));color:var(--mute);font-size:11.5px;line-height:1.75;border-top:1px solid var(--line)}
 .disclaimer b{color:var(--fg);font-size:12px;letter-spacing:.05em}
 .disclaimer p{margin:4px 0}
+
+.tbl.picks th,.tbl.picks td{padding:4px 4px}.tbl.picks .tag{margin-top:1px;line-height:1.35}
 </style>
 </head>
 <body>
@@ -1994,6 +1996,7 @@ function renderOutlook() {
       h("td", {class: s[0] === "^VIX" ? olCls(-u.chg5) : olCls(u.chg5)}, olPct(u.chg5))));
   });
   c2.appendChild(h("div", {class: "wrap"}, t));
+  var sox = soxChart((O.us || {})["^SOX"] && O.us["^SOX"].series); if (sox) c2.appendChild(sox);
   if (O.night_chg != null) c2.appendChild(h("p", {class: "note"}, "台指夜盤 " + olPct(O.night_chg) + "（夜盤收盤後更新）"));
   c2.appendChild(h("p", {class: "note"}, "近兩年統計：費半單日跌逾 2% 時，台股隔日平均 −1.55%、81% 收跌；S&P 跌逾 2% 時平均 −2.82%。"));
   if (on("sum")) box.appendChild(c2);
@@ -2870,7 +2873,7 @@ function renderPicks() {
   var box = h("section", {});
   box.appendChild(h("h2", {class: "ptitle"}, "今日當沖候選"));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["sig", "📊 訊號績效"], ["on", "🌙 隔日沖"], ["rv", "檢討・績效"]]);
+  var on = subNav("picks", box, [["c", "今日候選"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["rv", "檢討・績效"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
@@ -2980,6 +2983,38 @@ function cumChart(groups) {
   d.innerHTML = "<h4>累積報酬曲線（每筆報酬直接加總，扣成本）</h4>" + svg + '<p class="note">' + legend + "</p>";
   return d;
 }
+
+function sigRowsBox(date) {
+  var rows = (SIG && SIG.rows || []).filter(function (r) { return !date || r.date === date; }).slice(-40).reverse();
+  if (!rows.length) return null;
+  var lab = {flow: "大單打入", pick: "盤中選股", streak: "大單連買/連賣"};
+  var box = h("div", {}, h("h4", {}, date ? "當日盤中訊號（點個股看畫面）" : "最近訊號（點個股看畫面）"));
+  rows.forEach(function (r) {
+    box.appendChild(h("div", {class: "srow", style: "padding:7px 12px;margin:4px 0", onclick: function () { if (BY_CODE[r.code]) openDetail(r.code, r.side); }},
+      h("div", {class: "sl"}, h("div", {}, h("b", {}, r.code), " " + (r.name || "")),
+        h("div", {class: "tag"}, md(r.date) + " " + (r.t || "").slice(0, 5) + "・" + (lab[r.kind] || r.kind) + "・" + (r.side === "short" ? "空" : "多"))),
+      h("div", {class: "sr"}, h("b", {class: cls(r.ret)}, fp(r.ret)))));
+  });
+  return box;
+}
+
+function soxChart(series) {
+  if (!series || series.length < 2) return null;
+  var W = 640, H = 150, pad = 30;
+  var lo = Math.min.apply(null, series), hi = Math.max.apply(null, series);
+  var X = function (i) { return pad + i / (series.length - 1) * (W - pad * 2); };
+  var Y = function (v) { return H - 22 - (v - lo) / ((hi - lo) || 1) * (H - 44); };
+  var last = series[series.length - 1], first = series[0];
+  var col = last >= first ? "var(--up)" : "var(--down)";
+  var pts = series.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); }).join(" ");
+  var d = h("div", {});
+  d.innerHTML = "<h4>費半近 " + series.length + " 日</h4>" +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart" role="img" aria-label="費城半導體指數走勢">' +
+    '<polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2"/>' +
+    '<text x="2" y="' + (Y(hi) + 4) + '" font-size="11" fill="var(--mute)">' + Math.round(hi) + "</text>" +
+    '<text x="2" y="' + (Y(lo) + 4) + '" font-size="11" fill="var(--mute)">' + Math.round(lo) + "</text></svg>";
+  return d;
+}
 function sigBox(open) {
   if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");
   var cell = function (x) {
@@ -2999,7 +3034,7 @@ function sigBox(open) {
     });
   }
   var inner = h("div", {style: "padding:4px 12px 10px"}, open ? h("p", {class: "note"}, "所有訊號的歷史績效公開統計，自動累積、扣成本後計算。績效不好也會照實顯示——這是本站和報明牌最大的不同。") : null,
-    open ? cumChart(SIG.groups) : null, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
+    open ? cumChart(SIG.groups) : null, open ? sigRowsBox(null) : null, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
       h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。"));
   if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")), inner);
@@ -3091,6 +3126,7 @@ function reviewBox() {
     box.appendChild(h("p", {}, "近 " + days.length + " 個交易日累計：", h("b", {class: rvCls(tot)}, money(tot) + " 元"),
       "，共 " + tr + " 筆，勝率 " + (tr ? Math.round(win / tr * 100) + "%" : "—")));
   }
+  var sb = sigRowsBox(D.date); if (sb) box.appendChild(sb);
   var ob = optBox();
   if (ob) box.appendChild(ob);
   var c = REVIEW.cost || {};

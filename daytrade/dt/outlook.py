@@ -65,6 +65,8 @@ def fetch_us(run, cfg):
                 out[ssym] = {"name": name, "date": d, "close": c,
                              "chg": round((c / p - 1) * 100, 2),
                              "chg5": round((c / c5 - 1) * 100, 2) if c5 else None}
+                if ssym == "^SOX":   # 費半近 60 日收盤（總覽線圖用）
+                    out[ssym]["series"] = [round(v, 1) for _, v in rows[-60:]]
             except Exception as ex:  # noqa: BLE001 單檔失敗不擋整份預估
                 st.warn(f"{name} 抓取失敗：{ex}")
         if not out:

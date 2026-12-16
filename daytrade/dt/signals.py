@@ -43,7 +43,8 @@ def collect(days=60):
     for d in fdays[-days:]:
         for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
             if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak"):
-                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": e["ret"]})
+                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": e["ret"],
+                             "code": e.get("code"), "name": e.get("name")})
     rdays = sorted(f[:-5] for f in (os.listdir(REVIEW_DIR) if os.path.isdir(REVIEW_DIR) else []) if f.endswith(".json"))
     for d in rdays[-days:]:
         r = _load(os.path.join(REVIEW_DIR, d + ".json")) or {}
@@ -59,7 +60,8 @@ def collect(days=60):
         for x in (_load(os.path.join(ON_DIR, d + ".json")) or {}).get("rows") or []:
             ret = x.get(EXIT.get(x.get("k"), "ro"))   # 依建議出場（急跌翻紅是隔日收盤出）
             if ret is not None:
-                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": ret})
+                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": ret,
+                             "code": x.get("code") or x.get("symbol"), "name": x.get("name")})
     return rows
 
 
@@ -82,6 +84,7 @@ def build(out_dir="docs", days=60, recent=20):
             if kind in ("flow", "pick", "streak"):
                 g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
             out["groups"].append(g)
+    out["rows"] = sorted((r for r in rows if r.get("code")), key=lambda r: (r["date"], r["t"]))[-300:]
     os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)
     with open(os.path.join(out_dir, "data", "signals.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
