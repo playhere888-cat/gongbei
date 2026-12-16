@@ -22,6 +22,8 @@ jobs:
           python-version: "3.12"
       - name: Night futures monitor
         working-directory: daytrade
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}   # 只用來推夜盤避險提示（美股開盤後一次）
         # 每 2 分鐘把即時檔（live_events.json，含台指期夜盤分K）推上去，網站夜盤即時更新
         run: |
           python run.py futnight &

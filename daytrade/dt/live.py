@@ -782,8 +782,10 @@ def write_events(mon, day, ts=None):
     try:
         os.makedirs(os.path.dirname(EVENTS_PATH), exist_ok=True)
         with open(EVENTS_PATH, "w", encoding="utf-8") as f:
-            json.dump({"date": day, "events": mon.events, "quotes": mon.quotes,
-                       "index": mon.index_block(ts or time.time())}, f, ensure_ascii=False, separators=(",", ":"))
+            doc = {"date": day, "events": mon.events, "quotes": mon.quotes, "index": mon.index_block(ts or time.time())}
+            if getattr(mon, "hedge", None):
+                doc["hedge"] = mon.hedge   # 夜盤避險提示（網站隔日沖卡片顯示）
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass
 
@@ -935,7 +937,7 @@ def refresh_close_index(mon, day, mis=None):
 
 
 def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=None):
-    """夜盤即時監控：15:00～05:00 每 30 秒抓台指期夜盤，寫即時檔供網站更新（不發 Discord）。"""
+    """夜盤即時監控：15:00～05:00 每 30 秒抓台指期夜盤，寫即時檔供網站更新；美股開盤後推一次隔日沖夜盤避險提示。"""
     run = Run("futnight")
     now = now_fn()
     # GitHub 單一 job 最長 6 小時，超過會被強制取消（顯示 cancelled、最後的提交也不會跑）：自己在 5 小時 45 分收尾，下一段接力
@@ -965,8 +967,11 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     if ticks:
         mon.fut_ticks, mon._fut_vol = ticks, vol
         run.note(f"已接續夜盤分K {len(ticks)} 根")
-    stats = {"polls": 0, "fail": 0}
+    stats = {"polls": 0, "fail": 0, "sent": 0, "dc_skipped": 0, "dc_fail": 0}
     day = now.strftime("%Y-%m-%d")
+    hedge_at, hedge_doc = _hedge_setup(cfg, now, keep_day, mon)
+    if hedge_at:
+        run.note(f"夜盤避險提示預定 {hedge_at.strftime('%H:%M')}（美股開盤後 10 分鐘）")
     if hard_stop < end:
         run.note(f"本段最多跑到 {hard_stop.strftime('%H:%M')}（之後由下一段接力）")
         end = hard_stop
@@ -978,6 +983,9 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
             mon.feed_fut(q, t0.timestamp())
             if q.get("date") and len(q["date"]) == 8 and not keep_day:
                 day = f"{q['date'][:4]}-{q['date'][4:6]}-{q['date'][6:]}"
+            if hedge_at and t0 >= hedge_at:
+                hedge_at = None   # 每晚一次
+                _hedge_send(cfg, hedge_doc, q, mon, stats, run, t0)
             write_events(mon, keep_day or day, t0.timestamp())
         else:
             stats["fail"] += 1
@@ -985,6 +993,45 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     write_events(mon, keep_day or day, now_fn().timestamp())
     run.note(f"夜盤監控結束：成功 {stats['polls']} 次、失敗 {stats['fail']} 次、分K {len(mon.fut_ticks)} 根")
     return _finish_run(run)
+
+
+def _hedge_setup(cfg, now, keep_day, mon):
+    """夜盤避險提示：當晚要不要發、幾點發。回傳 (時間, 隔日沖名單)；不用發回 (None, None)。
+    時間＝美股開盤（紐約 09:30）後 10 分鐘換成台北時間（冬令約 22:40、夏令約 21:40），3 小時內有效。"""
+    from zoneinfo import ZoneInfo
+    from . import overnight
+    oc = cfg.get("overnight") or {}
+    if not oc.get("hedge", True):
+        return None, None
+    d = keep_day or (now - timedelta(hours=5)).date().isoformat()
+    try:
+        with open(os.path.join(overnight.DIR, f"{d}.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return None, None
+    if not doc.get("rows") or (getattr(mon, "hedge", None) or {}).get("date") == d:
+        return None, None   # 名單空白、或這晚已經發過（下一段接力時不重發）
+    base = (now - timedelta(hours=5)).date()
+    ny = datetime(base.year, base.month, base.day, 9, 40, tzinfo=ZoneInfo("America/New_York")).astimezone(TZ)
+    if ny.date() < base or ny < now - timedelta(hours=3):
+        return None, None
+    return ny, doc
+
+
+def _hedge_send(cfg, doc, q, mon, stats, run, t0):
+    from . import overnight
+    try:
+        live = overnight.fetch_us_live(cfg)
+        plan = overnight.hedge_plan(doc, q, live, capital=(cfg.get("overnight") or {}).get("capital", 1_000_000))
+    except Exception as ex:  # noqa: BLE001
+        run.note(f"夜盤避險提示失敗：{ex!r}"[:200])
+        return
+    if not plan:
+        return
+    mon.hedge = {"date": doc["date"], "at": t0.strftime("%H:%M"), "need": plan["need"], "side": plan["side"],
+                 "lots": plan["lots"], "text": plan["text"]}
+    sent = dc_send(plan["text"], stats)
+    run.note(f"夜盤避險提示（{'已推播' if sent else '未推播'}）：" + plan["text"].replace("\n", "｜")[:300])
 
 
 def _keep_day_session(mon, now):
@@ -1003,6 +1050,7 @@ def _keep_day_session(mon, now):
         return None
     mon.events = list(prev.get("events") or [])
     mon.quotes = dict(prev.get("quotes") or {})
+    mon.hedge = prev.get("hedge")
     ix = prev.get("index") or {}
     mon.index, mon.otc = ix.get("twse") or mon.index, ix.get("tpex") or mon.otc
     return d

@@ -1655,6 +1655,14 @@ function overnightBox() {
   var T = N.today, NM = N.names, BT = N.bt || {};
   var EX = {ro: "隔日開盤出", rc: "隔日收盤出"}, EXK = {lu: "ro", rev: "rc", ld: "ro", weak: "ro"};
   var c = ovCard("🌙 隔日沖觀察名單", md(T.date) + " 收盤後・" + (T.regime || "—"));
+  var LT = {green: "🟢", yellow: "🟡", red: "🔴"}, RK = T.risk;
+  if (RK) c.appendChild(h("details", {class: "small", style: "margin:4px 0 2px"},
+    h("summary", {}, h("b", {}, "隔夜風險 多" + (LT[RK.long] || "⚪") + " 空" + (LT[RK.short] || "⚪")), "：" + RK.advice),
+    h("div", {class: "meta"}, (RK.at ? RK.at + "・" : "") + (RK.notes || []).join("、"))));
+  var HG = LIVE && LIVE.hedge && LIVE.hedge.date === T.date ? LIVE.hedge : null;
+  if (HG) c.appendChild(h("details", {class: "small", style: "margin:2px 0"},
+    h("summary", {class: HG.need ? "warn" : "meta"}, "🌃 夜盤避險（" + HG.at + "）：" + (HG.need ? (HG.lots ? HG.side + "約 " + HG.lots + " 口微台指" : HG.side + "微台指避險") : "不需避險")),
+    h("div", {class: "meta", style: "white-space:pre-line"}, HG.text)));
   var empty = [];
   Object.keys(NM).forEach(function (k) {
     var rs = T.rows.filter(function (r) { return r.k === k; });
@@ -1709,7 +1717,10 @@ function overnightHowTo() {
     step("③ 隔天出場（照表操課，不凹單）", li(["強勢漲停、跌停放空、弱勢放空：08:30～09:00 掛「市價」（或跌停價賣出／漲停價回補），用開盤價成交出場。",
       "急跌翻紅：回測抱到收盤較好，13:25～13:30 收盤集合競價賣出；若開盤就跳空跌 3% 以上，開盤先出（保護性停損，未回測）。",
       "現股做多：T 日買、T+1 賣，資金 T+2 交割，買進當天就要有足額款項。"])),
-    step("④ 什麼時候不做", li(["名單空白、或盤後有重大利空／個股公告（法說、減資、處置）。",
+    step("④ 隔夜風險與夜盤避險", li(["名單推播時附「隔夜風險」燈號（美股期貨、VIX）：🔴 做多減半或不做、🟡 減量、🟢 照常；放空另有一顆燈（美股強時不放空）。",
+      "美股開盤後 10 分鐘（冬令約 22:40、夏令約 21:40）推「夜盤避險提示」：美股期貨或台指夜盤跌超過 0.5%，建議放空微台指（每 100 萬做多部位約 3 口；回測隔日沖對大盤跳空 beta≈1），隔天開盤出隔日沖時一起平倉。",
+      "口數依設定的部位金額（overnight.capital，預設 100 萬）計算，請依自己實際部位調整。"])),
+    step("⑤ 什麼時候不做", li(["名單空白、或盤後有重大利空／個股公告（法說、減資、處置）。",
       "放空：大盤已連 3 天反彈時系統不會列（反彈日放空回測賠 3% 以上）。",
       "連續 3 筆虧損先停手，看「📊 訊號績效」的實際紀錄再決定。"])),
     h("p", {class: "small meta"}, "成本：手續費 0.1425%×折扣（買賣各一次）＋證交稅 0.3%（隔日沖沒有當沖減半），回測用 0.4% 計；融券另有借券費／融券手續費約 0.08%。"));

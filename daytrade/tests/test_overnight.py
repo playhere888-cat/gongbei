@@ -89,3 +89,83 @@ def test_freeze_keeps_pushed_list(tmp_path, monkeypatch):
     s[-1]["quotes"]["1111"] = _q(101, 110, 99, 105, 100, 2500)   # 晚上正式資料不同：不再是漲停
     doc = overnight.record(s)
     assert doc["frozen"] and [r["k"] for r in doc["rows"]] == ["lu"]
+
+
+def _live(es, nq, vix, vixchg=0.0):
+    return {"ES=F": {"name": "S&P 期貨", "price": 6900, "prev": 6900, "chg": es},
+            "NQ=F": {"name": "那斯達克期貨", "price": 23000, "prev": 23000, "chg": nq},
+            "^VIX": {"name": "VIX", "price": vix, "prev": vix, "chg": vixchg}}
+
+
+def test_risk_light():
+    r = overnight.risk_light(_live(-1.0, -0.5, 20))
+    assert r["long"] == "red" and r["short"] == "green" and "做多隔日沖減半或不做" in r["advice"]
+    assert overnight.risk_light(_live(0.1, 0.2, 18))["long"] == "green"
+    assert overnight.risk_light(_live(0.1, 0.2, 26, 12))["long"] == "red"            # VIX 高又急升
+    assert overnight.risk_light(_live(0.1, 0.2, 18), {"^SPX": {"chg5": -5}})["long"] == "yellow"
+    assert overnight.risk_light(_live(1.0, 0.9, 16))["short"] == "red"              # 美股強：不放空
+    assert overnight.risk_light({})["long"] is None
+
+
+def test_hedge_plan():
+    doc = {"date": "2026-12-16", "rows": [{"side": "long"}, {"side": "long"}, {"side": "short"}]}
+    fut = {"last": 36000.0, "rate": -0.3}
+    p = overnight.hedge_plan(doc, fut, _live(-0.7, -0.4, 22), capital=1_000_000)
+    assert p["need"] and p["side"] == "放空" and p["lots"] == 3 and "3 口微台指" in p["text"]
+    p = overnight.hedge_plan(doc, {"last": 36000.0, "rate": 0.2}, _live(0.3, 0.1, 18))
+    assert not p["need"] and "不需避險" in p["text"]
+    p = overnight.hedge_plan({"date": "d", "rows": [{"side": "short"}]}, {"last": 36000.0, "rate": 0.8}, {})
+    assert p["need"] and p["side"] == "買進"
+    assert overnight.hedge_plan({"rows": []}, fut, {}) is None
+    assert overnight.hedge_plan(doc, None, {})["need"] is False                       # 都抓不到：不亂發
+
+
+def test_hedge_setup_time(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from dt import live
+    from dt.debug import TZ
+    monkeypatch.chdir(tmp_path)
+    os.makedirs(overnight.DIR)
+    with open(os.path.join(overnight.DIR, "2026-12-16.json"), "w", encoding="utf-8") as f:
+        json.dump({"date": "2026-12-16", "rows": [{"side": "long"}]}, f)
+    mon = live.Monitor({}, live.live_cfg({}))
+    at, doc = live._hedge_setup({}, datetime(2026, 12, 16, 21, 0, tzinfo=TZ), "2026-12-16", mon)
+    assert at.strftime("%H:%M") == "22:40" and doc["date"] == "2026-12-16"           # 冬令：紐約 09:40＝台北 22:40
+    with open(os.path.join(overnight.DIR, "2026-07-16.json"), "w", encoding="utf-8") as f:
+        json.dump({"date": "2026-07-16", "rows": [{"side": "long"}]}, f)
+    at, _ = live._hedge_setup({}, datetime(2026, 7, 16, 21, 0, tzinfo=TZ), "2026-07-16", mon)
+    assert at.strftime("%H:%M") == "21:40"                                           # 夏令
+    mon.hedge = {"date": "2026-12-16"}
+    assert live._hedge_setup({}, datetime(2026, 12, 16, 21, 0, tzinfo=TZ), "2026-12-16", mon) == (None, None)
+    assert live._hedge_setup({"overnight": {"hedge": False}}, datetime(2026, 12, 16, 21, 0, tzinfo=TZ), "2026-12-16",
+                             live.Monitor({}, live.live_cfg({}))) == (None, None)
+
+
+def test_notify_overnight_flow(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    import run as R
+    from dt.debug import TZ
+    monkeypatch.chdir(tmp_path)
+    os.makedirs(overnight.DIR)
+    with open(os.path.join(overnight.DIR, "2026-12-16.json"), "w", encoding="utf-8") as f:
+        json.dump({"date": "2026-12-16", "regime": "空頭趨勢", "m3": -2.0,
+                   "rows": [{"c": "1111", "n": "甲", "k": "lu", "side": "long", "close": 110.0, "chg": 10.0, "val": 3.0}]}, f)
+
+    class FakeDT(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 16, 13, 55, tzinfo=TZ)
+    monkeypatch.setattr(R, "datetime", FakeDT)
+    monkeypatch.setattr(overnight, "fetch_us_live", lambda cfg=None: _live(-1.0, -0.6, 24))
+    monkeypatch.setattr(R.web, "build_web", lambda run, cfg: None)
+    sent = []
+    monkeypatch.setattr(R.output, "send_discord", lambda run, text: sent.append(text) or True)
+    R.notify_overnight({}, "2026-12-16")
+    with open(os.path.join(overnight.DIR, "2026-12-16.json"), encoding="utf-8") as f:
+        doc = json.load(f)
+    assert doc["frozen"] and doc["risk"]["long"] == "red"
+    assert sent and "隔夜風險：做多 🔴" in sent[0]
+    R.notify_overnight({}, "2026-12-16")                                               # 同一天不重發
+    assert len(sent) == 1
