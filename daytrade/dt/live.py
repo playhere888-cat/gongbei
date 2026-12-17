@@ -1179,7 +1179,15 @@ def resolve_ex(T):
     return ex + ["tse_t00.tw", "otc_o00.tw"]   # 加權＋櫃買指數：大盤判斷＋網站即時顯示
 
 
-def dc_send(text, stats, alerts=False):
+def dc_send(text, stats, alerts=False, key=False):
+    """key=True：重點訊號（盤中選股、大單打入）另外推到精簡頻道 DISCORD_WEBHOOK_KEY（沒設就略過）。"""
+    if key and os.environ.get("DISCORD_WEBHOOK_KEY"):
+        try:
+            output.post_discord(text, username="重點訊號", url=os.environ["DISCORD_WEBHOOK_KEY"])
+            stats["key_sent"] = stats.get("key_sent", 0) + 1
+        except Exception as ex:  # noqa: BLE001
+            stats["dc_fail"] += 1
+            stats["last_dc_error"] = redact(repr(ex))[:200]
     _url = os.environ.get("DISCORD_WEBHOOK_ALERTS") if alerts else None
     if not _url and not os.environ.get("DISCORD_WEBHOOK_URL"):
         stats["dc_skipped"] += 1
@@ -1590,7 +1598,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["flows"] = stats.get("flows", 0) + len(flows)
                     text = ("💥 大單打入（盤中選股提示，未回測，只供參考）\n" + "\n".join(f[1] for f in flows[:lc["flow_max_lines"]])
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
-                    dc_send(text, stats)
+                    dc_send(text, stats, key=True)
                     print("🔔", text)
                 if stks:
                     stks.sort(key=lambda f: f[0])
@@ -1607,7 +1615,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     n = lc["pick_max_lines"]
                     text = ("📈 盤中選股訊號（剛創新高／破新低＋量比 ≥ 3＋主動買賣一面倒，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
                             + (f"\n…另 {len(ups) - n} 檔見網站" if len(ups) > n else ""))
-                    dc_send(text, stats)
+                    dc_send(text, stats, key=True)
                     print("🔔", text)
             write_events(mon, today.strftime("%Y-%m-%d"), ts)   # 每輪更新即時指數檔，網站輪詢讀取
         if (now_fn() - last_report).total_seconds() > lc["report_every_min"] * 60:
