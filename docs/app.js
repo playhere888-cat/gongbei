@@ -528,6 +528,8 @@ async function init() {
   var hs = (location.hash || "").replace("#", "");
   if (hs === "query" || hs === "disp" || hs === "search" || hs === "ov" || hs === "inst" || hs === "outlook") state.tab = hs;
   render();
+  openFromHash();
+  window.addEventListener("hashchange", openFromHash);
   startLivePoll();
   window.addEventListener("resize", function () { if (overlay) redrawChart(); });
 }
@@ -2877,6 +2879,15 @@ function runQuery() {
 // ---------- K線圖 ----------
 var overlay = null, CH = null;
 
+// 個股網址：#s=2330 直接打開那一檔（主畫面小工具、分享連結用）；資料裡沒有的代號就停在首頁
+function openFromHash() {
+  var m = /^#s=([0-9A-Za-z]{4,6})$/.exec(location.hash || "");
+  if (m && BY_CODE[m[1]]) openDetail(m[1]);
+}
+function clearStockHash() {
+  if (/^#s=/.test(location.hash || "")) try { history.replaceState(null, "", state.tab === "picks" ? location.pathname : "#" + state.tab); } catch (e) {}
+}
+
 function openDetail(code, side) {
   var s = BY_CODE[code];
   if (!s) return;
@@ -2903,7 +2914,7 @@ function buildOverlay() {
   var s = CH.s, p = s.p, m = s.m;
   overlay = h("div", {class: "overlay"});
   var top = h("div", {class: "top"},
-    h("button", {class: "btn", onclick: function () { overlay.remove(); overlay = null; document.body.style.overflow = ""; if (state.tab === "search") render(); }}, "← 返回"),
+    h("button", {class: "btn", onclick: function () { overlay.remove(); overlay = null; document.body.style.overflow = ""; clearStockHash(); if (state.tab === "search") render(); }}, "← 返回"),
     h("b", {}, p.code + " " + p.name), leaderBadge(p.code), h("span", {class: "tag"}, (p.sec || "") + " " + mktName(p.mkt)), lqSpan(p.code),
     CH.pick ? h("span", {class: "badge pick"}, (CH.side === "short" ? "今日做空候選 #" : "今日候選 #") + CH.pick.rank) : null,
     dispBadge(m), m.excluded ? h("span", {class: "badge"}, "排除名單：" + p.x.join("、")) : null,
