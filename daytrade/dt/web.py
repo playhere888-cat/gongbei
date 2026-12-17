@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import chips, disposal, orders, overnight, overview, review, swing, swingtrack
+from . import chips, disposal, orders, overnight, overview, review, swing, swingtrack, timemachine
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -37,6 +37,13 @@ def build_web(run, cfg, out_dir="docs"):
             die(st, f"快照只有 {len(ds)} 天，畫不出 K 線", "先執行 backfill（days 建議 130，60MA 需要至少 60 天）")
         latest = snaps[-1]
         picks = _load(os.path.join(out_dir, "picks.json"), {}).get("picks", [])
+        picks_tm = {}
+        for pk in picks:
+            closes = [x["quotes"][pk["symbol"]]["close"] for x in snaps if pk["symbol"] in x["quotes"]]
+            tm = timemachine.simulate(pk.get("entryPrice"), pk.get("stopPrice"), pk.get("targetPrice"),
+                                      timemachine.sigma_from_closes(closes))
+            if tm:
+                picks_tm[pk["symbol"]] = tm
         pick_codes = {p["symbol"] for p in picks}
         sectors = _load(os.path.join("data", "sectors.json"), {}).get("map", {})
         excl = _load(os.path.join("data", "exclusions.json"), {})
@@ -103,7 +110,7 @@ def build_web(run, cfg, out_dir="docs"):
             st.warn(f"波段推薦計算失敗：{ex!r}"[:300])
             sw = None
         c = cfg["criteria"]
-        doc = {"ov": ov, "swing": sw, "outlook": _load(os.path.join("data", "outlook.json"), None),
+        doc = {"ov": ov, "swing": sw, "picksTm": picks_tm, "outlook": _load(os.path.join("data", "outlook.json"), None),
                "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "dataDate": latest["date"], "dates": ds,
                "universe_min_turnover": umin,
                "criteria": {k: c[k] for k in ("avg_days", "vol_ratio_min", "turnover_min", "amp5_min", "limit_down_pct", "max_picks")},
@@ -3026,6 +3033,7 @@ function renderPicks() {
           h("td", {}, x.rank), h("td", {class: "stk"}, h("b", {}, x.symbol), " " + x.name, dispBadge(s && s.m),
             (x.tags || []).indexOf("可能進處置") >= 0 && !(s && s.m && s.m.disp && s.m.disp.st) ? h("span", {class: "badge"}, "可能進處置") : null,
             h("div", {class: "tag"}, x.sector || ""), x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null, lqSpan(x.symbol),
+            (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag"}, "⌛ 時光機模擬一萬次：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先到停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
             x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
           h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {}, f2(x.riskReward)), h("td", {}, f2(x.volumeRatio))));
