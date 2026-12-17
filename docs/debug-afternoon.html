@@ -6,21 +6,21 @@ body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-s
 main{max-width:960px;margin:0 auto;padding:20px 14px 40px}table{width:100%;border-collapse:collapse;background:var(--c)}
 td{padding:6px 10px;border-bottom:1px solid #8883;vertical-align:top}tr.error td{background:#ff4d4f22}tr.warn td{background:#faad1422}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{color:#ff4d4f}.h{color:#2f9e44}.w{color:#d98e04}</style></head>
-<body><main><h1>除錯報告：afternoon</h1><p>2026-12-17 13:36:20（台灣時間）　✅4 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49984992080">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
-<h2>備註</h2><ul><li>交易日還停在 2026-12-16，收盤後改用今天 2026-12-17（只收今天日期的 MIS 報價）</li><li>MIS 取得 1653/1963 檔</li><li>2026-12-17 暫定快照已存：1653 檔（MIS 最終價，成交值為估算）</li><li>加權指數暫定收盤 38267.23 已寫入大盤預估</li></ul>
-<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>1351 ms</td><td><details ><summary>細節</summary><pre>{
+<body><main><h1>除錯報告：afternoon</h1><p>2026-12-17 14:18:52（台灣時間）　✅4 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49990847539">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
+<h2>備註</h2><ul><li>交易日還停在 2026-12-16，收盤後改用今天 2026-12-17（只收今天日期的 MIS 報價）</li><li>MIS 取得 1653/1963 檔</li><li>2026-12-17 暫定快照已存：1653 檔（MIS 最終價，成交值為估算）</li></ul>
+<table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>trading_date <b>(關鍵)</b></td><td>923 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;1533B application/json;charset=UTF-8&quot;,
  &quot;url&quot;: &quot;https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&amp;response=json&quot;,
  &quot;最近交易日&quot;: &quot;2026-12-16&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:us</td><td>8084 ms</td><td><details ><summary>細節</summary><pre>{
- &quot;http&quot;: &quot;2344B application/json;charset=utf-8&quot;,
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:us</td><td>8068 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;http&quot;: &quot;2345B application/json;charset=utf-8&quot;,
  &quot;檔數&quot;: 5
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:taiex</td><td>2816 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:taiex</td><td>2079 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;http&quot;: &quot;2317B application/json;charset=UTF-8&quot;,
  &quot;月份補抓&quot;: 2,
  &quot;交易日數&quot;: 497
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:txo</td><td>1675 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>outlook:txo</td><td>2691 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;txo解析&quot;: &quot;原始 3015 筆，月選 1718 筆（代號月份字母：A～L 買權、M～X 賣權）&quot;,
- &quot;txo&quot;: &quot;ATM 38,300 跨式 3350 點，隱含波動 8.8%，到期 2027-01-20（34 天）&quot;
+ &quot;txo&quot;: &quot;ATM 38,300 跨式 3300 點，隱含波動 8.6%，到期 2027-01-20（34 天）&quot;
 }</pre></details></td></tr></table>
 <p><a href="debug.html">所有除錯報告</a>　<a href="index.html">候選頁</a></p></main></body></html>

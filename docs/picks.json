@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-18",
- "generatedAt": "2026-12-17T13:41:54+08:00",
+ "generatedAt": "2026-12-17T14:29:35+08:00",
  "reason": null,
  "warnings": [
   "法人資料未取得，法人加分停用"
@@ -587,6 +587,14 @@
     "name": "雙鴻",
     "market": "TPEX",
     "prevClose": 863.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "3374",
+    "name": "精材",
+    "market": "TPEX",
+    "prevClose": 279.0,
     "canShort": true,
     "prevLimitUp": true
    },
