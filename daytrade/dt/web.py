@@ -1215,13 +1215,13 @@ function applyLiveQuotes(qs) {
   document.querySelectorAll("[data-lq]").forEach(function (el) {
     var q = qs[el.getAttribute("data-lq")];
     if (!q || q.p == null) return;
-    el.textContent = "即時 " + q.p + " " + (q.chg > 0 ? "+" : "") + q.chg + "%";
+    el.textContent = "即時 " + f2(q.p) + " " + (q.chg > 0 ? "+" : "") + f2(q.chg) + "%";
     el.className = "lq " + (q.chg > 0 ? "up" : q.chg < 0 ? "down" : "");
   });
   document.querySelectorAll("[data-lp]").forEach(function (el) {
     var q = qs[el.getAttribute("data-lp")];
     if (!q || q.p == null) return;
-    el.textContent = q.p; el.className = q.chg > 0 ? "up" : q.chg < 0 ? "down" : "";
+    el.textContent = f2(q.p); el.className = q.chg > 0 ? "up" : q.chg < 0 ? "down" : "";
   });
   document.querySelectorAll("[data-lc]").forEach(function (el) {
     var q = qs[el.getAttribute("data-lc")];
@@ -3152,7 +3152,7 @@ function paperBox() {
   });
   return h("div", {class: "card"},
     h("div", {class: "ctitle"}, "🧪 模擬交易帳戶（紙上驗證）"),
-    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・照候選訊號每檔 1 張・含成本・自 2026-12-09 起"),
+    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・照候選訊號每筆固定風險 1%・含成本・自 2026-12-09 起"),
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
