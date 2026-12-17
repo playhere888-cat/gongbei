@@ -9,7 +9,7 @@ import os
 from datetime import datetime
 
 from . import store
-from . import chips, disposal, orders, overnight, overview, review, swing, swingtrack, timemachine
+from . import chips, disposal, orders, overnight, overview, paper, review, swing, swingtrack, timemachine
 from .extra import load_extra
 from .debug import TZ, die
 from .screen import LONG_DEFAULT, short_cfg
@@ -110,7 +110,7 @@ def build_web(run, cfg, out_dir="docs"):
             st.warn(f"波段推薦計算失敗：{ex!r}"[:300])
             sw = None
         c = cfg["criteria"]
-        doc = {"ov": ov, "swing": sw, "picksTm": picks_tm, "outlook": _load(os.path.join("data", "outlook.json"), None),
+        doc = {"ov": ov, "swing": sw, "picksTm": picks_tm, "paper": paper.build(), "outlook": _load(os.path.join("data", "outlook.json"), None),
                "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "dataDate": latest["date"], "dates": ds,
                "universe_min_turnover": umin,
                "criteria": {k: c[k] for k in ("avg_days", "vol_ratio_min", "turnover_min", "amp5_min", "limit_down_pct", "max_picks")},
@@ -3002,7 +3002,7 @@ function renderPicks() {
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
   var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["rv", "檢討・績效"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
-  if (on("sig")) { box.appendChild(sigBox(true)); return box; }
+  if (on("sig")) { box.appendChild(paperBox(), sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
   if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
@@ -3142,6 +3142,21 @@ function soxChart(series) {
     '<text x="2" y="' + (Y(hi) + 4) + '" font-size="11" fill="var(--mute)">' + Math.round(hi) + "</text>" +
     '<text x="2" y="' + (Y(lo) + 4) + '" font-size="11" fill="var(--mute)">' + Math.round(lo) + "</text></svg>";
   return d;
+}
+function paperBox() {
+  var P = MARKET.paper; if (!P) return document.createTextNode("");
+  var rows = (P.recent || []).map(function (t) {
+    return h("tr", {onclick: function () { openStock(t.code); }},
+      h("td", {}, t.date.slice(5)), h("td", {}, t.code + " " + t.name),
+      h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
+  });
+  return h("div", {class: "card"},
+    h("div", {class: "ctitle"}, "🧪 模擬交易帳戶（紙上驗證）"),
+    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・照候選訊號每檔 1 張・含成本・自 2026-12-09 起"),
+    h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
+      h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
+    h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
+    h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows));
 }
 function sigBox(open) {
   if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");
