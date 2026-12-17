@@ -572,7 +572,7 @@ table.tbl,table.irk{font-size:15.5px}
 
 .lvrow{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:6px 0;background:var(--bg);border-radius:10px;font-size:16px}.lvrow.scen{font-size:15px}.lvlab{font-weight:700}.lvnum{font-size:19px}
 </style>
-</head>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
 <div id="app">載入中…</div>
 <footer class="disclaimer">
