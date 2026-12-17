@@ -201,16 +201,16 @@ class Monitor:
         val = (q["v"] - prev["v"]) * 1000 * z
         avg = info.get("avgVal")
         thr = min(lc["flow_max"], max(lc["flow_min"], avg * lc["flow_ratio"])) if avg else lc["big_value"]
-        side = self._side(z, {"ba": prev["ba"], "bb": prev["bb"], "z": prev["z"]}) if val >= thr * dt / 60 else 0
+        # 累計制（2026-12-17）：每輪至少達門檻 4 成才計入，3 輪同方向累計達原門檻才通知；中性輪不歸零
+        side = self._side(z, {"ba": prev["ba"], "bb": prev["bb"], "z": prev["z"]}) if val >= thr * 0.4 * dt / 60 else 0
         st = u.setdefault("stk", {"side": 0, "n": 0, "val": 0.0, "sent": 0})
         if side and side == st["side"]:
             st["n"], st["val"] = st["n"] + 1, st["val"] + val
         elif side:
             st.update(side=side, n=1, val=val, sent=0)
         else:
-            st.update(side=0, n=0, val=0.0, sent=0)
-            return None
-        if st["n"] not in (lc["streak_n"], lc["streak_again"]) or st["sent"] >= st["n"]:
+            return None   # 中性/量不足：保留既有連續狀態，不歸零
+        if st["val"] < thr or st["n"] not in (lc["streak_n"], lc["streak_again"]) or st["sent"] >= st["n"]:
             return None
         if st["n"] == lc["streak_n"] and (now_ts - u.get("stk_last", -1e9) < lc["streak_cooldown_sec"]
                                           or u.get("stk_cnt", 0) >= lc["streak_max_per_code"]):
