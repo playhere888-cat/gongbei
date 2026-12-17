@@ -515,7 +515,7 @@ class TFlowRun(unittest.TestCase):
         mis = FakeMis(clock, script)
         sent = []
         orig, orig_ev, orig_fut = live.dc_send, live.EVENTS_PATH, live.fetch_fut_quote
-        live.dc_send = lambda text, stats: sent.append(text)
+        live.dc_send = lambda text, stats, **kw: sent.append(text)
         live.fetch_fut_quote = lambda cfg, sess="day": None
         live.EVENTS_PATH = os.path.join(self.d, "docs", "data", "live_events.json")
         try:
