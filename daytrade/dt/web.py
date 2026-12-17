@@ -2792,6 +2792,7 @@ function swingBox() {
   var S = MARKET.swing;
   if (!S || !S.groups || !S.groups.length) return null;
   var box = h("div", {});
+  box.appendChild(h("p", {class: "note"}, "⚠️ 2027 情境：資本支出調降、AI 零組件砍單、算力供給過剩——AI 波段部位嚴格停損、不追高 PE；相對受惠看 AI 應用/邊緣運算等非資本支出族群。"));
   box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 10% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
   var table = function (gs) {
     var d = h("div", {});
