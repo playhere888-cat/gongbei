@@ -6,45 +6,78 @@ body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-s
 main{max-width:960px;margin:0 auto;padding:20px 14px 40px}table{width:100%;border-collapse:collapse;background:var(--c)}
 td{padding:6px 10px;border-bottom:1px solid #8883;vertical-align:top}tr.error td{background:#ff4d4f22}tr.warn td{background:#faad1422}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px;margin:4px 0}.err{color:#ff4d4f}.h{color:#2f9e44}.w{color:#d98e04}</style></head>
-<body><main><h1>除錯報告：optimize</h1><p>2026-12-16 22:34:10（台灣時間）　✅3 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/49819661646">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
-<h2>備註</h2><ul><li>做多：沒有比現行好 0.1 個百分點以上、而且每年都不差的單一參數調整；維持現行（現行平均每筆 -0.50%）</li></ul>
+<body><main><h1>除錯報告：optimize</h1><p>2026-12-17 22:40:20（台灣時間）　✅3 ⚠️0 ❌0</p><p>原始回應與完整 log：<a href="https://github.com/playhere888-cat/gongbei/actions/runs/50075137028">GitHub Actions 這次執行（Artifacts 內有 debug-raw）</a></p>
+<h2>備註</h2><ul><li>做多：建議 criteria.max_picks 改成 5：平均每筆 -0.64% → -0.50%，每年都不比現行差（但仍是負的，只能少虧，不建議當正式策略）</li><li>做空：沒有比現行好 0.1 個百分點以上、而且每年都不差的單一參數調整；維持現行（現行平均每筆 -0.68%）</li></ul>
 <table><tr><td></td><td>步驟</td><td>耗時</td><td>內容</td></tr><tr class='ok'><td>✅</td><td>sectors</td><td>0 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;來源&quot;: &quot;快取（7 天內）&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>backtest</td><td>596240 ms</td><td><details ><summary>細節</summary><pre>{
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>backtest</td><td>989616 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;做多現行&quot;: {
-  &quot;n&quot;: 549,
-  &quot;avg&quot;: -0.499,
-  &quot;win&quot;: 36,
+  &quot;n&quot;: 837,
+  &quot;avg&quot;: -0.635,
+  &quot;win&quot;: 34,
   &quot;years&quot;: {
    &quot;2023&quot;: {
-    &quot;n&quot;: 23,
-    &quot;avg&quot;: -0.41,
-    &quot;win&quot;: 43
+    &quot;n&quot;: 29,
+    &quot;avg&quot;: -0.487,
+    &quot;win&quot;: 41
    },
    &quot;2024&quot;: {
-    &quot;n&quot;: 186,
-    &quot;avg&quot;: -0.834,
-    &quot;win&quot;: 34
+    &quot;n&quot;: 303,
+    &quot;avg&quot;: -0.987,
+    &quot;win&quot;: 29
    },
    &quot;2025&quot;: {
-    &quot;n&quot;: 170,
-    &quot;avg&quot;: -0.575,
+    &quot;n&quot;: 265,
+    &quot;avg&quot;: -0.647,
     &quot;win&quot;: 34
    },
    &quot;2026&quot;: {
-    &quot;n&quot;: 170,
-    &quot;avg&quot;: -0.069,
-    &quot;win&quot;: 41
+    &quot;n&quot;: 240,
+    &quot;avg&quot;: -0.195,
+    &quot;win&quot;: 40
    }
   },
   &quot;recent&quot;: {
-   &quot;n&quot;: 43,
-   &quot;avg&quot;: 0.232,
-   &quot;win&quot;: 42
+   &quot;n&quot;: 57,
+   &quot;avg&quot;: 0.213,
+   &quot;win&quot;: 40
   }
  },
- &quot;做多結論&quot;: &quot;沒有比現行好 0.1 個百分點以上、而且每年都不差的單一參數調整；維持現行（現行平均每筆 -0.50%）&quot;
-}</pre></details></td></tr><tr class='ok'><td>✅</td><td>discord</td><td>262 ms</td><td><details ><summary>細節</summary><pre>{
+ &quot;做多結論&quot;: &quot;建議 criteria.max_picks 改成 5：平均每筆 -0.64% → -0.50%，每年都不比現行差（但仍是負的，只能少虧，不建議當正式策略）&quot;,
+ &quot;做空現行&quot;: {
+  &quot;n&quot;: 1636,
+  &quot;avg&quot;: -0.678,
+  &quot;win&quot;: 30,
+  &quot;years&quot;: {
+   &quot;2023&quot;: {
+    &quot;n&quot;: 63,
+    &quot;avg&quot;: -0.579,
+    &quot;win&quot;: 30
+   },
+   &quot;2024&quot;: {
+    &quot;n&quot;: 573,
+    &quot;avg&quot;: -0.742,
+    &quot;win&quot;: 28
+   },
+   &quot;2025&quot;: {
+    &quot;n&quot;: 514,
+    &quot;avg&quot;: -0.645,
+    &quot;win&quot;: 30
+   },
+   &quot;2026&quot;: {
+    &quot;n&quot;: 486,
+    &quot;avg&quot;: -0.651,
+    &quot;win&quot;: 32
+   }
+  },
+  &quot;recent&quot;: {
+   &quot;n&quot;: 119,
+   &quot;avg&quot;: -0.665,
+   &quot;win&quot;: 37
+  }
+ },
+ &quot;做空結論&quot;: &quot;沒有比現行好 0.1 個百分點以上、而且每年都不差的單一參數調整；維持現行（現行平均每筆 -0.68%）&quot;
+}</pre></details></td></tr><tr class='ok'><td>✅</td><td>discord</td><td>347 ms</td><td><details ><summary>細節</summary><pre>{
  &quot;結果&quot;: &quot;已送出&quot;
 }</pre></details></td></tr></table>
 <p><a href="debug.html">所有除錯報告</a>　<a href="index.html">候選頁</a></p></main></body></html>
