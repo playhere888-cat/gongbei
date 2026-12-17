@@ -26,6 +26,15 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}   # 只用來推夜盤避險提示（美股開盤後一次）
         # 每 2 分鐘把即時檔（live_events.json，含台指期夜盤分K）推上去，網站夜盤即時更新
         run: |
+          set +e   # 推送失敗只跳警告，不能中止整段夜盤監控（12/16 曾因推送撞車讓監控提早結束）
+          push_events() {   # main 常被其他排程同時更新，撞車就重拉再推，最多 3 次
+            for n in 1 2 3; do
+              git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main && return 0
+              git rebase --abort 2>/dev/null
+              sleep $((n * 5))
+            done
+            return 1
+          }
           python run.py futnight &
           pid=$!
           git config user.name "dt-bot"
@@ -36,13 +45,16 @@ jobs:
             if [ -f ../docs/data/live_events.json ]; then
               git add ../docs/data/live_events.json
               if ! git diff --cached --quiet; then
-                git commit -q -m "dt night events" && \
-                  (git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main) || \
-                  { git rebase --abort 2>/dev/null; echo "::warning::夜盤即時檔推送失敗，下一輪再推"; }
+                git commit -q -m "dt night events" || true
+                push_events || echo "::warning::夜盤即時檔推送失敗（main 剛好被其他排程更新），下一輪再推"
               fi
             fi
           done
-          wait $pid
+          git rebase --abort 2>/dev/null
+          wait $pid   # 步驟結果以夜盤監控程式本身為準
+          rc=$?
+          echo "futnight 結束碼：$rc"
+          exit $rc
       - name: Upload debug artifacts
         if: always()
         uses: actions/upload-artifact@v4
