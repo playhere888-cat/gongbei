@@ -2397,7 +2397,7 @@ function renderPicks() {
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
-  if (on("rv")) { var merged = h("div", {class: "card"}); var pb = paperBox(); pb.className = ""; var rb = reviewBox(); rb.className = ""; merged.appendChild(pb); merged.appendChild(h("hr", {style: "border:none;border-top:1px solid var(--line,#ddd);margin:14px 0"})); merged.appendChild(rb); box.appendChild(merged); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
+  if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -2616,6 +2616,18 @@ function reviewBox() {
     return h("button", {class: "chip btn" + (i === sel ? " on" : ""), onclick: function () {
       try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(); }},
       d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls(d.sum.net)}, money(d.sum.net))); })));
+  var P = MARKET.paper;
+  if (P) {
+    box.appendChild(h("div", {class: "tag"}, "🧪 模擬帳戶 NT$" + P.equity.toLocaleString() + "（" + (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "・" + fp(P.retPct) + "）・" + P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"));
+    box.appendChild(h("details", {style: "margin:6px 0"}, h("summary", {}, "最近交易（點選展開）"),
+      h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")),
+        (P.recent || []).map(function (t) {
+          return h("tr", {onclick: function () { openStock(t.code); }},
+            h("td", {}, t.date.slice(5)), h("td", {}, t.code + " " + t.name),
+            h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
+        })),
+      (P.notes || []).map(function (n) { return h("div", {class: "tag"}, "備註 " + n.date + "　" + n.text); })));
+  }
   var pc = ((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === D.date; })[0];
   if (pc) box.appendChild(h("p", {class: "small"}, "🧪 模擬帳戶當日損益 ", h("b", {class: rvCls(pc.net)}, money(pc.net) + " 元"), "・權益 NT$" + pc.equity.toLocaleString()));
   var S = D.sum;
