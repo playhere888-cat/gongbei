@@ -1119,6 +1119,58 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     return _finish_run(run)
 
 
+KEY_MARKS = ("🎯", "🛑", "✅", "🚫")   # 進場／停損／目標／今天不做：也推到精簡頻道
+
+
+def prev_overnight(today):
+    """上一個交易日的隔日沖名單（今天要出場的部位）；沒有就回 None。"""
+    from . import overnight
+    try:
+        days = sorted(f[:10] for f in os.listdir(overnight.DIR) if f.endswith(".json") and f[:10] < today)
+        with open(os.path.join(overnight.DIR, days[-1] + ".json"), encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError, IndexError):
+        return None
+    return doc if doc.get("rows") else None
+
+
+def overnight_exit_text(doc, quotes, kind="ro", top=10):
+    """隔日沖出場通知。kind=ro：開盤出場（強勢漲停、放空類），用開盤價對昨收；rc：收盤出場（急跌翻紅），用現價。"""
+    rows = [r for r in doc.get("rows", []) if r.get("exit", "ro") == kind]
+    if not rows:
+        return None
+    out = []
+    for r in rows[:top]:
+        q = quotes.get(r["c"]) or {}
+        px = q.get("o") if kind == "ro" else q.get("p")
+        cl, short = r.get("close"), r.get("side") == "short"
+        if px and cl:
+            ret = (cl / px - 1) * 100 if short else (px / cl - 1) * 100
+            out.append(f"{'回補' if short else '賣出'} {r['c']} {r['n']} 昨收 {cl:g} → {'開' if kind == 'ro' else '現'} {px:g}（{ret:+.2f}%）")
+        else:
+            out.append(f"{'回補' if short else '賣出'} {r['c']} {r['n']} 昨收 {cl:g}（沒抓到報價，請看盤）")
+    head = (f"🌙 隔日沖出場（{doc['date'][5:].replace('-', '/')} 名單）：開盤出場" if kind == "ro"
+            else f"⏰ 隔日沖出場（{doc['date'][5:].replace('-', '/')} 急跌翻紅）：13:25～13:30 收盤出場")
+    return head + "\n" + "\n".join(out) + (f"\n…另 {len(rows) - top} 檔見網站" if len(rows) > top else "")
+
+
+def daytrade_exit_text(mon):
+    """13:20 當沖出場提醒：已到進場價、還沒停損也沒到目標（開盤跳空不追的不算）的候選。"""
+    rows = []
+    for code, t in mon.T.items():
+        if t.get("side") not in ("long", "short") or ("entry", code) not in mon.sent:
+            continue
+        if any((k, code) in mon.sent for k in ("gapskip", "stop", "tgt")):
+            continue
+        z = (mon.state.get(code) or {}).get("z") or (mon.quotes.get(code) or {}).get("p")
+        e, lo = t["entry"], t["side"] == "long"
+        r = ((z / e - 1) * 100 if lo else (e / z - 1) * 100) if z else None
+        rows.append(f"{'買' if lo else '空'} {code} {t['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
+    if not rows:
+        return None
+    return "⏰ 當沖部位出場：13:25～13:30 收盤集合競價" + ("賣出／回補" if any(r.startswith("空") for r in rows) else "賣出") + "\n" + "\n".join(rows)
+
+
 def _hedge_setup(cfg, now, keep_day, mon):
     """夜盤避險提示：當晚要不要發、幾點發。回傳 (時間, 隔日沖名單)；不用發回 (None, None)。
     時間＝美股開盤（紐約 09:30）後 10 分鐘換成台北時間（冬令約 22:40、夏令約 21:40），3 小時內有效。"""
@@ -1465,6 +1517,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             f"到 {lc['end']}。通知：接近進場／進場／停損／目標、漲跌幅 ±{'/'.join(map(str, lc['pct_steps']))}%、"
             f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:10～12:30 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
     last_report, quiet_polls, streak, alerted = now_fn(), 0, 0, False
+    on_prev, ex_sent = (prev_overnight(today.strftime("%Y-%m-%d")) if (cfg.get("overnight") or {}).get("exit_notify", True) else None), {}
     while now_fn() < end:
         t0 = now_fn()
         if t0 < opening:  # 09:00 前是試撮，價格不是成交價，不輪詢也不通知
@@ -1509,7 +1562,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 active = active or q["v"] > 0
                 for text in texts:
                     stats["alerts"] += 1
-                    dc_send(text, stats, alerts=("到價" in text))
+                    dc_send(text, stats, alerts=("到價" in text), key=text.startswith(KEY_MARKS))
                     print("🔔", text)
             for text in mon.rebound(ts):
                 stats["alerts"] += 1
@@ -1528,7 +1581,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new, late), stats)
+                    dc_send(GapWatch.text(new, late), stats, key=True)
                 elif gw.exhaust and gw.done and not gw.announced:
                     gw.announced = True
                     dc_send(gw.armed_text(), stats)
@@ -1542,7 +1595,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new), stats)
+                    dc_send(GapWatch.text(new), stats, key=True)
             if gw.picked and not gw.reminded and now_fn() >= hm("13:20", today):
                 gw.reminded = True
                 rows = []
@@ -1551,7 +1604,19 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     e = p.get("entry") or p["open"]
                     r = ((z / e - 1) * 100 if p["side"] == "long" else (e / z - 1) * 100) if z else None
                     rows.append(f"{'空' if p['side'] == 'short' else '買'} {p['symbol']} {p['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
-                dc_send("⏰ " + ("竭盡缺口" if gw.exhaust else "開盤跳空") + "做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats)
+                dc_send("⏰ " + ("竭盡缺口" if gw.exhaust else "開盤跳空") + "做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats, key=True)
+            if not ex_sent.get("on_ro") and on_prev and now_fn() >= opening + timedelta(seconds=180):   # 隔日沖：開盤後約 3 分鐘（全市場報價輪完一輪）發開盤出場
+                ex_sent["on_ro"] = True
+                text = overnight_exit_text(on_prev, mon.quotes, "ro")
+                if text:
+                    stats["alerts"] += 1
+                    dc_send(text, stats, key=True)
+            if not ex_sent.get("close") and now_fn() >= hm("13:20", today):   # 13:20 收盤出場提醒：當沖部位＋急跌翻紅隔日沖
+                ex_sent["close"] = True
+                for text in (daytrade_exit_text(mon), overnight_exit_text(on_prev, mon.quotes, "rc") if on_prev else None):
+                    if text:
+                        stats["alerts"] += 1
+                        dc_send(text, stats, key=True)
             if stats["polls"] % 2 == 1:   # 台指期約每 30 秒抓一次（網站即時圖用）
                 mon.feed_fut(fetch_fut_quote(cfg), ts)
             if stats["polls"] % 4 == 3:   # 到價提醒清單約每分鐘同步一次（盤中新增即生效）
@@ -1627,7 +1692,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["alerts"] += 1
                     text = ("🌙 隔日沖點位進場（收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
                             + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
-                    dc_send(text, stats)
+                    dc_send(text, stats, key=True)
                     print("🔔", text)
                 if stks:
                     stks.sort(key=lambda f: f[0])
