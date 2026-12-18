@@ -2994,7 +2994,7 @@ function renderPicks() {
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
-  if (on("rv")) { box.appendChild(paperBox()); box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
+  if (on("rv")) { var merged = h("div", {class: "card"}); var pb = paperBox(); pb.className = ""; var rb = reviewBox(); rb.className = ""; merged.appendChild(pb); merged.appendChild(h("hr", {style: "border:none;border-top:1px solid var(--line,#ddd);margin:14px 0"})); merged.appendChild(rb); box.appendChild(merged); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
