@@ -3238,7 +3238,9 @@ function reviewBox() {
       h("b", {class: rvCls(sm.net)}, money(sm.net) + " 元")) : null;
   };
   if (D.mode === 3) {
-    box.appendChild(h("p", {class: "small"}, "合計＝做多候選＋跳空做空：", sideLine("做多", D.sumLong), D.sumLong && D.sumLong.n && D.sumGapShort && D.sumGapShort.n ? "；" : "", sideLine(D.gapMode === "exhaust" ? "竭盡缺口做空" : "跳空做空", D.sumGapShort)));
+    var bd = ((MARKET.paper || {}).byDay || {})[D.date] || {};
+    var bdParts = Object.keys(bd).map(function (k) { return k + " " + bd[k].n + " 筆、勝率 " + Math.round(bd[k].win / bd[k].n * 100) + "%、" + money(bd[k].net) + " 元"; });
+    box.appendChild(h("p", {class: "small"}, "合計（模擬帳戶全部訊號）：" + (bdParts.length ? bdParts.join("；") : "這天無成交")));
     if (D.gapRefilled) box.appendChild(h("p", {class: "note"}, "這天的開盤跳空是事後依規則補算的（當天沒有推播）。"));
   } else box.appendChild(h("p", {class: "small"}, "合計＝做多＋做空。", sideLine("做多", D.sumLong), D.sumLong && D.sumLong.n && D.sumShort && D.sumShort.n ? "；" : "", sideLine("做空", D.sumShort)));
   if (D.shortsRefilled) box.appendChild(h("p", {class: "note"}, "這天的做空候選是事後依現行做空規則補算的（當天沒有推播），結果僅供參考。"));
