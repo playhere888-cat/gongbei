@@ -229,6 +229,25 @@ class Monitor:
         return (kind, f"{'🔥' if side > 0 else '🧊'}{phase}大單連{'買' if side > 0 else '賣'} {code} {name} {z:g}（{pct:+.1f}%）"
                       f"連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
 
+    def overnight_entry(self, q, now_ts):
+        """隔日沖點位進場通知：13:00 後接近收盤，強勢漲停/跌停且盤中曾打開（收盤買得到）→ 通知進場價。"""
+        code, z, y = q.get("code"), q.get("z"), q.get("y")
+        if not code or not z or not y or q.get("est"):
+            return None
+        if self._mins(now_ts) < 780:  # 13:00 後才通知（收盤進場）
+            return None
+        pct = (z - y) / y * 100
+        kind = None
+        if pct >= 9.4 and q.get("l") and q["l"] < z * 0.985:
+            kind = "強勢漲停・隔日沖進場"
+        elif pct <= -9.4 and q.get("h") and q["h"] > z * 1.015:
+            kind = "跌停放空・隔日沖進場"
+        if not kind or ("on_entry", code) in self.sent:
+            return None
+        self.sent.add(("on_entry", code))
+        self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
+        return f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出"
+
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
         每輪（約 1 分鐘）把成交量增量依上一輪最佳買賣價分成外盤（主動買）／內盤（主動賣）；
@@ -1567,7 +1586,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                 exch = resolve_ex(T)
                             dc_send(f"🔔 到價提醒已啟用：{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}", stats, alerts=True)
             if uni_chunks and stats["polls"] % 4 == 2:   # 全清單即時股價約每分鐘一輪＋大單打入掃描
-                flows, ups, stks = [], [], []
+                flows, ups, stks, ons = [], [], [], []
                 for chunk in uni_chunks:
                     try:
                         _raw, _arr = mis.fetch(chunk)
@@ -1582,6 +1601,9 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             f = mon.streak(_q, ts)
                             if f:
                                 stks.append(f)
+                            f = mon.overnight_entry(_q, ts)
+                            if f:
+                                ons.append(f)
                     except Exception:  # noqa: BLE001  單批失敗跳過，下一輪再抓
                         break
                 if flows:   # 一輪合併成一則，避免洗版
@@ -1590,6 +1612,10 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["flows"] = stats.get("flows", 0) + len(flows)
                     text = ("💥 大單打入（盤中選股提示，未回測，只供參考）\n" + "\n".join(f[1] for f in flows[:lc["flow_max_lines"]])
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
+                    dc_send(text, stats)
+                    print("🔔", text)
+                for text in ons:
+                    stats["alerts"] += 1
                     dc_send(text, stats)
                     print("🔔", text)
                 if stks:
