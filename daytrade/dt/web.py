@@ -3005,9 +3005,9 @@ function renderPicks() {
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
   var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["rv", "檢討・績效"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
-  if (on("sig")) { box.appendChild(paperBox(), sigBox(true)); return box; }
+  if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
-  if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
+  if (on("rv")) { box.appendChild(paperBox()); box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -3159,7 +3159,16 @@ function paperBox() {
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
-    h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows));
+    h("h4", {}, "每日損益"),
+    h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "當日損益"), h("th", {}, "權益")),
+      (P.curve || []).slice().reverse().map(function (c) {
+        return h("tr", {}, h("td", {}, c.date), h("td", {class: cls(c.net)}, (c.net > 0 ? "+" : "") + c.net.toLocaleString()),
+          h("td", {}, "NT$" + c.equity.toLocaleString()));
+      })),
+    h("h4", {}, "最近交易"),
+    h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows),
+    h("h4", {}, "備註（何時加了什麼、影響績效）"),
+    (P.notes || []).map(function (n) { return h("div", {class: "tag"}, n.date + "　" + n.text); }));
 }
 function sigBox(open) {
   if (!SIG || !(SIG.groups || []).length) return document.createTextNode("");

@@ -49,7 +49,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
         except Exception:
             continue
         day_net = 0
-        for kind in ("longs", "gapShorts"):
+        for kind in ("longs", "shorts", "gapShorts"):
             for t in d.get(kind) or []:
                 if t.get("result") in ("skip", None) or t.get("net") is None:
                     continue
@@ -60,7 +60,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
                 net = round(t["net"] * shares / 1000)
                 day_net += net
                 trades.append({"date": d["date"], "code": t["symbol"], "name": t.get("name", ""),
-                               "kind": "做多候選" if kind == "longs" else "竭盡缺口做空",
+                               "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
                                "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares})
         review_dates.add(d["date"])
         for e in flow_by_date.get(d["date"], []):
@@ -93,7 +93,13 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     for c in curve:
         peak = max(peak, c["equity"])
         max_dd = min(max_dd, (c["equity"] - peak) / peak * 100)
-    return {"capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
+    notes = [
+        {"date": "2026-12-17", "text": "模擬帳戶建立：做多候選＋竭盡缺口做空，每筆固定風險 1%"},
+        {"date": "2026-12-18", "text": "加入當沖訊號（盤中選股/大單打入/大單連買連賣，每筆名目 10 萬）"},
+        {"date": "2026-12-18", "text": "當沖停損上限 -3%、做空訊號倉位減半"},
+        {"date": "2026-12-18", "text": "加入隔日沖四類（強勢漲停/急跌翻紅/跌停放空/弱勢放空）與做空候選；歷史全部回補重算"},
+    ]
+    return {"notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
             "maxDD": round(max_dd, 2), "curve": curve, "recent": trades[-10:][::-1]}
