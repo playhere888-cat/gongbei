@@ -2994,7 +2994,7 @@ function renderPicks() {
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("sig")) { box.appendChild(sigBox(true)); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
-  if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(sigBox()); box.appendChild(rulesBox()); return box; }
+  if (on("rv")) { box.appendChild(reviewBox()); box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -3281,6 +3281,8 @@ function reviewBox() {
   box.appendChild(h("p", {class: "note"}, "以當日開高低收模擬：開盤不在候選的開盤區間不做；開盤已高於進場價視為跳空不追；盤中碰到進場價才算進場。盤中先後用日 K 推估（開盤靠近低點視為先走低再走高，反之先高後低），先碰停損就停損、先碰目標就停利，都沒碰到以收盤價出場。" +
     "跳空單以開盤價進場、收盤價出場。" +
     "成本含手續費 " + ((c.fee_rate || 0.001425) * 100).toFixed(4) + "%×" + (c.fee_discount || 0.6) + " 折（買賣各一次）＋當沖證交稅 " + ((c.tax_rate || 0.0015) * 100).toFixed(2) + "%，每檔 1 張。僅供檢討，不代表實際成交。"));
+  var sg = sigBox();
+  if (sg) { sg.className = ""; box.appendChild(h("hr", {style: "border:none;border-top:1px solid var(--line,#ddd);margin:14px 0"})); box.appendChild(sg); }
   return box;
 }
 
