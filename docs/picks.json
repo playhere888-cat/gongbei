@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-21",
- "generatedAt": "2026-12-18T13:45:28+08:00",
+ "generatedAt": "2026-12-18T14:22:06+08:00",
  "reason": null,
  "warnings": [
   "法人資料未取得，法人加分停用"
@@ -426,6 +426,14 @@
     "name": "麗臺",
     "market": "TWSE",
     "prevClose": 112.5,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "3147",
+    "name": "大綜",
+    "market": "TPEX",
+    "prevClose": 396.5,
     "canShort": true,
     "prevLimitUp": true
    },
