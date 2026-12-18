@@ -2549,12 +2549,6 @@ function paperBox() {
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
-    h("h4", {}, "每日損益"),
-    h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "當日損益"), h("th", {}, "權益")),
-      (P.curve || []).slice().reverse().map(function (c) {
-        return h("tr", {}, h("td", {}, c.date), h("td", {class: cls(c.net)}, (c.net > 0 ? "+" : "") + c.net.toLocaleString()),
-          h("td", {}, "NT$" + c.equity.toLocaleString()));
-      })),
     h("h4", {}, "最近交易"),
     h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows),
     h("h4", {}, "備註（何時加了什麼、影響績效）"),
@@ -2622,6 +2616,8 @@ function reviewBox() {
     return h("button", {class: "chip btn" + (i === sel ? " on" : ""), onclick: function () {
       try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(); }},
       d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls(d.sum.net)}, money(d.sum.net))); })));
+  var pc = ((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === D.date; })[0];
+  if (pc) box.appendChild(h("p", {class: "small"}, "🧪 模擬帳戶當日損益 ", h("b", {class: rvCls(pc.net)}, money(pc.net) + " 元"), "・權益 NT$" + pc.equity.toLocaleString()));
   var S = D.sum;
   box.appendChild(h("div", {class: "rvsum"},
     [["進場", S.trades + "/" + S.n], ["停利", S.target], ["停損", S.stop], ["收盤出場", S.close], ["未進場", S.skip],
