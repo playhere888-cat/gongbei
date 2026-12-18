@@ -3212,7 +3212,7 @@ function reviewBox() {
   if (days.length > 1) box.appendChild(h("div", {class: "chips"}, days.slice(0, 10).map(function (d, i) {
     return h("button", {class: "chip btn" + (i === sel ? " on" : ""), onclick: function () {
       try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(); }},
-      d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls(d.sum.net)}, money(d.sum.net))); })));
+      d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0)}, money((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0))); })));
   var P = MARKET.paper;
   if (P) {
     box.appendChild(h("div", {class: "tag"}, "🧪 模擬帳戶 NT$" + P.equity.toLocaleString() + "（" + (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "・" + fp(P.retPct) + "）・" + P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"));
