@@ -122,6 +122,11 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
         q2 = _pct_rank([r["revMoM"] if r["revMoM"] is not None else -999 for r in rows], reverse=True)
         for r, x, y, z, w, v in zip(rows, a, b, m, q1, q2):
             r["score"] = round(100 * (0.35 * x + 0.25 * y + 0.25 * z + 0.15 * (0.5 * w + 0.5 * v)))
+            # 融資未退懲罰（2026-12-18 使用者套入：融資斷頭賣壓未出清的反彈弱勢股扣分）
+            mg = r.get("mgChg") or 0
+            r["mgWarn"] = mg > 100
+            if mg > 100:
+                r["score"] = max(0, r["score"] - min(15, round(mg / 200)))
     return rows
 
 

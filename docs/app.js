@@ -2190,7 +2190,7 @@ function swingBox() {
       d.appendChild(h("div", {class: "tag", style: "margin:8px 0 0"}, g.sec + "（" + g.n + " 檔通過）"));
       g.items.forEach(function (x) {
         d.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
-          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name, x.leader ? h("span", {class: "badge leader"}, "👑 產業龍頭") : null),
+          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name, x.leader ? h("span", {class: "badge leader"}, "👑 產業龍頭") : null, x.mgWarn ? h("span", {class: "badge"}, "⚠️ 融資未退") : null),
             h("div", {class: "tag"}, "營收 +" + Math.round(x.g) + "%" + (x.revMoM != null ? "（月增 " + (x.revMoM > 0 ? "+" : "") + Math.round(x.revMoM) + "%" + (x.accel > 5 ? "・加速" : "") + "）" : "") + "　EPS動能 " + (x.mom > 0 ? "+" : "") + Math.round(x.mom) + "%　回檔 " + Math.round(x.dd) + "%")),
             h("div", {class: "tag"}, "📐 " + (x.ma20 == null ? "" : "月線" + (x.ma20 >= 0 ? "上 +" : "下 ") + x.ma20 + "%") +
               (x.ma60 == null ? "" : "・季線" + (x.ma60 >= 0 ? "上 +" : "下 ") + x.ma60 + "%") +
