@@ -17,6 +17,7 @@ jobs:
     env:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       DISCORD_WEBHOOK_ALERTS: ${{ secrets.DISCORD_WEBHOOK_ALERTS }}
+      DISCORD_WEBHOOK_KEY: ${{ secrets.DISCORD_WEBHOOK_KEY }}   # 精簡頻道：只推盤中選股、大單打入（沒設就不推）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
