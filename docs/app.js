@@ -2638,8 +2638,26 @@ function reviewBox() {
     ["勝率", totN ? Math.round(totW / totN * 100) + "%" : "—"],
     ["當日損益", money(totNet) + " 元"], ["權益", pc ? "NT$" + pc.equity.toLocaleString() : "—"]]
     .concat(Object.keys(bd0).map(function (k) { return [k, bd0[k].n + " 筆 " + money(bd0[k].net)]; }));
-  box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x) {
-    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); })));
+  var tileDetail = h("div", {});
+  var showTrades = function (kind) {
+    var rows = (((MARKET.paper || {}).tradesByDay || {})[D.date] || []).filter(function (t) { return !kind || t.kind === kind; });
+    tileDetail.innerHTML = "";
+    tileDetail.appendChild(h("h4", {}, (kind || "全部") + "・當日進出場個股 " + rows.length + " 筆"));
+    if (!rows.length) tileDetail.appendChild(h("p", {class: "note"}, "這天沒有這類交易。"));
+    else tileDetail.appendChild(h("table", {class: "tbl picks"},
+      h("tr", {}, h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "報酬"), h("th", {}, "損益")),
+      rows.map(function (t) {
+        return h("tr", {onclick: function () { openStock(t.code); }},
+          h("td", {}, h("b", {}, t.code), " " + t.name), h("td", {}, t.kind),
+          h("td", {class: cls(t.pct)}, t.pct == null ? "—" : fp(t.pct)),
+          h("td", {class: cls(t.net)}, money(t.net)));
+      })));
+  };
+  box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x, i) {
+    return h("div", {style: "cursor:pointer", title: "點看當日進出場個股",
+      onclick: function () { showTrades(i >= 6 ? x[0] : null); }},
+      h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); })));
+  box.appendChild(tileDetail);
   var sideLine = function (lab, sm) {
     return sm && sm.n ? h("span", {}, lab + " " + sm.trades + "/" + sm.n + " 筆、勝率 " + (sm.winRate == null ? "—" : sm.winRate + "%") + "、",
       h("b", {class: rvCls(sm.net)}, money(sm.net) + " 元")) : null;

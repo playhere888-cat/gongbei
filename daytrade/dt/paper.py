@@ -104,7 +104,11 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
         {"date": "2026-12-18", "text": "當沖停損上限 -3%、做空訊號倉位減半"},
         {"date": "2026-12-18", "text": "加入隔日沖四類（強勢漲停/急跌翻紅/跌停放空/弱勢放空）與做空候選；歷史全部回補重算"},
     ]
-    return {"byDay": by_day, "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
+    trades_by_day = {}
+    for t in trades:
+        trades_by_day.setdefault(t["date"], []).append(
+            {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"]})
+    return {"tradesByDay": trades_by_day, "byDay": by_day, "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
             "maxDD": round(max_dd, 2), "curve": curve, "recent": trades[-10:][::-1]}
