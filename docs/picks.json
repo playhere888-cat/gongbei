@@ -1,9 +1,72 @@
 {
  "tradeDate": "2026-12-21",
- "generatedAt": "2026-12-18T18:06:39+08:00",
+ "generatedAt": "2026-12-18T22:31:24+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
+  {
+   "market": "TPEX",
+   "symbol": "6907",
+   "name": "雅特力-KY",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 117.5,
+   "stopPrice": 110.5,
+   "targetPrice": 124.0,
+   "riskReward": 0.93,
+   "volumeRatio": 7.37,
+   "changePct": 9.86,
+   "turnoverYi": 3.29,
+   "amp5": 7.95,
+   "sector": "半導體",
+   "tags": [
+    "族群帶頭",
+    "爆量",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量7.4倍、成交3.3億、5日振幅8.0%、半導體同族群9檔發動、月營收年增85%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    94,
+    189
+   ],
+   "prevClose": 117.0,
+   "openMin": 117.0,
+   "openMax": 120.5,
+   "openHi": 117.0,
+   "rank": 1
+  },
+  {
+   "market": "TPEX",
+   "symbol": "8050",
+   "name": "廣積",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 65.1,
+   "stopPrice": 62.5,
+   "targetPrice": 67.6,
+   "riskReward": 0.96,
+   "volumeRatio": 7.7,
+   "changePct": 9.81,
+   "turnoverYi": 9.65,
+   "amp5": 5.69,
+   "sector": "電腦及週邊",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "爆量",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量7.7倍、成交9.6億、5日振幅5.7%、電腦及週邊同族群17檔發動、外資買超、月營收年增235%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    287,
+    575
+   ],
+   "prevClose": 64.9,
+   "openMin": 64.9,
+   "openMax": 66.8,
+   "openHi": 65.0,
+   "rank": 2
+  },
   {
    "market": "TWSE",
    "symbol": "2049",
@@ -33,7 +96,38 @@
    "openMin": 348.0,
    "openMax": 358.0,
    "openHi": 352.5,
-   "rank": 1
+   "rank": 3
+  },
+  {
+   "market": "TPEX",
+   "symbol": "5392",
+   "name": "能率",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 36.9,
+   "stopPrice": 34.8,
+   "targetPrice": 38.95,
+   "riskReward": 0.98,
+   "volumeRatio": 4.02,
+   "changePct": 9.7,
+   "turnoverYi": 3.73,
+   "amp5": 8.01,
+   "sector": "光電",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量4.0倍、成交3.7億、5日振幅8.0%、光電同族群5檔發動、外資買超、月營收年增35%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    148,
+    297
+   ],
+   "prevClose": 36.75,
+   "openMin": 36.75,
+   "openMax": 37.85,
+   "openHi": 36.85,
+   "rank": 4
   },
   {
    "market": "TWSE",
@@ -65,7 +159,7 @@
    "openMin": 129.0,
    "openMax": 132.5,
    "openHi": 129.0,
-   "rank": 2
+   "rank": 5
   },
   {
    "market": "TWSE",
@@ -95,7 +189,38 @@
    "openMin": 90.4,
    "openMax": 93.1,
    "openHi": 90.4,
-   "rank": 3
+   "rank": 6
+  },
+  {
+   "market": "TPEX",
+   "symbol": "4577",
+   "name": "達航科技",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 106.5,
+   "stopPrice": 100.5,
+   "targetPrice": 112.0,
+   "riskReward": 0.92,
+   "volumeRatio": 2.89,
+   "changePct": 9.5,
+   "turnoverYi": 2.16,
+   "amp5": 7.82,
+   "sector": "其他電子",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量2.9倍、成交2.2億、5日振幅7.8%、其他電子同族群4檔發動、外資買超、月營收年增91%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    104,
+    208
+   ],
+   "prevClose": 106.0,
+   "openMin": 106.0,
+   "openMax": 109.0,
+   "openHi": 106.0,
+   "rank": 7
   },
   {
    "market": "TWSE",
@@ -125,129 +250,6 @@
    "openMin": 256.0,
    "openMax": 263.5,
    "openHi": 256.0,
-   "rank": 4
-  },
-  {
-   "market": "TWSE",
-   "symbol": "4566",
-   "name": "時碩工業",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 76.0,
-   "stopPrice": 72.7,
-   "targetPrice": 79.2,
-   "riskReward": 0.97,
-   "volumeRatio": 3.61,
-   "changePct": 10.0,
-   "turnoverYi": 3.61,
-   "amp5": 6.18,
-   "sector": "電機機械",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量3.6倍、成交3.6億、5日振幅6.2%、電機機械同族群12檔發動、外資買超、月營收年增68%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    139,
-    279
-   ],
-   "prevClose": 75.9,
-   "openMin": 75.9,
-   "openMax": 78.1,
-   "openHi": 75.9,
-   "rank": 5
-  },
-  {
-   "market": "TWSE",
-   "symbol": "1519",
-   "name": "華城",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 629.0,
-   "stopPrice": 600.0,
-   "targetPrice": 657.0,
-   "riskReward": 0.97,
-   "volumeRatio": 3.25,
-   "changePct": 5.65,
-   "turnoverYi": 37.11,
-   "amp5": 6.48,
-   "sector": "電機機械",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量3.3倍、成交37.1億、5日振幅6.5%、電機機械同族群12檔發動、外資買超、投信買超、月營收年增33%",
-   "posMax": [
-    1583,
-    3166
-   ],
-   "prevClose": 617.0,
-   "openMin": 617.0,
-   "openMax": 635.0,
-   "openHi": 628.0,
-   "rank": 6
-  },
-  {
-   "market": "TWSE",
-   "symbol": "1597",
-   "name": "直得",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 128.0,
-   "stopPrice": 119.0,
-   "targetPrice": 136.5,
-   "riskReward": 0.94,
-   "volumeRatio": 2.15,
-   "changePct": 9.91,
-   "turnoverYi": 3.37,
-   "amp5": 9.56,
-   "sector": "電機機械",
-   "tags": [
-    "族群帶頭",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量2.2倍、成交3.4億、5日振幅9.6%、電機機械同族群12檔發動、月營收年增40%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    176,
-    352
-   ],
-   "prevClose": 127.5,
-   "openMin": 127.5,
-   "openMax": 131.0,
-   "openHi": 127.5,
-   "rank": 7
-  },
-  {
-   "market": "TWSE",
-   "symbol": "6414",
-   "name": "樺漢",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 346.0,
-   "stopPrice": 336.5,
-   "targetPrice": 355.0,
-   "riskReward": 0.95,
-   "volumeRatio": 4.36,
-   "changePct": 8.59,
-   "turnoverYi": 11.1,
-   "amp5": 3.91,
-   "sector": "電腦及週邊",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量4.4倍、成交11.1億、5日振幅3.9%、電腦及週邊同族群17檔發動、外資買超、投信買超、月營收年增22%",
-   "posMax": [
-    395,
-    790
-   ],
-   "prevClose": 341.5,
-   "openMin": 341.5,
-   "openMax": 351.5,
-   "openHi": 345.5,
    "rank": 8
   }
  ],
@@ -427,14 +429,6 @@
     "name": "麗臺",
     "market": "TWSE",
     "prevClose": 112.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3147",
-    "name": "大綜",
-    "market": "TPEX",
-    "prevClose": 396.5,
     "canShort": true,
     "prevLimitUp": true
    },
