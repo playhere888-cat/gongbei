@@ -25,6 +25,23 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
         for e in d.get("events") or []:
             if e.get("ret") is not None and e.get("type") in FLOW_LABEL:
                 flow_by_date.setdefault(date, []).append(e)
+    # 隔日沖：依建議出場報酬結算（強勢漲停/急跌翻紅/跌停放空/弱勢放空），做空減半
+    on_label = {"lu": "隔日沖・強勢漲停", "rev": "隔日沖・急跌翻紅", "ld": "隔日沖・跌停放空", "weak": "隔日沖・弱勢放空"}
+    on_exit = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
+    for f in sorted(glob.glob(os.path.join("data/overnight", "*.json"))):
+        try:
+            d = json.load(open(f))
+        except Exception:
+            continue
+        date = os.path.basename(f)[:-5]
+        for x in d.get("rows") or []:
+            ret = x.get(on_exit.get(x.get("k"), "ro"))
+            if ret is None:
+                continue
+            notional = 50_000 if x.get("side") == "short" else 100_000
+            flow_by_date.setdefault(date, []).append(
+                {"type": "on", "side": x.get("side"), "ret": ret, "code": x.get("c"), "name": x.get("n"),
+                 "z": x.get("close"), "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional})
     review_dates = set()
     for f in sorted(glob.glob(os.path.join(reviews_dir, "*.json"))):
         try:
@@ -47,10 +64,11 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
                                "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares})
         review_dates.add(d["date"])
         for e in flow_by_date.get(d["date"], []):
-            net = round(100_000 * e["ret"] / 100)
+            notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
+            net = round(notional * max(e["ret"], -3.0) / 100)  # 停損上限 -3%
             day_net += net
             trades.append({"date": d["date"], "code": e.get("code", ""), "name": e.get("name", ""),
-                           "kind": FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                           "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                            "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
                            "shares": int(100_000 / e["z"]) if e.get("z") else 0})
         equity += day_net
@@ -58,10 +76,11 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     for date in sorted(set(flow_by_date) - review_dates):
         day_net = 0
         for e in flow_by_date[date]:
-            net = round(100_000 * e["ret"] / 100)
+            notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
+            net = round(notional * max(e["ret"], -3.0) / 100)  # 停損上限 -3%
             day_net += net
             trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
-                           "kind": FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                           "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                            "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
                            "shares": int(100_000 / e["z"]) if e.get("z") else 0})
         equity += day_net
