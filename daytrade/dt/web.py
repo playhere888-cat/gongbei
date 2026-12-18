@@ -3246,7 +3246,7 @@ function reviewBox() {
       rows.map(function (t) {
         return h("tr", {onclick: function () { openStock(t.code); }},
           h("td", {}, h("b", {}, t.code), " " + t.name), h("td", {}, t.kind),
-          h("td", {}, (t.entry == null ? "—" : f2(t.entry)) + " → " + (t.exit == null ? "收盤" : f2(t.exit))),
+          h("td", {}, (t.entry == null ? "—" : f2(t.entry)) + " → " + (t.exit == null ? "收盤" : f2(t.exit)), h("div", {class: "tag"}, (t.whyIn || "") + (t.whyOut ? "・" + t.whyOut : ""))),
           h("td", {class: cls(t.pct)}, t.pct == null ? "—" : fp(t.pct)),
           h("td", {class: cls(t.net)}, money(t.net)));
       })));

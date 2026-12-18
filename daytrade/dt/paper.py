@@ -24,7 +24,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
         date = os.path.basename(f)[:-5]
         for e in d.get("events") or []:
             if e.get("ret") is not None and e.get("type") in FLOW_LABEL:
-                flow_by_date.setdefault(date, []).append(e)
+                e = dict(e); e["_whyIn"] = (e.get("t", "")[:5] + " 觸發" + (("・量比 " + str(e["ratio"])) if e.get("ratio") else "")).strip("・ "); flow_by_date.setdefault(date, []).append(e)
     # 隔日沖：依建議出場報酬結算（強勢漲停/急跌翻紅/跌停放空/弱勢放空），做空減半
     on_label = {"lu": "隔日沖・強勢漲停", "rev": "隔日沖・急跌翻紅", "ld": "隔日沖・跌停放空", "weak": "隔日沖・弱勢放空"}
     on_exit = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
@@ -41,7 +41,10 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             notional = 50_000 if x.get("side") == "short" else 100_000
             flow_by_date.setdefault(date, []).append(
                 {"type": "on", "side": x.get("side"), "ret": ret, "code": x.get("c"), "name": x.get("n"),
-                 "z": x.get("close"), "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional})
+                 "z": x.get("close"), "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional,
+                 "close": round(x["close"] * (1 + (ret / 100 if x.get("side") != "short" else -ret / 100)), 2) if x.get("close") else None,
+                 "_whyIn": "收盤進場（" + on_label.get(x.get("k"), "隔日沖") + "）",
+                 "_whyOut": "隔日收盤出" if on_exit.get(x.get("k")) == "rc" else "隔日開盤出"})
     review_dates = set()
     for f in sorted(glob.glob(os.path.join(reviews_dir, "*.json"))):
         try:
@@ -62,7 +65,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
                 trades.append({"date": d["date"], "code": t["symbol"], "name": t.get("name", ""),
                                "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
                                "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares,
-                               "entry": t.get("entry"), "exit": t.get("exit")})
+                               "entry": t.get("entry"), "exit": t.get("exit"), "whyIn": "候選觸發進場價",
+                               "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場"}.get(t["result"], t["result"])})
         review_dates.add(d["date"])
         for e in flow_by_date.get(d["date"], []):
             notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
@@ -70,7 +74,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             day_net += net
             trades.append({"date": d["date"], "code": e.get("code", ""), "name": e.get("name", ""),
                            "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
-                           "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
+                           "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(e["ret"], -3.0), 2),
+                           "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("停損上限 -3%" if e["ret"] < -3.0 else "收盤出場"),
                            "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": d["date"], "equity": equity, "net": day_net})
@@ -82,7 +87,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             day_net += net
             trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
                            "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
-                           "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
+                           "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(e["ret"], -3.0), 2),
+                           "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("停損上限 -3%" if e["ret"] < -3.0 else "收盤出場"),
                            "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": date, "equity": equity, "net": day_net})
@@ -109,7 +115,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     for t in trades:
         trades_by_day.setdefault(t["date"], []).append(
             {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"],
-             "entry": t.get("entry"), "exit": t.get("exit"), "result": t.get("result")})
+             "entry": t.get("entry"), "exit": t.get("exit"), "result": t.get("result"),
+             "whyIn": t.get("whyIn", ""), "whyOut": t.get("whyOut", "")})
     return {"tradesByDay": trades_by_day, "byDay": by_day, "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
