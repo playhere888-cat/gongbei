@@ -2214,6 +2214,30 @@ function swingBox() {
       h("div", {style: "padding:0 8px 6px"}, table(S.ai.cats.filter(function (c) { return c.items.length; })
         .map(function (c) { return {sec: c.cat, n: c.n, items: c.items}; })))));
   }
+  if (S.themes && S.themes.length) {
+    var td = h("div", {});
+    S.themes.forEach(function (t) {
+      td.appendChild(h("div", {class: "tag", style: "margin:8px 0 0"}, t.cat));
+      t.items.forEach(function (x) {
+        td.appendChild(h("div", {class: "srow", onclick: function () { if (BY_CODE[x.code]) openDetail(x.code); }},
+          h("div", {class: "sl"}, h("div", {}, h("b", {}, x.code), " " + x.name,
+            h("span", {class: "badge"}, x.pass ? "✅ 通過波段篩選" : "未通過波段篩選")),
+            h("div", {class: "tag"}, "📐 " + (x.ma20 == null ? "" : "月線" + (x.ma20 >= 0 ? "上 +" : "下 ") + x.ma20 + "%") +
+              (x.ma60 == null ? "" : "・季線" + (x.ma60 >= 0 ? "上 +" : "下 ") + x.ma60 + "%") +
+              (x.rsi == null ? "" : "・RSI " + x.rsi + (x.rsi < 30 ? " 超賣" : x.rsi > 70 ? " 過熱" : "")) +
+              (x.dd == null ? "" : "・回檔 " + x.dd + "%") +
+              (x.mgChg == null ? "" : "・融資 " + (x.mgChg > 0 ? "+" : "") + x.mgChg + "張") +
+              (x.bigChg == null ? "" : "・大戶 " + (x.bigChg > 0 ? "+" : "") + x.bigChg + "%")),
+            h("div", {class: "tag"}, "🏰 " + (x.roe == null ? "" : "ROE " + x.roe + "%") +
+              (x.dy == null ? "" : "・殖利率 " + x.dy + "%") +
+              (x.pb == null ? "" : "・股價淨值比 " + x.pb))),
+          h("div", {class: "sr"}, h("b", {}, x.pe == null ? "PE —" : "PE " + x.pe),
+            h("div", {class: "tag"}, x.close == null ? "" : "收 " + f2(x.close)))));
+      });
+    });
+    box.appendChild(h("details", {class: "grp", open: ""}, h("summary", {}, h("span", {class: "gname"}, "🎯 2027 三主題追蹤（資安／太空／ASIC，先觀察不計分）")),
+      h("div", {style: "padding:0 8px 6px"}, td)));
+  }
   if (S.perf && S.perf.days) {
     var pf = function (k, lab) { var x = S.perf[k]; return x && x.n ? lab + " 平均 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + " 筆・勝率 " + x.win + "%）" : lab + " 累積中"; };
     box.appendChild(h("p", {class: "note"}, "📈 AI 前5 入選後績效（已記錄 " + S.perf.days + " 天）：" + pf("d5", "5日") + "・" + pf("d10", "10日") + "・" + pf("d20", "20日")));

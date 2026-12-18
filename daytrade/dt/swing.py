@@ -34,6 +34,12 @@ AI_CATS = {
     "設備/檢測": ["6515", "2360", "3583", "3131", "6187", "6640", "2467", "3413", "6196", "3030", "6223", "6510"],
 }
 AI_CODES = {c for codes in AI_CATS.values() for c in codes}
+# 2027 三主題（艾綸說精選，2026-12-18 使用者要求追蹤；先顯示觀察、不計分）
+THEMES = {
+    "🛡️ 資安": ["7765", "6690", "6590"],
+    "🛰️ 太空": ["3491", "7717", "6285"],
+    "🔲 ASIC": ["2454", "3661", "3443"],
+}
 AI_TOP = 5
 
 def _pct_rank(vals, reverse=False):
@@ -140,7 +146,29 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP, orders=None):
         return {"n": len(rs), "score": med(rs, "score"), "fpe": med(rs, "fpe"), "g": med(rs, "g"),
                 "revMoM": med(rs, "revMoM"), "dd": med(rs, "dd")}
 
-    return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES,
+    by_code = {r["code"]: r for r in rows}
+    def theme_item(c):
+        if c in by_code:
+            return {**by_code[c], "pass": True}
+        q = snaps[-1]["quotes"].get(c) or {}
+        closes = [x["quotes"][c]["close"] for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")]
+        cl = q.get("close")
+        def ma(n):
+            return round((cl / (sum(closes[-n:]) / len(closes[-n:])) - 1) * 100, 1) if cl and len(closes) >= n else None
+        rsi = None
+        if len(closes) >= 15:
+            dif = [closes[i] - closes[i - 1] for i in range(len(closes) - 14, len(closes))]
+            gain = sum(d for d in dif if d > 0) / 14; loss = -sum(d for d in dif if d < 0) / 14
+            rsi = round(100 - 100 / (1 + gain / loss)) if loss else 100
+        e = ext.get(c) or {}
+        return {"code": c, "name": q.get("name", c), "close": cl, "pass": False,
+                "pe": round(e["pe"], 1) if e.get("pe") else None,
+                "dd": round((cl / max(closes) - 1) * 100, 1) if cl and closes else None,
+                "ma20": ma(20), "ma60": ma(60), "rsi": rsi,
+                "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
+                "dy": e.get("dy"), "pb": e.get("pb"), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg")}
+    themes = [{"cat": cat, "items": [theme_item(c) for c in codes]} for cat, codes in THEMES.items()]
+    return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES, "themes": themes,
             "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP],
                    "cats": [{"cat": cat, "n": sum(1 for r in ai_rows if r["code"] in codes),
                              "items": [r for r in ai_rows if r["code"] in codes][:2]}
