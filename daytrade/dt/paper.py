@@ -61,7 +61,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
                 day_net += net
                 trades.append({"date": d["date"], "code": t["symbol"], "name": t.get("name", ""),
                                "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
-                               "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares})
+                               "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares,
+                               "entry": t.get("entry"), "exit": t.get("exit")})
         review_dates.add(d["date"])
         for e in flow_by_date.get(d["date"], []):
             notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
@@ -70,7 +71,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             trades.append({"date": d["date"], "code": e.get("code", ""), "name": e.get("name", ""),
                            "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                            "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
-                           "shares": int(100_000 / e["z"]) if e.get("z") else 0})
+                           "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": d["date"], "equity": equity, "net": day_net})
     for date in sorted(set(flow_by_date) - review_dates):
@@ -82,7 +83,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
                            "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                            "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
-                           "shares": int(100_000 / e["z"]) if e.get("z") else 0})
+                           "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": date, "equity": equity, "net": day_net})
     curve.sort(key=lambda c: c["date"])
@@ -107,7 +108,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     trades_by_day = {}
     for t in trades:
         trades_by_day.setdefault(t["date"], []).append(
-            {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"]})
+            {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"],
+             "entry": t.get("entry"), "exit": t.get("exit"), "result": t.get("result")})
     return {"tradesByDay": trades_by_day, "byDay": by_day, "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,

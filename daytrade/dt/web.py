@@ -3242,10 +3242,11 @@ function reviewBox() {
     tileDetail.appendChild(h("h4", {}, (kind || "全部") + "・當日進出場個股 " + rows.length + " 筆"));
     if (!rows.length) tileDetail.appendChild(h("p", {class: "note"}, "這天沒有這類交易。"));
     else tileDetail.appendChild(h("table", {class: "tbl picks"},
-      h("tr", {}, h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "報酬"), h("th", {}, "損益")),
+      h("tr", {}, h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "進場→出場"), h("th", {}, "報酬"), h("th", {}, "損益")),
       rows.map(function (t) {
         return h("tr", {onclick: function () { openStock(t.code); }},
           h("td", {}, h("b", {}, t.code), " " + t.name), h("td", {}, t.kind),
+          h("td", {}, (t.entry == null ? "—" : f2(t.entry)) + " → " + (t.exit == null ? "收盤" : f2(t.exit))),
           h("td", {class: cls(t.pct)}, t.pct == null ? "—" : fp(t.pct)),
           h("td", {class: cls(t.net)}, money(t.net)));
       })));
@@ -3254,7 +3255,7 @@ function reviewBox() {
     return h("div", {style: "cursor:pointer", title: "點看當日進出場個股",
       onclick: function () { showTrades(i >= 6 ? x[0] : null); }},
       h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); })));
-  box.appendChild(tileDetail);
+  box.appendChild(tileDetail); showTrades(null);
   var sideLine = function (lab, sm) {
     return sm && sm.n ? h("span", {}, lab + " " + sm.trades + "/" + sm.n + " 筆、勝率 " + (sm.winRate == null ? "—" : sm.winRate + "%") + "、",
       h("b", {class: rvCls(sm.net)}, money(sm.net) + " 元")) : null;
