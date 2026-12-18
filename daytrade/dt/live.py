@@ -246,7 +246,7 @@ class Monitor:
             return None
         self.sent.add(("on_entry", code))
         self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
-        return f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出"
+        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出"
 
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
@@ -1622,8 +1622,11 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
                     dc_send(text, stats, key=True)
                     print("🔔", text)
-                for text in ons:
+                if ons:   # 一輪合併一則、依成交值列前 8 檔（2026-12-18 使用者定案，避免洗版）
+                    ons.sort(key=lambda f: -f[0])
                     stats["alerts"] += 1
+                    text = ("🌙 隔日沖點位進場（收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
+                            + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
                     dc_send(text, stats)
                     print("🔔", text)
                 if stks:
