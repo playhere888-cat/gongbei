@@ -7,10 +7,25 @@ import os
 CAPITAL = 1_000_000
 
 
-def build(reviews_dir="data/reviews"):
+FLOW_LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣"}
+
+
+def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     equity = CAPITAL
     curve = []
     trades = []
+    # 當沖盤中訊號（大單打入/盤中選股/大單連買連賣）：每筆固定名目 NT$10 萬，ret 已扣成本
+    flow_by_date = {}
+    for f in sorted(glob.glob(os.path.join(flow_dir, "*.json"))):
+        try:
+            d = json.load(open(f))
+        except Exception:
+            continue
+        date = os.path.basename(f)[:-5]
+        for e in d.get("events") or []:
+            if e.get("ret") is not None and e.get("type") in FLOW_LABEL:
+                flow_by_date.setdefault(date, []).append(e)
+    review_dates = set()
     for f in sorted(glob.glob(os.path.join(reviews_dir, "*.json"))):
         try:
             d = json.load(open(f))
@@ -30,8 +45,29 @@ def build(reviews_dir="data/reviews"):
                 trades.append({"date": d["date"], "code": t["symbol"], "name": t.get("name", ""),
                                "kind": "做多候選" if kind == "longs" else "竭盡缺口做空",
                                "result": t["result"], "net": net, "pct": t.get("netPct"), "shares": shares})
+        review_dates.add(d["date"])
+        for e in flow_by_date.get(d["date"], []):
+            net = round(100_000 * e["ret"] / 100)
+            day_net += net
+            trades.append({"date": d["date"], "code": e.get("code", ""), "name": e.get("name", ""),
+                           "kind": FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                           "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
+                           "shares": int(100_000 / e["z"]) if e.get("z") else 0})
         equity += day_net
         curve.append({"date": d["date"], "equity": equity, "net": day_net})
+    for date in sorted(set(flow_by_date) - review_dates):
+        day_net = 0
+        for e in flow_by_date[date]:
+            net = round(100_000 * e["ret"] / 100)
+            day_net += net
+            trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
+                           "kind": FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                           "result": "win" if net > 0 else "loss", "net": net, "pct": e["ret"],
+                           "shares": int(100_000 / e["z"]) if e.get("z") else 0})
+        equity += day_net
+        curve.append({"date": date, "equity": equity, "net": day_net})
+    curve.sort(key=lambda c: c["date"])
+    trades.sort(key=lambda t: t["date"])
     wins = sum(1 for t in trades if t["net"] > 0)
     peak = CAPITAL
     max_dd = 0

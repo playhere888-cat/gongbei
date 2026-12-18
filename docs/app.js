@@ -2558,7 +2558,7 @@ function paperBox() {
   });
   return h("div", {class: "card"},
     h("div", {class: "ctitle"}, "🧪 模擬交易帳戶（紙上驗證）"),
-    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・照候選訊號每筆固定風險 1%・含成本・自 2026-12-09 起"),
+    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・候選每筆風險 1%＋當沖訊號（盤中選股/大單）每筆名目 10 萬・含成本・自 2026-12-09 起"),
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
