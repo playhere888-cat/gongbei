@@ -2631,11 +2631,15 @@ function reviewBox() {
   var pc = ((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === D.date; })[0];
   if (pc) box.appendChild(h("p", {class: "small"}, "🧪 模擬帳戶當日損益 ", h("b", {class: rvCls(pc.net)}, money(pc.net) + " 元"), "・權益 NT$" + pc.equity.toLocaleString()));
   var S = D.sum;
-  box.appendChild(h("div", {class: "rvsum"},
-    [["進場", S.trades + "/" + S.n], ["停利", S.target], ["停損", S.stop], ["收盤出場", S.close], ["未進場", S.skip],
-     ["勝率", S.winRate == null ? "—" : S.winRate + "%"]].map(function (x) {
-      return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); }).concat([
-      h("div", {}, h("div", {class: "tag"}, "淨損益（每檔1張）"), h("b", {class: rvCls(S.net)}, money(S.net) + " 元"))])));
+  var bd0 = ((MARKET.paper || {}).byDay || {})[D.date] || {};
+  var totN = 0, totW = 0, totNet = 0;
+  Object.keys(bd0).forEach(function (k) { totN += bd0[k].n; totW += bd0[k].win; totNet += bd0[k].net; });
+  var tiles = [["交易筆數", totN], ["勝", totW], ["負", totN - totW],
+    ["勝率", totN ? Math.round(totW / totN * 100) + "%" : "—"],
+    ["當日損益", money(totNet) + " 元"], ["權益", pc ? "NT$" + pc.equity.toLocaleString() : "—"]]
+    .concat(Object.keys(bd0).map(function (k) { return [k, bd0[k].n + " 筆 " + money(bd0[k].net)]; }));
+  box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x) {
+    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); })));
   var sideLine = function (lab, sm) {
     return sm && sm.n ? h("span", {}, lab + " " + sm.trades + "/" + sm.n + " 筆、勝率 " + (sm.winRate == null ? "—" : sm.winRate + "%") + "、",
       h("b", {class: rvCls(sm.net)}, money(sm.net) + " 元")) : null;
