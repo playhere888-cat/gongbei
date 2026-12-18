@@ -1,250 +1,250 @@
 {
- "tradeDate": "2026-12-18",
- "generatedAt": "2026-12-18T06:36:14+08:00",
+ "tradeDate": "2026-12-21",
+ "generatedAt": "2026-12-18T13:45:28+08:00",
  "reason": null,
- "warnings": [],
+ "warnings": [
+  "法人資料未取得，法人加分停用"
+ ],
  "picks": [
   {
-   "market": "TWSE",
-   "symbol": "2313",
-   "name": "華通",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 189.5,
-   "stopPrice": 178.0,
-   "targetPrice": 200.5,
-   "riskReward": 0.96,
-   "volumeRatio": 2.87,
-   "changePct": 6.9,
-   "turnoverYi": 200.67,
-   "amp5": 8.36,
-   "sector": "電子零組件",
+   "market": "TPEX",
+   "symbol": "6907",
+   "name": "雅特力-KY",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 117.5,
+   "stopPrice": 110.5,
+   "targetPrice": 124.0,
+   "riskReward": 0.93,
+   "volumeRatio": 7.27,
+   "changePct": 9.86,
+   "turnoverYi": 3.28,
+   "amp5": 7.95,
+   "sector": "半導體",
    "tags": [
     "族群帶頭",
-    "投信買超",
-    "營收成長"
+    "爆量",
+    "營收成長",
+    "昨日漲停"
    ],
-   "reason": "量2.9倍、成交200.7億、5日振幅8.4%、電子零組件同族群4檔發動、投信買超、月營收年增23%",
+   "reason": "量7.3倍、成交3.3億、5日振幅8.0%、半導體同族群9檔發動、月營收年增85%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    10412,
-    20824
+    94,
+    188
    ],
-   "prevClose": 186.0,
-   "openMin": 186.0,
-   "openMax": 191.5,
-   "openHi": 189.0,
+   "prevClose": 117.0,
+   "openMin": 117.0,
+   "openMax": 120.5,
+   "openHi": 117.0,
    "rank": 1
   },
   {
    "market": "TPEX",
-   "symbol": "6690",
-   "name": "安碁資訊",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 347.5,
-   "stopPrice": 322.0,
-   "targetPrice": 372.5,
-   "riskReward": 0.98,
-   "volumeRatio": 2.14,
-   "changePct": 9.98,
-   "turnoverYi": 19.94,
-   "amp5": 10.46,
-   "sector": "數位雲端",
+   "symbol": "8050",
+   "name": "廣積",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 65.1,
+   "stopPrice": 62.5,
+   "targetPrice": 67.6,
+   "riskReward": 0.96,
+   "volumeRatio": 7.63,
+   "changePct": 9.81,
+   "turnoverYi": 9.67,
+   "amp5": 5.69,
+   "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
+    "爆量",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.1倍、成交19.9億、5日振幅10.5%、數位雲端同族群3檔發動、月營收年增26%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量7.6倍、成交9.7億、5日振幅5.7%、電腦及週邊同族群16檔發動、月營收年增235%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    1286,
-    2572
+    288,
+    576
    ],
-   "prevClose": 347.0,
-   "openMin": 347.0,
-   "openMax": 357.0,
-   "openHi": 347.0,
+   "prevClose": 64.9,
+   "openMin": 64.9,
+   "openMax": 66.8,
+   "openHi": 65.0,
    "rank": 2
   },
   {
    "market": "TWSE",
-   "symbol": "6213",
-   "name": "聯茂",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 518.0,
-   "stopPrice": 483.5,
-   "targetPrice": 552.0,
-   "riskReward": 0.99,
-   "volumeRatio": 2.04,
-   "changePct": 9.88,
-   "turnoverYi": 42.54,
-   "amp5": 9.44,
-   "sector": "電子零組件",
+   "symbol": "2049",
+   "name": "上銀",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 353.0,
+   "stopPrice": 333.0,
+   "targetPrice": 372.5,
+   "riskReward": 0.97,
+   "volumeRatio": 4.25,
+   "changePct": 8.58,
+   "turnoverYi": 72.87,
+   "amp5": 8.08,
+   "sector": "電機機械",
    "tags": [
     "族群帶頭",
-    "營收成長",
-    "昨日漲停"
+    "營收成長"
    ],
-   "reason": "量2.0倍、成交42.5億、5日振幅9.4%、電子零組件同族群4檔發動、月營收年增113%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.3倍、成交72.9億、5日振幅8.1%、電機機械同族群12檔發動、月營收年增33%",
    "posMax": [
-    2287,
-    4575
+    2591,
+    5182
    ],
-   "prevClose": 517.0,
-   "openMin": 517.0,
-   "openMax": 532.0,
-   "openHi": 517.0,
+   "prevClose": 348.0,
+   "openMin": 348.0,
+   "openMax": 358.0,
+   "openHi": 352.5,
    "rank": 3
   },
   {
    "market": "TPEX",
-   "symbol": "3260",
-   "name": "威剛",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 315.5,
-   "stopPrice": 300.0,
-   "targetPrice": 330.5,
-   "riskReward": 0.97,
-   "volumeRatio": 2.67,
-   "changePct": 7.75,
-   "turnoverYi": 62.71,
-   "amp5": 6.97,
-   "sector": "半導體",
-   "tags": [
-    "族群帶頭",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量2.7倍、成交62.7億、5日振幅7.0%、半導體同族群6檔發動、投信買超、月營收年增180%",
-   "posMax": [
-    3143,
-    6286
-   ],
-   "prevClose": 313.0,
-   "openMin": 313.0,
-   "openMax": 322.0,
-   "openHi": 315.0,
-   "rank": 4
-  },
-  {
-   "market": "TPEX",
-   "symbol": "3594",
-   "name": "磐儀",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 49.35,
-   "stopPrice": 47.05,
-   "targetPrice": 51.6,
+   "symbol": "5392",
+   "name": "能率",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 36.9,
+   "stopPrice": 34.8,
+   "targetPrice": 38.95,
    "riskReward": 0.98,
-   "volumeRatio": 2.28,
-   "changePct": 9.92,
-   "turnoverYi": 2.1,
-   "amp5": 6.62,
-   "sector": "電腦及週邊",
+   "volumeRatio": 3.98,
+   "changePct": 9.7,
+   "turnoverYi": 3.77,
+   "amp5": 8.01,
+   "sector": "光電",
    "tags": [
     "族群帶頭",
-    "外資買超",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.3倍、成交2.1億、5日振幅6.6%、電腦及週邊同族群5檔發動、外資買超、月營收年增61%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.0倍、成交3.8億、5日振幅8.0%、光電同族群4檔發動、月營收年增35%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    124,
-    247
+    149,
+    299
    ],
-   "prevClose": 49.3,
-   "openMin": 49.3,
-   "openMax": 50.7,
-   "openHi": 49.3,
+   "prevClose": 36.75,
+   "openMin": 36.75,
+   "openMax": 37.85,
+   "openHi": 36.85,
+   "rank": 4
+  },
+  {
+   "market": "TWSE",
+   "symbol": "6206",
+   "name": "飛捷",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 129.5,
+   "stopPrice": 125.0,
+   "targetPrice": 133.5,
+   "riskReward": 0.89,
+   "volumeRatio": 5.46,
+   "changePct": 9.79,
+   "turnoverYi": 4.3,
+   "amp5": 4.79,
+   "sector": "電腦及週邊",
+   "tags": [
+    "族群帶頭",
+    "爆量",
+    "營收成長",
+    "昨日漲停"
+   ],
+   "reason": "量5.5倍、成交4.3億、5日振幅4.8%、電腦及週邊同族群16檔發動、月營收年增20%、昨日漲停（隔天常跳空，開高不追）",
+   "posMax": [
+    143,
+    285
+   ],
+   "prevClose": 129.0,
+   "openMin": 129.0,
+   "openMax": 132.5,
+   "openHi": 129.0,
    "rank": 5
   },
   {
    "market": "TWSE",
-   "symbol": "1519",
-   "name": "華城",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 585.0,
-   "stopPrice": 560.0,
-   "targetPrice": 609.0,
-   "riskReward": 0.96,
-   "volumeRatio": 2.0,
+   "symbol": "6215",
+   "name": "和椿",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 90.5,
+   "stopPrice": 85.0,
+   "targetPrice": 95.9,
+   "riskReward": 0.98,
+   "volumeRatio": 3.42,
    "changePct": 9.98,
-   "turnoverYi": 16.4,
-   "amp5": 6.05,
-   "sector": "電機機械",
+   "turnoverYi": 3.65,
+   "amp5": 8.6,
+   "sector": "其他電子",
    "tags": [
     "族群帶頭",
-    "外資買超",
-    "投信買超",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量2.0倍、成交16.4億、5日振幅6.0%、電機機械同族群2檔發動、外資買超、投信買超、月營收年增33%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量3.4倍、成交3.6億、5日振幅8.6%、其他電子同族群4檔發動、月營收年增61%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    968,
-    1937
+    153,
+    306
    ],
-   "prevClose": 584.0,
-   "openMin": 584.0,
-   "openMax": 601.0,
-   "openHi": 584.0,
+   "prevClose": 90.4,
+   "openMin": 90.4,
+   "openMax": 93.1,
+   "openHi": 90.4,
    "rank": 6
   },
   {
    "market": "TWSE",
-   "symbol": "2328",
-   "name": "廣宇",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 43.2,
-   "stopPrice": 41.6,
-   "targetPrice": 44.75,
-   "riskReward": 0.97,
-   "volumeRatio": 2.21,
-   "changePct": 6.84,
-   "turnoverYi": 3.35,
-   "amp5": 5.21,
-   "sector": "電子零組件",
+   "symbol": "7750",
+   "name": "新代",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 1670.0,
+   "stopPrice": 1555.0,
+   "targetPrice": 1780.0,
+   "riskReward": 0.96,
+   "volumeRatio": 3.11,
+   "changePct": 7.59,
+   "turnoverYi": 63.18,
+   "amp5": 9.81,
+   "sector": "電機機械",
    "tags": [
     "族群帶頭",
     "營收成長"
    ],
-   "reason": "量2.2倍、成交3.3億、5日振幅5.2%、電子零組件同族群4檔發動、月營收年增77%",
+   "reason": "量3.1倍、成交63.2億、5日振幅9.8%、電機機械同族群12檔發動、月營收年增146%",
    "posMax": [
-    181,
-    362
+    2744,
+    5488
    ],
-   "prevClose": 42.95,
-   "openMin": 42.95,
-   "openMax": 44.2,
-   "openHi": 43.15,
+   "prevClose": 1630.0,
+   "openMin": 1630.0,
+   "openMax": 1675.0,
+   "openHi": 1665.0,
    "rank": 7
   },
   {
-   "market": "TWSE",
-   "symbol": "3706",
-   "name": "神達",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 64.9,
-   "stopPrice": 63.1,
-   "targetPrice": 66.6,
-   "riskReward": 0.94,
-   "volumeRatio": 2.05,
-   "changePct": 5.26,
-   "turnoverYi": 7.59,
-   "amp5": 3.84,
-   "sector": "電腦及週邊",
+   "market": "TPEX",
+   "symbol": "4577",
+   "name": "達航科技",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 106.5,
+   "stopPrice": 100.5,
+   "targetPrice": 112.0,
+   "riskReward": 0.92,
+   "volumeRatio": 2.85,
+   "changePct": 9.5,
+   "turnoverYi": 2.13,
+   "amp5": 7.82,
+   "sector": "其他電子",
    "tags": [
     "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
+    "營收成長",
+    "昨日漲停"
    ],
-   "reason": "量2.1倍、成交7.6億、5日振幅3.8%、電腦及週邊同族群5檔發動、外資買超、投信買超、月營收年增119%",
+   "reason": "量2.8倍、成交2.1億、5日振幅7.8%、其他電子同族群4檔發動、月營收年增91%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    413,
-    826
+    104,
+    207
    ],
-   "prevClose": 64.0,
-   "openMin": 64.0,
-   "openMax": 65.9,
-   "openHi": 64.8,
+   "prevClose": 106.0,
+   "openMin": 106.0,
+   "openMax": 109.0,
+   "openHi": 106.0,
    "rank": 8
   }
  ],
@@ -252,137 +252,132 @@
   {
    "side": "short",
    "market": "TWSE",
-   "symbol": "6526",
-   "name": "達發",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 755.0,
-   "stopPrice": 771.0,
-   "targetPrice": 718.0,
-   "riskReward": 2.31,
-   "volumeRatio": 1.91,
-   "changePct": 1.19,
-   "turnoverYi": 27.22,
-   "amp5": 8.07,
-   "sector": "半導體",
+   "symbol": "5534",
+   "name": "長虹",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 62.2,
+   "stopPrice": 63.5,
+   "targetPrice": 60.4,
+   "riskReward": 1.38,
+   "volumeRatio": 7.8,
+   "changePct": 0.0,
+   "turnoverYi": 2.01,
+   "amp5": 2.54,
+   "sector": "建材營造",
    "tags": [
-    "放量不漲",
+    "假突破",
     "族群同弱",
-    "外資賣超",
-    "投信賣超"
+    "爆量",
+    "均線轉弱"
    ],
-   "reason": "前日大漲後放量不漲（+1.2%）、量1.9倍、成交27.2億、半導體同族群6檔轉弱、外資賣超、投信賣超",
+   "reason": "假突破 20 日高後收回（+0.0%）、量7.8倍、成交2.0億、建材營造同族群3檔轉弱",
    "posMax": [
-    1626,
-    3253
+    60,
+    120
    ],
    "rank": 1
   },
   {
    "side": "short",
-   "market": "TPEX",
-   "symbol": "3264",
-   "name": "欣銓",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 150.5,
-   "stopPrice": 154.0,
-   "targetPrice": 143.0,
-   "riskReward": 2.14,
-   "volumeRatio": 1.85,
-   "changePct": 0.66,
-   "turnoverYi": 23.6,
-   "amp5": 8.78,
+   "market": "TWSE",
+   "symbol": "2449",
+   "name": "京元電子",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 164.5,
+   "stopPrice": 168.0,
+   "targetPrice": 156.5,
+   "riskReward": 2.29,
+   "volumeRatio": 3.93,
+   "changePct": -0.58,
+   "turnoverYi": 116.87,
+   "amp5": 7.44,
    "sector": "半導體",
    "tags": [
     "放量不漲",
-    "族群同弱",
-    "外資賣超",
-    "投信賣超"
+    "族群同弱"
    ],
-   "reason": "前日大漲後放量不漲（+0.7%）、量1.8倍、成交23.6億、半導體同族群6檔轉弱、外資賣超、投信賣超",
+   "reason": "前日大漲後放量不漲（-0.6%）、量3.9倍、成交116.9億、半導體同族群23檔轉弱",
    "posMax": [
-    1413,
-    2826
+    4718,
+    9436
    ],
    "rank": 2
   },
   {
    "side": "short",
-   "market": "TWSE",
-   "symbol": "3661",
-   "name": "世芯-KY",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 4455.0,
-   "stopPrice": 4545.0,
-   "targetPrice": 4235.0,
-   "riskReward": 2.44,
-   "volumeRatio": 1.68,
-   "changePct": -0.33,
-   "turnoverYi": 343.92,
-   "amp5": 8.8,
-   "sector": "半導體",
+   "market": "TPEX",
+   "symbol": "6188",
+   "name": "廣明",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 50.9,
+   "stopPrice": 52.0,
+   "targetPrice": 48.4,
+   "riskReward": 2.27,
+   "volumeRatio": 3.66,
+   "changePct": 1.96,
+   "turnoverYi": 2.21,
+   "amp5": 6.99,
+   "sector": "電腦及週邊",
    "tags": [
     "放量不漲",
-    "族群同弱",
-    "投信賣超"
+    "族群同弱"
    ],
-   "reason": "前日大漲後放量不漲（-0.3%）、量1.7倍、成交343.9億、半導體同族群6檔轉弱、投信賣超",
+   "reason": "前日大漲後放量不漲（+2.0%）、量3.7倍、成交2.2億、電腦及週邊同族群6檔轉弱",
    "posMax": [
-    22103,
-    44206
+    86,
+    171
    ],
    "rank": 3
   },
   {
    "side": "short",
-   "market": "TPEX",
-   "symbol": "8299",
-   "name": "群聯",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 1530.0,
-   "stopPrice": 1565.0,
-   "targetPrice": 1455.0,
-   "riskReward": 2.14,
-   "volumeRatio": 1.72,
-   "changePct": 0.0,
-   "turnoverYi": 79.22,
-   "amp5": 7.26,
-   "sector": "半導體",
+   "market": "TWSE",
+   "symbol": "3048",
+   "name": "益登",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 40.65,
+   "stopPrice": 41.5,
+   "targetPrice": 38.65,
+   "riskReward": 2.35,
+   "volumeRatio": 4.34,
+   "changePct": -0.24,
+   "turnoverYi": 1.95,
+   "amp5": 5.88,
+   "sector": "電子通路",
    "tags": [
     "放量不漲",
-    "族群同弱",
-    "外資賣超"
+    "族群同弱"
    ],
-   "reason": "前日大漲後放量不漲（+0.0%）、量1.7倍、成交79.2億、半導體同族群6檔轉弱、外資賣超",
+   "reason": "前日大漲後放量不漲（-0.2%）、量4.3倍、成交2.0億、電子通路同族群3檔轉弱",
    "posMax": [
-    5304,
-    10608
+    74,
+    148
    ],
    "rank": 4
   },
   {
    "side": "short",
    "market": "TWSE",
-   "symbol": "5269",
-   "name": "祥碩",
-   "tradeDate": "2026-12-18",
-   "entryPrice": 1155.0,
-   "stopPrice": 1180.0,
-   "targetPrice": 1100.0,
-   "riskReward": 2.2,
-   "volumeRatio": 1.71,
-   "changePct": 0.43,
-   "turnoverYi": 8.1,
-   "amp5": 6.97,
-   "sector": "半導體",
+   "symbol": "6285",
+   "name": "啟碁",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 242.5,
+   "stopPrice": 247.5,
+   "targetPrice": 230.5,
+   "riskReward": 2.4,
+   "volumeRatio": 2.71,
+   "changePct": -1.37,
+   "turnoverYi": 156.37,
+   "amp5": 8.5,
+   "sector": "通信網路",
    "tags": [
     "放量不漲",
-    "族群同弱",
-    "外資賣超"
+    "族群同弱"
    ],
-   "reason": "前日大漲後放量不漲（+0.4%）、量1.7倍、成交8.1億、半導體同族群6檔轉弱、外資賣超",
+   "reason": "前日大漲後放量不漲（-1.4%）、量2.7倍、成交156.4億、通信網路同族群7檔轉弱",
    "posMax": [
-    523,
-    1047
+    7671,
+    15342
    ],
    "rank": 5
   }
@@ -403,90 +398,18 @@
   },
   "universe": [
    {
-    "symbol": "1303",
-    "name": "南亞",
+    "symbol": "2359",
+    "name": "所羅門",
     "market": "TWSE",
-    "prevClose": 215.5,
+    "prevClose": 116.0,
     "canShort": true,
     "prevLimitUp": true
    },
    {
-    "symbol": "1519",
-    "name": "華城",
+    "symbol": "2395",
+    "name": "研華",
     "market": "TWSE",
-    "prevClose": 584.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "1802",
-    "name": "台玻",
-    "market": "TWSE",
-    "prevClose": 58.6,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "1815",
-    "name": "富喬",
-    "market": "TPEX",
-    "prevClose": 106.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2049",
-    "name": "上銀",
-    "market": "TWSE",
-    "prevClose": 320.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2301",
-    "name": "光寶科",
-    "market": "TWSE",
-    "prevClose": 213.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2344",
-    "name": "華邦電",
-    "market": "TWSE",
-    "prevClose": 112.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2360",
-    "name": "致茂",
-    "market": "TWSE",
-    "prevClose": 1020.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2368",
-    "name": "金像電",
-    "market": "TWSE",
-    "prevClose": 718.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2449",
-    "name": "京元電子",
-    "market": "TWSE",
-    "prevClose": 172.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2451",
-    "name": "創見",
-    "market": "TWSE",
-    "prevClose": 264.5,
+    "prevClose": 776.0,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -494,7 +417,7 @@
     "symbol": "2464",
     "name": "盟立",
     "market": "TWSE",
-    "prevClose": 180.5,
+    "prevClose": 198.5,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -502,127 +425,7 @@
     "symbol": "2465",
     "name": "麗臺",
     "market": "TWSE",
-    "prevClose": 102.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2467",
-    "name": "志聖",
-    "market": "TWSE",
-    "prevClose": 277.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2485",
-    "name": "兆赫",
-    "market": "TWSE",
-    "prevClose": 33.25,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "2492",
-    "name": "華新科",
-    "market": "TWSE",
-    "prevClose": 240.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3026",
-    "name": "禾伸堂",
-    "market": "TWSE",
-    "prevClose": 368.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3037",
-    "name": "欣興",
-    "market": "TWSE",
-    "prevClose": 656.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3105",
-    "name": "穩懋",
-    "market": "TPEX",
-    "prevClose": 585.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3163",
-    "name": "波若威",
-    "market": "TPEX",
-    "prevClose": 353.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3167",
-    "name": "大量",
-    "market": "TWSE",
-    "prevClose": 573.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3234",
-    "name": "光環",
-    "market": "TPEX",
-    "prevClose": 125.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3406",
-    "name": "玉晶光",
-    "market": "TWSE",
-    "prevClose": 686.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3532",
-    "name": "台勝科",
-    "market": "TWSE",
-    "prevClose": 189.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3533",
-    "name": "嘉澤",
-    "market": "TWSE",
-    "prevClose": 1725.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3563",
-    "name": "牧德",
-    "market": "TWSE",
-    "prevClose": 577.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3605",
-    "name": "宏致",
-    "market": "TWSE",
     "prevClose": 112.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "3653",
-    "name": "健策",
-    "market": "TWSE",
-    "prevClose": 5505.0,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -630,7 +433,7 @@
     "symbol": "4526",
     "name": "東台",
     "market": "TWSE",
-    "prevClose": 36.5,
+    "prevClose": 40.15,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -638,200 +441,32 @@
     "symbol": "4576",
     "name": "大銀微系統",
     "market": "TWSE",
-    "prevClose": 262.0,
+    "prevClose": 288.0,
     "canShort": true,
     "prevLimitUp": true
    },
    {
-    "symbol": "4991",
-    "name": "環宇-KY",
+    "symbol": "6166",
+    "name": "凌華",
+    "market": "TWSE",
+    "prevClose": 127.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "8234",
+    "name": "新漢",
     "market": "TPEX",
-    "prevClose": 242.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "5274",
-    "name": "信驊",
-    "market": "TPEX",
-    "prevClose": 12825.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "5340",
-    "name": "建榮",
-    "market": "TPEX",
-    "prevClose": 70.6,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "5475",
-    "name": "德宏",
-    "market": "TPEX",
-    "prevClose": 169.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6173",
-    "name": "信昌電",
-    "market": "TPEX",
-    "prevClose": 157.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6213",
-    "name": "聯茂",
-    "market": "TWSE",
-    "prevClose": 517.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6285",
-    "name": "啟碁",
-    "market": "TWSE",
-    "prevClose": 255.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6415",
-    "name": "矽力*-KY",
-    "market": "TWSE",
-    "prevClose": 339.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6426",
-    "name": "統新",
-    "market": "TWSE",
-    "prevClose": 240.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6442",
-    "name": "光聖",
-    "market": "TWSE",
-    "prevClose": 954.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6451",
-    "name": "訊芯-KY",
-    "market": "TWSE",
-    "prevClose": 210.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6515",
-    "name": "穎崴",
-    "market": "TWSE",
-    "prevClose": 3340.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6533",
-    "name": "晶心科",
-    "market": "TWSE",
-    "prevClose": 234.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6672",
-    "name": "騰輝電子-KY",
-    "market": "TWSE",
-    "prevClose": 377.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6690",
-    "name": "安碁資訊",
-    "market": "TPEX",
-    "prevClose": 347.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6727",
-    "name": "亞泰金屬",
-    "market": "TPEX",
-    "prevClose": 276.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6834",
-    "name": "天二科技",
-    "market": "TWSE",
-    "prevClose": 100.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6919",
-    "name": "康霈*",
-    "market": "TWSE",
-    "prevClose": 82.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6933",
-    "name": "AMAX-KY",
-    "market": "TWSE",
-    "prevClose": 265.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6949",
-    "name": "沛爾*-創",
-    "market": "TWSE",
-    "prevClose": 46.2,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7610",
-    "name": "聯友金屬-創",
-    "market": "TWSE",
-    "prevClose": 786.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7734",
-    "name": "印能科技",
-    "market": "TPEX",
-    "prevClose": 1740.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "8996",
-    "name": "高力",
-    "market": "TWSE",
-    "prevClose": 1245.0,
+    "prevClose": 78.4,
     "canShort": true,
     "prevLimitUp": true
    }
   ],
   "regime": {
    "label": "盤整",
-   "dist": 2.77,
-   "slope": -1.74,
-   "asof": "2026-12-17"
+   "dist": 1.18,
+   "slope": -0.25,
+   "asof": "2026-12-18"
   }
  },
  "outlookFilter": null
