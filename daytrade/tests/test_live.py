@@ -735,3 +735,38 @@ class TStreak(unittest.TestCase):
         out = [mon.streak(self._q(8600 + 1500 * (i + 1), 104 - i), t1 + 60 * (i + 1)) for i in range(3)]
         self.assertTrue(out[2] and "尾盤大單連賣" in out[2][1])
         self.assertEqual([e["phase"] for e in mon.events], ["開盤", "開盤", "尾盤"])
+
+
+class TPickShortTrendAndFlowStop(unittest.TestCase):
+    def test_pick_short_blocked_on_uptrend_index(self):
+        # 多頭盤不選空（2026-12-19）：指數漲逾 +0.5% 時盤中選空不發；指數平盤則照發
+        lc = live.live_cfg({})
+        bk = lambda b, a: {"bid": [[b, 1]], "ask": [[a, 1]]}
+        t0 = datetime(2026, 12, 14, 10, 0, tzinfo=TZ).timestamp()
+        def run(mon, code):
+            out = None
+            for i, (v, z) in enumerate([(1000, 98.1), (1400, 98.0), (1900, 97.9)]):
+                st = mon.ustate.get(code, {}).get("pk") or {}
+                h, l = max(z, st.get("h") or z), min(z, st.get("l") or z)
+                out = mon.pick({"code": code, "z": z, "y": 100.0, "o": 99.0, "h": h, "l": l, "v": v,
+                                "book": bk(z - 0.1, z)}, t0 + 60 * i)
+            return out
+        mon = live.Monitor({}, lc); mon.uinfo = {"B": {"avgVal": 1e9, "name": "乙", "dt": True}}
+        mon.index = {"z": 10100, "y": 10000}          # 指數 +1.0% 多頭盤
+        self.assertIsNone(run(mon, "B"))
+        mon2 = live.Monitor({}, lc); mon2.uinfo = {"B": {"avgVal": 1e9, "name": "乙", "dt": True}}
+        mon2.index = {"z": 10020, "y": 10000}         # 指數 +0.2%，未達門檻
+        k, _ = run(mon2, "B")
+        self.assertEqual(k, "short")
+        self.assertTrue(mon._idx_uptrend(0.5)); self.assertFalse(mon2._idx_uptrend(0.5))
+        self.assertFalse(live.Monitor({}, lc)._idx_uptrend(0.5))   # 無指數資料不擋
+
+    def test_flow_eval_stop_floor_only_flow(self):
+        # 大單打入評估停損下限 -3%（2026-12-19）；盤中選股口徑不變
+        mon = live.Monitor({}, live.live_cfg({}))
+        mon.events = [{"type": "flow", "code": "A", "side": "long", "z": 100.0},
+                      {"type": "pick", "code": "A", "side": "long", "z": 100.0}]
+        mon.quotes = {"A": {"p": 86.8}}               # 到收盤 -13.2%
+        mon.flow_eval("flow"); mon.flow_eval("pick")
+        self.assertEqual(mon.events[0]["ret"], -3.0)
+        self.assertLess(mon.events[1]["ret"], -13.0)

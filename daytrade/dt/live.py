@@ -58,11 +58,11 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # 全市場大單打入（收錄清單、約每分鐘一輪）：成交值 ≥ 近5日均成交值 × flow_ratio（夾在 flow_min～flow_max，以 60 秒計）
                 "flow": True, "flow_ratio": 0.05, "flow_min": 30_000_000, "flow_max": 500_000_000, "flow_start_min": 5,
                 "flow_pct_min": 1.0, "flow_pct_max": 7.5, "flow_cooldown_sec": 1800, "flow_max_per_code": 3, "flow_max_lines": 8,
-                "flow_cost_pct": 0.35,
+                "flow_cost_pct": 0.35, "flow_stop_pct": 3.0,   # 大單打入評估停損下限 -3%（2026-12-19 核准，比照模擬帳戶）
                 # 盤中選股訊號（量比＋主動買賣比，收錄清單、約每分鐘一輪）：09:10～12:30，近 5 分鐘量比 ≥ pick_ratio、
                 # 主動買（外盤）占 ≥ pick_share、漲 1%～8%、在開盤價之上 → 強；主動賣占 ≥ pick_share、跌幅對稱、在開盤價之下、可當沖 → 弱。每檔每天一次。
                 "pick": True, "pick_start_min": 10, "pick_end_min": 210, "pick_pct_min": 1.0, "pick_pct_max": 8.0,
-                "pick_ratio": 3.0, "pick_share": 0.65, "pick_short_max_drop": 3.0, "pick_short_idx_drop": 2.0, "pick_win_sec": 300, "pick_event": True, "pick_known_min": 0.3, "pick_max_lines": 8,
+                "pick_ratio": 3.0, "pick_share": 0.65, "pick_short_max_drop": 3.0, "pick_short_idx_drop": 2.0, "pick_short_idx_up": 0.5, "pick_win_sec": 300, "pick_event": True, "pick_known_min": 0.3, "pick_max_lines": 8,
                 # 大單連買／連賣：同一檔連續 streak_n 輪（約每分鐘一輪）大額成交且同方向（外盤連買／內盤連賣）
                 # → 通知並標時段（開盤 <30 分、尾盤 ≥13:00、其餘盤中）；連到 streak_again 輪再通知一次
                 "streak": True, "streak_n": 3, "streak_again": 5, "streak_cooldown_sec": 1800,
@@ -306,7 +306,8 @@ class Monitor:
             kind, sh = "long", share
         elif (1 - share) >= lc["pick_share"] and -lc.get("pick_short_max_drop", 3.0) <= pct <= -lc["pick_pct_min"] and z < o \
                 and (new_lo or not ev) and info.get("dt", True) and not info.get("dts") \
-                and not self._idx_deep_drop(lc.get("pick_short_idx_drop", 2.0)):
+                and not self._idx_deep_drop(lc.get("pick_short_idx_drop", 2.0)) \
+                and not self._idx_uptrend(lc.get("pick_short_idx_up", 0.5)):
             kind, sh = "short", 1 - share
         else:
             up = lc["pick_pct_min"] <= pct <= lc["pick_pct_max"] and z > o
@@ -330,7 +331,10 @@ class Monitor:
                 continue
             c = self.quotes[e["code"]]["p"]
             r = (c / e["z"] - 1) * 100 if e["side"] == "long" else (e["z"] / c - 1) * 100
-            e["close"], e["ret"] = c, round(r - self.lc["flow_cost_pct"], 2)
+            ret = round(r - self.lc["flow_cost_pct"], 2)
+            if etype == "flow":   # 大單打入加停損出場口徑：報酬下限 -flow_stop_pct%（事後收盤價近似，無盤中路徑）
+                ret = max(ret, -self.lc.get("flow_stop_pct", 3.0))
+            e["close"], e["ret"] = c, ret
             rows.append(e)
         out = {}
         for k in ("long", "short"):
@@ -385,6 +389,13 @@ class Monitor:
         ix = self.index or {}
         z, y = ix.get("z"), ix.get("y")
         return bool(z and y and (z - y) / y * 100 <= -pct)
+
+    def _idx_uptrend(self, pct):
+        """指數當日漲幅是否已逾 pct%（多頭盤不選空用，2026-12-19 核准；
+        指數無量、算不出均價線，以漲幅作趨勢替代；無指數資料回 False）。"""
+        ix = self.index or {}
+        z, y = ix.get("z"), ix.get("y")
+        return bool(z and y and (z - y) / y * 100 > pct)
 
     def mkt(self):
         """大盤狀態：開低／開高走低（沒有指數資料時都是 False）。"""

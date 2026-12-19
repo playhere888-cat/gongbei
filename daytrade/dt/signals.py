@@ -16,6 +16,7 @@ ON_DIR = os.path.join("data", "overnight")
 LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "long": "做多候選", "gap": "竭盡缺口做空",
          "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
+FLOW_STOP_PCT = 3.0   # 大單打入評估停損下限 -3%（2026-12-19 核准，比照模擬帳戶結算；live.py flow_stop_pct 同步）
 
 
 def _load(path):
@@ -43,7 +44,8 @@ def collect(days=60):
     for d in fdays[-days:]:
         for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
             if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak"):
-                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": e["ret"],
+                ret = max(e["ret"], -FLOW_STOP_PCT) if e["type"] == "flow" else e["ret"]   # 大單打入停損下限（歷史紀錄一併套用）
+                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": ret,
                              "code": e.get("code"), "name": e.get("name")})
     rdays = sorted(f[:-5] for f in (os.listdir(REVIEW_DIR) if os.path.isdir(REVIEW_DIR) else []) if f.endswith(".json"))
     for d in rdays[-days:]:

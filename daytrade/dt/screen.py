@@ -3,7 +3,7 @@ import math
 from collections import Counter
 
 CHECK_ORDER = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可現股當沖", "昨日未跌停", "昨日收強", "昨日收在高檔",
-               "三條價格可計算", "進場離漲停夠遠", "風報比"]
+               "三條價格可計算", "進場離漲停夠遠", "風報比", "停損距離"]
 LIMIT_GAP = 0.02   # 進場價至少離隔天漲停（做空：跌停）2%，避免貼著漲跌停追價
 LONG_DEFAULT = {"chg_min": 2.0, "close_pos_min": 0.67, "open_gap": [0.0, 3.0],
                 "w_sector": 2.0, "w_inst": 1.5, "w_rev": 1.0}   # 排序加分權重   # 開盤相對昨收在這區間才做（回測較佳）
@@ -86,6 +86,9 @@ def evaluate(cfg, q, hist, excl_by, ext=None):
     lim = q["close"] * 1.1   # 隔天漲停價（約）
     chk("進場離漲停夠遠", f"{(lim / entry - 1) * 100:.1f}%", f">={LIMIT_GAP * 100:.0f}%", entry <= lim * (1 - LIMIT_GAP))
     chk("風報比", None if rr is None else round(rr, 2), f">={p['rr_min']}", rr is not None and rr >= p["rr_min"])
+    smax = c.get("stop_max_pct", 3.5)   # 停損距離上限（2026-12-19 核准：小賠紀律，停損太寬的做多候選剔除）
+    sd = (entry - stop) / entry * 100 if entry else None
+    chk("停損距離", None if sd is None else round(sd, 2), f"<={smax}%", sd is not None and sd <= smax)
     return {"code": q["code"], "name": q["name"], "market": q["market"], "checks": checks,
             "m": {"ratio": ratio, "amp5": amp5, "chg": chg, "entry": entry, "stop": stop, "target": target,
                   "rr": rr, "value": q["value"], "close": q["close"]}}

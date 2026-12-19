@@ -22,3 +22,14 @@ def test_signals_board(tmp_path, monkeypatch):
     assert g[("pick", "long")]["byTime"][0]["n"] == 1 and g[("pick", "long")]["byTime"][2]["n"] == 1
     assert g[("gap", "short")]["all"]["avg"] == 2.0 and g[("long", "long")]["all"]["n"] == 1
     assert json.load(open("docs/data/signals.json"))["days"] == 1
+
+
+def test_flow_stop_floor(tmp_path, monkeypatch):
+    # 大單打入停損下限 -3%（2026-12-19）：歷史紀錄 -13.2% 以 -3% 計，盤中選股不套
+    monkeypatch.chdir(tmp_path)
+    os.makedirs("data/flow")
+    json.dump({"events": [{"type": "flow", "side": "long", "t": "10:05:00", "ret": -13.2},
+                          {"type": "pick", "side": "long", "t": "10:07:00", "ret": -5.75}]},
+              open("data/flow/2026-12-16.json", "w"))
+    rows = signals.collect()
+    assert [r["ret"] for r in rows] == [-3.0, -5.75]

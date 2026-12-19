@@ -456,3 +456,19 @@ class InstByDate(unittest.TestCase):
         finally:
             S.get_json = old
         self.assertEqual(out["2330"], {"foreign": -1000.0, "trust": 5000.0})
+
+
+class TStopCap(unittest.TestCase):
+    def test_long_stop_distance_cap(self):
+        # 停損距離上限 3.5%（2026-12-19）：振幅大 → 停損 0.7×amp5 逾上限 → 做多候選剔除
+        y = q("AAA", 105, 106, 101, 4_000_000, 4.1e8, 100)
+        wide = [q("AAA", 100, 104, 96, 1_000_000, 1e8, 100) for _ in range(5)]    # amp5=8% → 停損距離 5.6%
+        e = screen.evaluate(CFG, y, wide, [])
+        chk = {c["name"]: c for c in e["checks"]}
+        self.assertFalse(chk["停損距離"]["ok"]); self.assertGreater(chk["停損距離"]["value"], 3.5)
+        narrow = [q("AAA", 100, 102, 98, 1_000_000, 1e8, 100) for _ in range(5)]  # amp5=4% → 停損距離 2.8%
+        e2 = screen.evaluate(CFG, y, narrow, [])
+        self.assertTrue({c["name"]: c for c in e2["checks"]}["停損距離"]["ok"])
+        # 做空不受此上限影響（檢查清單沒有停損距離）
+        es = screen.evaluate_short(CFG, q("AAA", 95, 99, 94, 4_000_000, 4e8, 100), wide, [])
+        self.assertNotIn("停損距離", {c["name"] for c in es["checks"]})
