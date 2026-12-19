@@ -770,3 +770,40 @@ class TPickShortTrendAndFlowStop(unittest.TestCase):
         mon.flow_eval("flow"); mon.flow_eval("pick")
         self.assertEqual(mon.events[0]["ret"], -3.0)
         self.assertLess(mon.events[1]["ret"], -13.0)
+
+
+class TObRatio(unittest.TestCase):
+    """開盤內外盤比觀察（2026-12-19）：09:00～09:04 推估外盤佔比＋特大買單，只記錄不推播。"""
+
+    def _run(self, mon, code, rows):
+        t0 = datetime(2026, 12, 21, 9, 0, tzinfo=TZ).timestamp()
+        out = None
+        for i, (v, z) in enumerate(rows):
+            out = mon.ob_ratio({"code": code, "name": code, "z": z, "y": 100.0, "o": z, "v": v,
+                                "book": {"bid": [[z - 0.1, 1]], "ask": [[z, 1]]}}, t0 + 60 * i)
+        return out
+
+    def test_open_outer_dominant_with_big_buy(self):
+        mon = live.Monitor({}, live.live_cfg({}))
+        mon.uinfo = {c: {"avgVal": 1e9, "name": c} for c in "ABCD"}
+        # A：每輪成交價 ≥ 上一輪委賣（外盤），單輪 300 張×105 ≈ 3,150 萬 ≥ 特大門檻（大單門檻 5,000 萬×0.5）
+        ev = self._run(mon, "A", [(1000, 105.0), (1300, 105.0), (1400, 105.1), (1450, 105.1), (1500, 105.2)])
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev["type"], "ob_ratio"); self.assertEqual(ev["share"], 100)
+        self.assertGreaterEqual(ev["big"], 25_000_000)
+        # 每檔每天只結算一次
+        self.assertIsNone(self._run(mon, "A", [(2000, 106.0)] * 5))
+        # B：內盤為主（成交價 ≤ 上一輪委買）→ 不觸發
+        self.assertIsNone(self._run(mon, "B", [(1000, 98.0), (1400, 97.8), (1800, 97.6), (1850, 97.5), (1900, 97.4)]))
+        # C：資料缺失（只有 09:04 一筆、無增量可判方向）→ 不觸發
+        t4 = datetime(2026, 12, 21, 9, 4, tzinfo=TZ).timestamp()
+        self.assertIsNone(mon.ob_ratio({"code": "C", "z": 101.0, "y": 100.0, "v": 500,
+                                        "book": {"bid": [[100.9, 1]], "ask": [[101.0, 1]]}}, t4))
+        # D：外盤佔比高但量太小、無特大買單 → 不觸發
+        self.assertIsNone(self._run(mon, "D", [(100, 105.0), (110, 105.0), (120, 105.1), (125, 105.1), (130, 105.2)]))
+        self.assertEqual([e["code"] for e in mon.events], ["A"])
+        # 收盤結算：訊號價 105.2 → 收盤 110.25，扣 0.35% 成本
+        mon.quotes = {"A": {"p": 110.25}}
+        out = mon.flow_eval("ob_ratio")
+        self.assertEqual(out["long"]["n"], 1)
+        self.assertAlmostEqual(mon.events[0]["ret"], round((110.25 / 105.2 - 1) * 100 - 0.35, 2))

@@ -67,6 +67,12 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # → 通知並標時段（開盤 <30 分、尾盤 ≥13:00、其餘盤中）；連到 streak_again 輪再通知一次
                 "streak": True, "streak_n": 3, "streak_again": 5, "streak_cooldown_sec": 1800,
                 "streak_max_per_code": 3, "streak_open_min": 30, "streak_close_min": 240,
+                # 開盤內外盤比觀察（2026-12-19 核准，先記錄不計分、不推播）：09:00～09:04 累計推估外盤佔比
+                # ≥ ob_share、單輪外盤成交值 ≥ 大單門檻 × ob_big_ratio（特大買單跡象）、累計成交值 ≥ 近5日均成交值
+                # × ob_vol_ratio（量能大）→ 記 ob_ratio 事件，收盤 flow_eval 算到收盤結果。MIS 無真內外盤量，
+                # 方向推估同盤中選股（成交價對上一輪委買賣價），是替代指標不是真內外盤。
+                "ob": True, "ob_end_min": 4, "ob_share": 0.65, "ob_known_min": 0.3,
+                "ob_big_ratio": 0.5, "ob_vol_ratio": 0.02,
                 "watch": [], "near_pct": 0.5, "price_alerts": [], "max_failures": 20, "report_every_min": 30}
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
       "Accept-Language": "zh-TW,zh;q=0.9", "Referer": "https://mis.twse.com.tw/stock/index?lang=zhHant"}
@@ -322,6 +328,60 @@ class Monitor:
                     ratio=round(ratio, 1), share=round(sh * 100), basis=basis)
         return (kind, f"{'🟥強' if kind == 'long' else '🟩弱'} {code} {name} {z:g}（{pct:+.1f}%）"
                       f"{'剛創新高' if kind == 'long' else '剛破新低'}，量比 {ratio:.1f}（{basis}）、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
+
+    def ob_ratio(self, q, now_ts):
+        """開盤內外盤比觀察（2026-12-19 核准，先記錄不計分、不推播）：
+        09:00～09:04 每輪（約 1 分鐘）把成交量增量依上一輪最佳買賣價分成外盤（主動買）／內盤（主動賣）累計，
+        09:04 後第一輪結算：外盤佔比 ≥ ob_share、單輪外盤成交值達特大買單門檻、量能夠大 → 記 ob_ratio 事件。
+        MIS 沒有真內外盤量，這是推估的替代指標；開盤集合競價量無前一輪基準、不計入。
+        只回傳事件（或 None），不產生 Discord 訊息；收盤後 flow_eval("ob_ratio") 算到收盤結果進訊號績效。"""
+        lc, code, z, y = self.lc, q.get("code"), q.get("z"), q.get("y")
+        if not lc.get("ob") or not code or not z or not y or not q.get("v"):
+            return None
+        u = self.ustate.setdefault(code, {})
+        est, zq = q.get("est"), z
+        if not est:
+            u["obpz"] = z
+        elif u.get("obpz"):
+            z = u["obpz"]
+        bk = q.get("book") or {}
+        mins = self._mins(now_ts)
+        cur = {"v": q["v"], "z": z, "ts": now_ts, "mins": mins,
+               "bb": bk["bid"][0][0] if bk.get("bid") and bk["bid"][0][0] else None,
+               "ba": bk["ask"][0][0] if bk.get("ask") and bk["ask"][0][0] else None}
+        prev, u["ob_prev"] = u.get("ob_prev"), cur
+        ob = u.setdefault("ob", {"buy": 0.0, "sell": 0.0, "unk": 0.0, "big": 0.0, "done": False})
+        if (prev and prev["mins"] >= 0 and q["v"] > prev["v"] and now_ts - prev["ts"] <= 150
+                and mins <= lc["ob_end_min"] and not ob["done"]):
+            val = (q["v"] - prev["v"]) * 1000 * z
+            side = self._est_side(zq, prev) if est else self._side(z, prev)
+            if side > 0:
+                ob["buy"] += val
+                ob["big"] = max(ob["big"], val)
+            elif side < 0:
+                ob["sell"] += val
+            else:
+                ob["unk"] += val
+        if ob["done"] or not lc["ob_end_min"] <= mins <= lc["ob_end_min"] + 2:
+            return None
+        ob["done"] = True   # 每檔每天只結算一次；太晚才啟動（>09:06）不補算，資料不完整
+        info = self.uinfo.get(code) or {}
+        known, total = ob["buy"] + ob["sell"], ob["buy"] + ob["sell"] + ob["unk"]
+        if info.get("x") or total <= 0 or known < lc.get("ob_known_min", 0.3) * total:
+            return None   # 排除股／無量／判得出方向的量太少 → 不觸發
+        share = ob["buy"] / known
+        avg = info.get("avgVal")
+        thr = min(lc["flow_max"], max(lc["flow_min"], avg * lc["flow_ratio"])) if avg else lc["big_value"]
+        if share < lc["ob_share"] or ob["big"] < thr * lc["ob_big_ratio"]:
+            return None
+        if avg and total < avg * lc["ob_vol_ratio"]:
+            return None   # 量能不夠大
+        pct = (z - y) / y * 100
+        name = q.get("name") or info.get("name") or ""
+        self._event(now_ts, type="ob_ratio", code=code, name=name, side="long", z=z, pct=round(pct, 2),
+                    share=round(share * 100), ratio=round(ob["buy"] / ob["sell"], 2) if ob["sell"] else None,
+                    val=round(total), big=round(ob["big"]))
+        return self.events[-1]
 
     def flow_eval(self, etype="flow"):
         """收盤後：每則大單（或盤中選股）訊號從訊號價到最後成交價的報酬（多：收/訊號−1；空：訊號/收−1），扣約 flow_cost_pct 成本。"""
@@ -1018,7 +1078,7 @@ def save_flow(mon, day, summary, pick_summary=None):
         os.makedirs(FLOW_DIR, exist_ok=True)
         with open(os.path.join(FLOW_DIR, f"{day}.json"), "w", encoding="utf-8") as f:
             json.dump({"date": day, "summary": summary, "pickSummary": pick_summary,
-                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick")]},
+                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio")]},
                       f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass
@@ -1713,6 +1773,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             f = mon.streak(_q, ts)
                             if f:
                                 stks.append(f)
+                            mon.ob_ratio(_q, ts)   # 開盤內外盤觀察：只記錄不推播
                             f = mon.overnight_entry(_q, ts)
                             if f:
                                 ons.append(f)
@@ -1760,13 +1821,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
         sleep(max(1.0, lc["poll_sec"] * backoff - (now_fn() - t0).total_seconds()))
     try:
         fe, pe, se = mon.flow_eval(), mon.flow_eval("pick"), mon.flow_eval("streak")
+        oe = mon.flow_eval("ob_ratio")   # 開盤內外盤觀察：只結算記錄，不推播
         for lab, ev in (("大單打入", fe), ("盤中選股", pe), ("大單連買連賣", se)):
             if ev["long"]["n"] or ev["short"]["n"]:
                 msg = "、".join(f"{'多' if k == 'long' else '空'} {v['n']} 則 平均 {v['avg']:+.2f}% 勝率 {v['win']}%"
                                for k, v in ev.items() if v["n"])
                 run.note(f"{lab}訊號到收盤（扣成本約 {lc['flow_cost_pct']}%）：{msg}")
                 dc_send(f"📊 今日{lab}訊號結果（訊號價→收盤，扣成本約 {lc['flow_cost_pct']}%）：{msg}", stats)
-        if any(ev[k]["n"] for ev in (fe, pe, se) for k in ("long", "short")):
+        if any(ev[k]["n"] for ev in (fe, pe, se, oe) for k in ("long", "short")):
             save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe)
     except Exception as ex:  # noqa: BLE001
         run.note(f"大單訊號結算失敗：{ex!r}"[:200])

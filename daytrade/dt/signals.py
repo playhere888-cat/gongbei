@@ -13,7 +13,7 @@ from .overnight import EXIT
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
 ON_DIR = os.path.join("data", "overnight")
-LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "long": "做多候選", "gap": "竭盡缺口做空",
+LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "ob_ratio": "開盤內外盤（觀察）", "long": "做多候選", "gap": "竭盡缺口做空",
          "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
 FLOW_STOP_PCT = 3.0   # 大單打入評估停損下限 -3%（2026-12-19 核准，比照模擬帳戶結算；live.py flow_stop_pct 同步）
@@ -43,7 +43,7 @@ def collect(days=60):
     fdays = sorted(f[:-5] for f in (os.listdir(FLOW_DIR) if os.path.isdir(FLOW_DIR) else []) if f.endswith(".json"))
     for d in fdays[-days:]:
         for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
-            if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak"):
+            if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak", "ob_ratio"):
                 ret = max(e["ret"], -FLOW_STOP_PCT) if e["type"] == "flow" else e["ret"]   # 大單打入停損下限（歷史紀錄一併套用）
                 rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": ret,
                              "code": e.get("code"), "name": e.get("name")})
@@ -72,7 +72,7 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "gap", "pick", "flow", "streak", "on_lu", "on_rev", "on_ld", "on_weak"):
+    for kind in ("long", "gap", "pick", "flow", "streak", "ob_ratio", "on_lu", "on_rev", "on_ld", "on_weak"):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:
@@ -83,7 +83,7 @@ def build(out_dir="docs", days=60, recent=20):
             for r in sorted(rs, key=lambda x: (x["date"], x["t"])):
                 cum += r["ret"]; pts.append([r["date"], round(cum, 2)])
             g["cum"] = pts
-            if kind in ("flow", "pick", "streak"):
+            if kind in ("flow", "pick", "streak", "ob_ratio"):
                 g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
             out["groups"].append(g)
     out["rows"] = sorted((r for r in rows if r.get("code")), key=lambda r: (r["date"], r["t"]))[-300:]

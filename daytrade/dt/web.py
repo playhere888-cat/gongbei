@@ -3129,7 +3129,7 @@ function cumChart(groups) {
 function sigRowsBox(date) {
   var rows = (SIG && SIG.rows || []).filter(function (r) { return !date || r.date === date; }).slice(-40).reverse();
   if (!rows.length) return null;
-  var lab = {flow: "大單打入", pick: "盤中選股", streak: "大單連買/連賣"};
+  var lab = {flow: "大單打入", pick: "盤中選股", streak: "大單連買/連賣", ob_ratio: "開盤內外盤（觀察）"};
   var box = h("div", {}, h("h4", {}, date ? "當日盤中訊號（點個股看畫面）" : "最近訊號（點個股看畫面）"));
   rows.forEach(function (r) {
     box.appendChild(h("div", {class: "srow", style: "padding:7px 12px;margin:4px 0", onclick: function () { if (BY_CODE[r.code]) openDetail(r.code, r.side); }},
@@ -3208,7 +3208,7 @@ function sigBox(open) {
   }
   var inner = h("div", {style: "padding:4px 12px 10px"}, open ? h("p", {class: "note"}, "所有訊號的歷史績效公開統計，自動累積、扣成本後計算。績效不好也會照實顯示——這是本站和報明牌最大的不同。") : null,
     open ? cumChart(SIG.groups) : null, open ? sigRowsBox(null) : null, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
-      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。筆數少時參考價值低。"));
+      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。開盤內外盤是觀察訊號（09:04 前推估外盤佔比＋特大買單，先記錄不計分）。筆數少時參考價值低。"));
   if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")), inner);
 }
