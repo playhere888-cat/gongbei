@@ -780,9 +780,26 @@ class Mis:
     HOME = ["https://mis.twse.com.tw/stock/index?lang=zhHant", "https://mis.twse.com.tw/stock/index.jsp"]
     API = ["https://mis.twse.com.tw/stock/api/getStockInfo.jsp"]
 
-    def __init__(self):
+    RETRIES, RETRY_WAIT = 2, (1.5, 3.0)  # 網路暫時性錯誤（DNS 查不到、連線被斷、逾時）隔 1.5／3 秒再試
+
+    def __init__(self, sleep=time.sleep):
         self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
-        self.ready, self.notes = False, []
+        self.ready, self.notes, self.sleep = False, [], sleep
+        self.retry_ok, self.retry_kinds = 0, {}  # 靠重試救回的次數；各類暫時性錯誤出現次數
+
+    @staticmethod
+    def transient(ex):
+        """暫時性網路錯誤才重試；HTTP 錯誤碼（已轉 RuntimeError）、JSON 壞掉等不重試。"""
+        if isinstance(ex, urllib.error.HTTPError):
+            return False
+        return isinstance(ex, (urllib.error.URLError, TimeoutError, ConnectionError, OSError))
+
+    @staticmethod
+    def kind(ex):
+        r = repr(getattr(ex, "reason", ex))
+        return ("dns" if "gaierror" in r or "Name or service" in r or "No address" in r
+                else "timeout" if "timed out" in r.lower() or "Timeout" in r
+                else "reset" if "Reset" in r or "Refused" in r or "Aborted" in r else "other")
 
     def _get(self, url, timeout=15):
         req = urllib.request.Request(url, headers=UA)
@@ -809,11 +826,20 @@ class Mis:
         q = "?ex_ch=" + urllib.parse.quote("|".join(exch), safe="|_.") + f"&json=1&delay=0&_={int(time.time() * 1000)}"
         last = None
         for base in self.API:
-            try:
-                raw = self._get(base + q)
-                return raw, json.loads(raw.decode("utf-8", "replace")).get("msgArray", [])
-            except Exception as ex:  # noqa: BLE001
-                last = ex
+            for i in range(self.RETRIES + 1):
+                try:
+                    raw = self._get(base + q)
+                    if i:
+                        self.retry_ok += 1
+                    return raw, json.loads(raw.decode("utf-8", "replace")).get("msgArray", [])
+                except Exception as ex:  # noqa: BLE001
+                    last = ex
+                    if not self.transient(ex):
+                        break
+                    k = self.kind(ex)
+                    self.retry_kinds[k] = self.retry_kinds.get(k, 0) + 1
+                    if i < self.RETRIES:
+                        self.sleep(self.RETRY_WAIT[min(i, len(self.RETRY_WAIT) - 1)])
         raise last
 
 
@@ -1541,6 +1567,8 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             streak += 1
             stats["max_streak"] = max(stats["max_streak"], streak)
             stats["last_error"] = redact(repr(ex))[:300]
+            slot = f"{t0.hour:02d}:{t0.minute // 10}0"  # 失敗集中在哪個 10 分鐘時段
+            stats.setdefault("fail_slots", {})[slot] = stats.get("fail_slots", {}).get(slot, 0) + 1
             mis.ready = False
             if streak >= lc["max_failures"]:
                 if stats["polls"] == 0:
@@ -1761,6 +1789,9 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     if mon.index is None:
         run.note("MIS 沒回加權指數（t00），大盤開低／開高走低判斷停用")
     dc_send(f"📴 即時監控結束：輪詢 {stats['polls']} 次、通知 {stats['alerts']} 則（大額成交 {nb}、委買賣大單 {nw}、策略訊號 {ns}）", stats)
+    if getattr(mis, "retry_kinds", None):
+        stats["retry_ok"], stats["retry_kinds"] = mis.retry_ok, dict(mis.retry_kinds)
+        run.note(f"MIS 暫時性錯誤 {sum(mis.retry_kinds.values())} 次（{mis.retry_kinds}），重試救回 {mis.retry_ok} 輪")
     return finish(run, stats)
 
 
@@ -1780,7 +1811,10 @@ def finish(run, stats):
         if stats["dc_fail"]:
             st.warn(f"Discord 有 {stats['dc_fail']} 則送失敗：{stats['last_dc_error']}", "確認 DISCORD_WEBHOOK_URL 是否有效（webhook 被刪除會回 404）")
         if stats["fail"]:
-            st.warn(f"MIS 輪詢失敗 {stats['fail']} 次，最後一次：{stats['last_error']}", "偶發可忽略；一直失敗看 mis_probe 步驟")
+            top = sorted((stats.get("fail_slots") or {}).items(), key=lambda kv: -kv[1])[:5]
+            st.warn(f"MIS 輪詢失敗 {stats['fail']} 次，最後一次：{stats['last_error']}"
+                    + (f"；集中時段：{'、'.join(f'{k}×{v}' for k, v in top)}" if top else ""),
+                    "偶發可忽略；一直失敗看 mis_probe 步驟")
     run.write()
     print(f"\n=== live: {run.summary()} ===")
     return 1 if run.failed_critical() else 0
