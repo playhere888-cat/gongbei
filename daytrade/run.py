@@ -641,20 +641,6 @@ def cmd_backfill_inst(cfg, args):
     return finish(run)
 
 
-def cmd_backtest(cfg, args):
-    """用歷史快照回測做多候選（隔天開高低收模擬，與盤後檢討同一套規則）。"""
-    from collections import Counter
-    from dt import backtest
-    sectors = S.load_sectors(Run("backtest"), cfg)
-    rows = backtest.run(cfg, sectors, days=args.days)
-    s = backtest.summary(rows)
-    print(f"{s['days']} 個交易日、候選 {s['n']} 檔次、進場 {s['trades']}、勝率 {s['winRate']}%、"
-          f"平均每筆淨 {s['avgPct']:+.2f}%、每檔 1 張累計 {s['net']:+,} 元")
-    print("結果分布：", dict(Counter(r["result"] for r in rows)))
-    print("注意：日 K 無法得知盤中先後，處置名單／可當沖等當日資料無法回溯，結果偏樂觀，僅供比較參數。")
-    return 0
-
-
 def cmd_rereview(cfg, args):
     """存檔日補算：沒有做空候選的（做空停用期間）用現行規則補算做空；沒有開盤跳空候選池的補算候選池；重算盤後檢討。有推播的名單不動。"""
     from dt import review
@@ -702,32 +688,6 @@ def cmd_rereview(cfg, args):
     return finish(run)
 
 
-def cmd_optimize(cfg, args):
-    """盤後策略優化：3 年回測現行參數與單一參數變體，建議寫進 docs/data/optimize.json（不自動改設定）。"""
-    from dt import optimize
-    run = Run("optimize")
-    sectors = S.load_sectors(run, cfg)
-    doc = prev = None
-    with run.step("backtest") as st:
-        doc = optimize.run(cfg, sectors, progress=lambda i, n: print(f"  {i}/{n}", flush=True))
-        for side in [k for k in ("long", "short") if k in doc]:
-            st.info(("做多" if side == "long" else "做空") + "現行", doc[side]["base"])
-            st.info(("做多" if side == "long" else "做空") + "結論", doc[side]["note"])
-        os.makedirs(os.path.join("docs", "data"), exist_ok=True)
-        path = os.path.join("docs", "data", "optimize.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                prev = json.load(f)
-        except (OSError, ValueError):
-            prev = None
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    for side in [k for k in ("long", "short") if k in (doc or {})]:
-        run.note(("做多：" if side == "long" else "做空：") + doc[side]["note"])
-    text = None if not doc or getattr(args, "no_notify", False) else optimize.notify_text(doc, prev, cfg)
-    return finish(run, notify_text=text)
-
-
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -743,16 +703,14 @@ def main():
     sub.add_parser("live")
     sub.add_parser("futnight")
     sub.add_parser("afternoon")
-    p = sub.add_parser("backtest"); p.add_argument("--days", type=int)
     p = sub.add_parser("backfill-inst"); p.add_argument("--days", type=int, default=130)
-    p = sub.add_parser("optimize"); p.add_argument("--no-notify", action="store_true")
     sub.add_parser("rereview")
     args = ap.parse_args()
     cfg = load_cfg()
     fn = {"snapshot": cmd_snapshot, "screen": cmd_screen, "diagnose": cmd_diagnose,
           "backfill": cmd_backfill, "explain": cmd_explain, "web": cmd_web, "extra": cmd_extra, "live": cmd_live,
           "futnight": cmd_futnight, "afternoon": cmd_afternoon,
-          "backtest": cmd_backtest, "backfill-inst": cmd_backfill_inst, "optimize": cmd_optimize, "rereview": cmd_rereview}[args.cmd]
+          "backfill-inst": cmd_backfill_inst, "rereview": cmd_rereview}[args.cmd]
     sys.exit(fn(cfg, args))
 
 

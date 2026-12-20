@@ -1040,7 +1040,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = DT;
 // ====================== 以下為畫面（只在瀏覽器執行） ======================
 if (typeof document === "undefined" || !document.getElementById("app")) return;
 
-var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, OPT = null, SIG = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
+var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, SIG = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
 var state = {tab: "picks", rules: [], sortKey: "turnover", sortDir: -1, text: "", picker: false, open: {}};
 
 function h(tag, attrs) {
@@ -1090,15 +1090,13 @@ async function init() {
                                  fetch("picks.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/live_events.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/review.json", {cache: "no-cache"}).catch(function () { return null; }),
-                                 fetch("data/optimize.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/signals.json", {cache: "no-cache"}).catch(function () { return null; })]);
     if (!res[0].ok) throw new Error("data/market.json HTTP " + res[0].status);
     MARKET = await res[0].json();
     try { PICKS = res[1] && res[1].ok ? await res[1].json() : null; } catch (e) { PICKS = null; }   // picks 壞了只影響候選頁，不要拖垮全站
     try { LIVE = res[2] && res[2].ok ? await res[2].json() : null; } catch (e) { LIVE = null; }
     try { REVIEW = res[3] && res[3].ok ? await res[3].json() : null; } catch (e) { REVIEW = null; }
-    try { OPT = res[4] && res[4].ok ? await res[4].json() : null; } catch (e) { OPT = null; }
-    try { SIG = res[5] && res[5].ok ? await res[5].json() : null; } catch (e) { SIG = null; }
+    try { SIG = res[4] && res[4].ok ? await res[4].json() : null; } catch (e) { SIG = null; }
   } catch (e) {
     app.textContent = "資料載入失敗：" + e.message + "。請到 GitHub Actions 執行 backfill 或 snapshot 產生資料。";
     return;
@@ -1283,7 +1281,7 @@ function applyLiveIndex(ix) {
 var JS_ERRORS = [];
 window.addEventListener("error", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: String(e.message || e), src: e.filename, line: e.lineno}); if (JS_ERRORS.length > 50) JS_ERRORS.shift(); });
 window.addEventListener("unhandledrejection", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: "promise: " + String(e.reason && e.reason.message || e.reason)}); });
-var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "optimize", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
+var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
 
 function trimRun(d) {
   // 回補類報告很大（上千個步驟）：只留摘要與有問題的步驟
@@ -1316,7 +1314,6 @@ async function debugBundle(btn) {
       live: LIVE ? {date: L.date, ts: L.index && L.index.ts, events: (L.events || []).length, byType: cnt(L.events, "type"),
                     quotes: Object.keys(L.quotes || {}).length, twse: L.index && L.index.twse, fut: L.index && L.index.fut && {last: L.index.fut.last, sess: L.index.fut.sess, ticks: (L.index.fut.ticks || []).length}} : null,
       review: REVIEW ? (REVIEW.days || []).slice(0, 10).map(function (d) { return {date: d.date, provisional: !!d.provisional, gapMode: d.gapMode, regime: d.regime && d.regime.label, sum: d.sum}; }) : null,
-      optimize: OPT ? {generatedAt: OPT.generatedAt, long: OPT.long && OPT.long.note, short: OPT.short && OPT.short.note} : null,
       signals: SIG ? {from: SIG.from, to: SIG.to, days: SIG.days, groups: (SIG.groups || []).map(function (g) { return {kind: g.kind, side: g.side, all: g.all}; })} : null,
       runs: runs
     };

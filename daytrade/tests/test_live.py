@@ -52,7 +52,7 @@ class TLive(unittest.TestCase):
         self.assertEqual(mon.feed(live.parse_msg(msg("AAA", "101", 10)), 0), [])
         self.assertTrue(any("接近" in t for t in mon.feed(live.parse_msg(msg("AAA", "101.6", 11)), 15)))
         out = mon.feed(live.parse_msg(msg("AAA", "102", 12)), 30)
-        self.assertTrue(any("進場價到了" in t and "跳空" not in t for t in out))
+        self.assertTrue(any("進場確認" in t for t in out))
         self.assertTrue(any("到達目標" in t for t in mon.feed(live.parse_msg(msg("AAA", "105", 13)), 45)))
         self.assertEqual(mon.feed(live.parse_msg(msg("AAA", "105", 13)), 60), [])
 
@@ -206,7 +206,7 @@ class TLive(unittest.TestCase):
         mon.index = {"z": 99.0, "y": 100.0, "o": 99.2}          # 大盤開低 0.8%
         mon.feed(self._sq(96, 1000, o=96), self._ts(9, 20))
         out = mon.feed(self._sq(95, 1100, o=96), self._ts(9, 21))
-        self.assertTrue(any("進場價到了" in x and "大盤開低" in x for x in out), out)
+        self.assertTrue(any("進場確認" in x and "大盤開低" in x for x in out), out)
         mon.feed(self._sq(96, 1200, o=96), self._ts(9, 22))
         out = mon.feed(self._sq(94.4, 1300, o=96), self._ts(9, 23))
         self.assertTrue(any("急殺" in x and "不追空" not in x for x in out), out)
@@ -281,7 +281,7 @@ class OpenFilter(unittest.TestCase):
         out = m.feed({"code": "AAA", "name": "A", "z": 105.5, "y": 105.0, "o": 105.5, "v": 10, "est": False}, 1000)
         self.assertFalse(any("今天不做" in x for x in out))
         out = m.feed({"code": "AAA", "name": "A", "z": 106.5, "y": 105.0, "o": 105.5, "v": 20, "est": False}, 1100)
-        self.assertTrue(any("進場價到了" in x for x in out))
+        self.assertTrue(any("進場確認" in x for x in out))
 
 
 class OpenAuctionAndGap(unittest.TestCase):

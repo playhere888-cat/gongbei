@@ -13,7 +13,7 @@ on:
       command:
         description: "要執行的指令"
         type: choice
-        options: [diagnose, backfill, backfill-inst, snapshot, screen, extra, evening, evening-quiet, evening-opt, optimize, morning, afternoon]
+        options: [diagnose, backfill, backfill-inst, snapshot, screen, extra, evening, evening-quiet, morning, afternoon]
         default: diagnose
       days:
         description: "backfill／backfill-inst 回補天數"
@@ -52,7 +52,7 @@ jobs:
               "40 5 * * 1-5") CMD=afternoon ;;
               "40 8 * * 1-5") CMD=evening-quiet ;;
               "10 9 * * 1-5") CMD=evening-quiet ;;
-              "40 13 * * 1-5") CMD=evening-opt ;;     # 快照已存在會自動略過；最後跑策略優化（3 年回測，約 20 分）
+              "40 13 * * 1-5") CMD=evening-quiet ;;   # 快照已存在會自動略過（3 年回測優化已移除）
               "5 22 * * 1-5") CMD=morning ;;
               "5 22 * * 0") CMD=morning ;;            # 週一 06:05          # 夜盤收盤後：台指期夜盤、總覽、網站＋今天候選推播
               *) CMD=screen ;;
@@ -70,9 +70,6 @@ jobs:
             evening) rc=0; python run.py snapshot || rc=$?; python run.py extra || rc=$?; exit $rc ;;
             evening-quiet) rc=0; python run.py snapshot || rc=$?; python run.py extra || rc=$?
               python run.py screen --next --no-notify || rc=$?; exit $rc ;;
-            optimize) python run.py optimize ;;
-            evening-opt) rc=0; python run.py snapshot || rc=$?; python run.py extra || rc=$?
-              python run.py screen --next --no-notify || rc=$?; python run.py optimize || rc=$?; exit $rc ;;
             morning) rc=0; python run.py snapshot || rc=$?; python run.py extra || rc=$?
               python run.py screen --next --skip-if-done || rc=$?; exit $rc ;;
           esac
