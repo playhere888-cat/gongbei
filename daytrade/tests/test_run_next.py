@@ -99,3 +99,11 @@ def test_afternoon_holiday_mis_still_old_skips(tmp_path, monkeypatch):
     """休市日（颱風假）MIS 還是前一天的資料 → 不存今天的暫定快照。"""
     monkeypatch.chdir(tmp_path)
     assert not _afternoon(monkeypatch, datetime(2026, 12, 15, 13, 36, tzinfo=TZ), "20261214")
+
+
+def test_config_skips_known_holidays():
+    """2026-12-20：12/25 行憲紀念日、1/1 元旦休市；沒列會在休市日早上推播候選、隔週一 06:05 選錯日期。"""
+    cfg = R.load_cfg()
+    assert R.next_trading_day("2026-12-24", cfg) == "2026-12-28"
+    assert R.next_trading_day("2026-12-31", cfg) == "2027-01-04"
+    assert R.next_trading_day("2026-12-18", cfg) == "2026-12-21"   # 週一首日不受影響
