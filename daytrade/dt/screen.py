@@ -40,6 +40,35 @@ def pos_cap(q, hist):
     return [round(avg * 0.01 / 1e4), round(avg * 0.02 / 1e4)]
 
 
+ATR_DAYS = 14
+PAPER_EQUITY = 1_000_000   # 紙上帳戶本金；1% 風險＝1 萬
+RISK_PCT = 0.01
+
+
+def atr14(series):
+    """ATR(14)：最近 14 個真實區間 TR=max(H-L,|H-昨收|,|L-昨收|) 的平均。
+    series 為舊→新日K（需 15 根才有 14 個 TR）；不足回 None，不硬湊。顯示觀察用，不計分。"""
+    bars = [b for b in series if b and b.get("high") and b.get("low") and b.get("close")]
+    if len(bars) < ATR_DAYS + 1:
+        return None
+    trs = []
+    for prev, cur in zip(bars[-(ATR_DAYS + 1):-1], bars[-ATR_DAYS:]):
+        pc = prev["close"]
+        trs.append(max(cur["high"] - cur["low"], abs(cur["high"] - pc), abs(cur["low"] - pc)))
+    return sum(trs) / len(trs) if trs else None
+
+
+def atr_plan(entry, atr, side="long"):
+    """ATR 建議停損/部位（與現行停損並列顯示，不取代）：停損＝進場∓1×ATR，
+    部位＝1% 風險（1 萬）÷ ATR 距離，股數取整、金額換算萬元。"""
+    if not entry or not atr or atr <= 0:
+        return {}
+    stop = round_down(entry - atr) if side == "long" else round_up(entry + atr)
+    shares = int(PAPER_EQUITY * RISK_PCT // atr)
+    return {"atr14": round(atr, 2), "atrStop": stop, "atrShares": shares,
+            "atrNotionalWan": round(shares * entry / 1e4, 1)}
+
+
 def evaluate(cfg, q, hist, excl_by, ext=None):
     """q=昨日資料、hist=昨日之前的歷史（舊→新）、excl_by=命中的排除名單、ext=附加資料（可當沖等）。"""
     c, p = cfg["criteria"], cfg["price"]
@@ -249,7 +278,8 @@ def run_screen_short(cfg, snaps, excl, sectors, trade_date, ext=None):
                       "volumeRatio": round(m["ratio"], 2), "changePct": None if m["chg"] is None else round(m["chg"], 2),
                       "turnoverYi": round(m["value"] / 1e8, 2), "amp5": round(m["amp5"], 2),
                       "sector": sec, "tags": tags, "reason": reason,
-                      "posMax": pos_cap(q, [s["quotes"][code] for s in snaps[-(c["avg_days"] + 1):-1] if code in s["quotes"]])})
+                      "posMax": pos_cap(q, [s["quotes"][code] for s in snaps[-(c["avg_days"] + 1):-1] if code in s["quotes"]]),
+                      **atr_plan(m["entry"], atr14([s["quotes"][code] for s in snaps if code in s["quotes"]]), "short")})
     picks.sort(key=lambda x: -x["score"])
     picks = picks[:sc["max_picks"]]
     for n, pk in enumerate(picks, 1):
@@ -316,6 +346,7 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
                       "turnoverYi": round(m["value"] / 1e8, 2), "amp5": round(m["amp5"], 2),
                       "sector": sec, "tags": tags, "reason": reason,
                       "posMax": pos_cap(q, [s["quotes"][code] for s in hist_snaps if code in s["quotes"]]),
+                      **atr_plan(m["entry"], atr14([s["quotes"][code] for s in snaps if code in s["quotes"]]), "long"),
                       **open_range(q["close"], cfg)})
         if "openMax" in picks[-1]:   # 開盤 ≥ 進場價屬跳空不追，所以實際能做的開盤上限是進場價下一檔
             picks[-1]["openHi"] = min(picks[-1]["openMax"], round(m["entry"] - tick(m["entry"] * 0.9999), 2))

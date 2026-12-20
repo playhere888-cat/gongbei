@@ -1228,7 +1228,8 @@ function applyLiveQuotes(qs) {
   document.querySelectorAll("[data-lq]").forEach(function (el) {
     var q = qs[el.getAttribute("data-lq")];
     if (!q || q.p == null) return;
-    el.textContent = "即時 " + f2(q.p) + " " + (q.chg > 0 ? "+" : "") + f2(q.chg) + "%";
+    el.textContent = "即時 " + f2(q.p) + " " + (q.chg > 0 ? "+" : "") + f2(q.chg) + "%" +
+      (q.vwap ? "・均價" + (q.p >= q.vwap ? "上" : "下") + " " + f2(q.vwap) : "");
     el.className = "lq " + (q.chg > 0 ? "up" : q.chg < 0 ? "down" : "");
   });
   document.querySelectorAll("[data-lp]").forEach(function (el) {
@@ -3057,6 +3058,7 @@ function renderPicks() {
           h("td", {}, x.rank), h("td", {class: "stk"}, h("b", {}, x.symbol), " " + x.name, dispBadge(s && s.m),
             (x.tags || []).indexOf("可能進處置") >= 0 && !(s && s.m && s.m.disp && s.m.disp.st) ? h("span", {class: "badge"}, "可能進處置") : null,
             h("div", {class: "tag"}, x.sector || ""), x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null, lqSpan(x.symbol),
+            x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
             (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag"}, "⌛ 時光機模擬一萬次：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先到停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
             x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
@@ -3079,6 +3081,7 @@ function renderPicks() {
       h("div", {class: "sub"}, x.reason),
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
+      x.atr14 ? h("div", {class: "sub"}, "📏 ATR14 " + f2(x.atr14) + "｜ATR建議停損 " + f2(x.atrStop) + "（現行停損 " + f2(x.stopPrice) + " 並列觀察）｜1%風險約 " + fi(x.atrShares) + " 股（約 " + x.atrNotionalWan + " 萬）") : null,
       h("div", {class: "chips"}, (x.tags || []).map(function (t) { return h("span", {class: "chip"}, t); })));
   };
   if (PICKS.picks.length) box.appendChild(h("p", {class: "note warn"}, "⚖️ 紀律下單：指標與量價確認才進場，停損照計畫、不情緒追價。"));
