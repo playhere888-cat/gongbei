@@ -19,3 +19,8 @@
 ## 驗證
 - 改完跑測試全過才推送；推送後破快取看真實畫面數值顯示才算完成。
 - 規則調整附日期備註，讓績效變化可歸因。
+
+## 共通 skills（2026-12-20）
+- `skills/verify-before-claim/SKILL.md`：宣稱完成前附證據，分清備好／推送／上線。
+- `skills/systematic-debugging/SKILL.md`：先找根源附數字，不從查不到推論。
+- `skills/plan-first/SKILL.md`：多步驟先列計畫、驗證方式與紅線。
