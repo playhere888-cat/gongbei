@@ -2,7 +2,10 @@
 
 監控對象：docs/picks.json 的做多／做空候選 ＋ config.live.watch 自訂代號。
 通知類型：
-  1. 價格觸發：突破進場價／觸及停損／到達目標（做多、做空各自方向）
+  1. 紀律下單（做多、做空各自方向）：
+     - 不對不進：到進場價還要站上均價線、紅K（做空反向）、離進場價 1% 內、不近漲停，才發「進場確認」；不符發「⏸️ 不進」
+     - 該停要停：碰停損立即出場；走到目標一半停損上移到成本（保本）
+     - 該走要走、放大獲利：到目標先出一半，其餘用移動停利（最高點回落「目標−進場」的一半就出）
   2. 漲跌幅跨過 ±3% / 5% / 7% / 9%（可在 config.live.pct_steps 改）
   3. 大額成交：近 N 秒成交金額 ≥ 門檻（門檻依各檔近 5 日均成交值等比例調整；以成交價對上一刻委買賣價判斷內外盤，只是粗估）
   4. 委買／委賣大單：最佳五檔裡單一價位掛單金額 ≥ 門檻（同一價位同方向 10 分鐘內只通知一次）
@@ -48,6 +51,8 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 "orb_min": 5, "orb_far_pct": 2.0, "strat_start": "09:10", "vol_burst": 1.5, "n_rise_pct": 2.0, "n_pull_pct": 1.0,
                 "vwap_band_pct": 0.3, "vwap_go_pct": 0.8, "vwap_cooldown_sec": 1200, "open_vol_min": 15, "open_vol_ratio": 0.2,
                 "limit_near_pct": 2.0,
+                # 紀律下單：進場要技術確認（均價線、紅K、不追價）、半路保本、到目標出一半＋移動停利
+                "confirm_vwap": True, "confirm_open": True, "chase_max_pct": 1.0, "be_at": 0.5, "trail_frac": 0.5,
                 # 做空訊號
                 "short_start_min": 15, "short_burst": 2.0, "ask_bid_ratio": 2.5, "pm_start": "12:00", "pm_bounce_pct": 0.8,
                 "pm_turn_pct": 0.4, "crash_pct": 1.5, "crash_sec": 180, "short_cooldown_sec": 900, "chase_pct": 8.0,
@@ -570,36 +575,29 @@ class Monitor:
         if side in ("long", "short") and t.get("entry") and not est and ("skip", code) not in self.sent:
             lo_side = side == "long"
             hit_entry = z >= t["entry"] if lo_side else z <= t["entry"]
-            hit_stop = z <= t["stop"] if lo_side else z >= t["stop"]
-            hit_tgt = z >= t["target"] if lo_side else z <= t["target"]
             word = "做多" if lo_side else "做空"
             near = t["entry"] * (1 - self.lc["near_pct"] / 100) if lo_side else t["entry"] * (1 + self.lc["near_pct"] / 100)
             in_near = (near <= z < t["entry"]) if lo_side else (t["entry"] < z <= near)
             late = self._mins(now_ts) >= self.lc["last_entry_min"]   # 13:00 後不提醒新進場（來不及當沖出場）
-            if in_near and not late and ("near", code) not in self.sent and ("entry", code) not in self.sent:
+            if in_near and not late and not any((k, code) in self.sent for k in ("near", "entry", "wait")):
                 self.sent.add(("near", code))
                 dist = abs(z - t["entry"]) / t["entry"] * 100
                 out.append(f"👀 {label} 接近{word}進場價 現價 {z:g}，距進場 {t['entry']:g} 還差 {dist:.2f}%")
-            if hit_entry and not late and ("entry", code) not in self.sent:
-                self.sent.add(("entry", code))
+            if hit_entry and not late and ("entry", code) not in self.sent and ("wait", code) not in self.sent:
                 o = q.get("o")
                 opened_past = (o >= t["entry"] if lo_side else o <= t["entry"]) if o else first
-                gap = ""
                 if opened_past:   # 開盤就越過進場價：依規則不追，之後的停損／目標只當參考
+                    self.sent.add(("entry", code))
                     self.sent.add(("gapskip", code))
                     og = f"開盤 {o:g}（{(o - y) / y * 100:+.1f}%）" if o else "開盤"
-                    gap = f"（{og}已跳空越過進場價，依規則不追）"
-                if lo_side and z >= y * 1.1 * (1 - self.lc["limit_near_pct"] / 100):
-                    gap += "（⚠️ 接近漲停，不追）"
-                if not lo_side:
-                    gap += self._short_warn(pct, now_ts, entry=True)
-                out.append(f"🎯 {label} {word}進場價到了 現價 {z:g}（進場 {t['entry']:g}／損 {t['stop']:g}／標 {t['target']:g}）{gap}")
-            if hit_stop and ("entry", code) in self.sent and ("stop", code) not in self.sent:
-                self.sent.add(("stop", code))
-                out.append(f"🛑 {label} 觸及停損 現價 {z:g}（停損 {t['stop']:g}）" + ("（開盤跳空未進場，僅參考）" if ("gapskip", code) in self.sent else ""))
-            if hit_tgt and ("entry", code) in self.sent and ("tgt", code) not in self.sent:
-                self.sent.add(("tgt", code))
-                out.append(f"✅ {label} 到達目標 現價 {z:g}（目標 {t['target']:g}）" + ("（開盤跳空未進場，僅參考）" if ("gapskip", code) in self.sent else ""))
+                    out.append(f"🚫 {label} {word}進場價到了 現價 {z:g}（進場 {t['entry']:g}／損 {t['stop']:g}／標 {t['target']:g}）"
+                               f"（{og}已跳空越過進場價，依規則不追）")
+                else:
+                    self.sent.add(("wait", code))   # 價格到了，接著看技術確認（不對不進）
+            if ("wait", code) in self.sent and ("entry", code) not in self.sent and not late:
+                out += self._confirm_entry(q, t, st, label, word, lo_side, z, y, pct, now_ts)
+            if ("entry", code) in self.sent:
+                out += self._manage(t, st, label, lo_side, z, ("gapskip", code) in self.sent, code)
         # 1b) 自訂到價提醒（config.live.price_alerts）
         for i, a in enumerate(self.lc["price_alerts"]):
             _k = ("pa", a.get("id") or i)
@@ -688,6 +686,83 @@ class Monitor:
                                 size=size, val=round(val), z=z, pct=round(pct, 2))
         return out
 
+
+    def _confirm_entry(self, q, t, st, label, word, lo_side, z, y, pct, now_ts):
+        """紀律進場（不對不進）：價格到進場價後，還要技術面確認才發「進場」：
+        站上（做空：跌破）當日均價線、在開盤價之上（做空：之下）、離進場價不超過 chase_max_pct%（不追高）、不接近漲停。
+        條件不符先發一次「不進」，之後條件轉好且價格還在追價範圍內才補發進場。"""
+        code, lc = q["code"], self.lc
+        vwap = st["pv"] / st["vv"] if st.get("vv") else None
+        o = q.get("o")
+        chase = (z / t["entry"] - 1) * 100 if lo_side else (t["entry"] / z - 1) * 100
+        bad = []
+        if lc.get("confirm_vwap", True) and vwap and (z < vwap if lo_side else z > vwap):
+            bad.append(f"在均價線 {vwap:.2f} 之{'下' if lo_side else '上'}")
+        if lc.get("confirm_open", True) and o and (z < o if lo_side else z > o):
+            bad.append("黑K（低於開盤價）" if lo_side else "紅K（高於開盤價）")
+        if chase > lc.get("chase_max_pct", 1.0):
+            bad.append(f"已離進場價 {chase:.1f}%（不追）")
+        if lo_side and z >= y * 1.1 * (1 - lc["limit_near_pct"] / 100):
+            bad.append("接近漲停（不追）")
+        if (z < t["entry"]) if lo_side else (z > t["entry"]):
+            bad.append("跌回進場價之下" if lo_side else "彈回進場價之上")
+        if bad:
+            if ("nogo", code) not in self.sent:
+                self.sent.add(("nogo", code))
+                return [f"⏸️ {label} {word}進場價到了 現價 {z:g}，但{'、'.join(bad)}，條件不符不進（轉好會再通知）"]
+            return []
+        self.sent.add(("entry", code))
+        st["best"], st["trail"] = z, None
+        extra = "" if lo_side else self._short_warn(pct, now_ts, entry=True)
+        return [(f"🎯 {label} {word}進場確認 現價 {z:g}（進場 {t['entry']:g}／損 {t['stop']:g}／標 {t['target']:g}；"
+                 f"站{'上' if lo_side else '下'}均價線、{'紅' if lo_side else '黑'}K）{extra}")]
+
+    def _manage(self, t, st, label, lo_side, z, ref, code):
+        """紀律出場（該停要停、該走要走、放大獲利）：
+        - 碰停損 → 停損出場
+        - 走到進場→目標的 be_at（預設一半）→ 停損上移到進場價（保本）
+        - 到目標 → 先出一半，剩下用移動停利：最高點回落 trail_frac ×（目標−進場）就出場，停利線只升不降
+        開盤跳空沒進場的（ref）只發停損／到目標參考，不做移動停利。"""
+        lc, out, sgn = self.lc, [], 1 if lo_side else -1
+        note = "（開盤跳空未進場，僅參考）" if ref else ""
+        if ("stop", code) in self.sent or ("trailx", code) in self.sent:
+            return out
+        e, sp, tp = t["entry"], t["stop"], t["target"]
+        best = st["best"] = z if st.get("best") is None else (max(st["best"], z) if lo_side else min(st["best"], z))
+        span = abs(tp - e)
+        if ref:
+            if sgn * (z - sp) <= 0:
+                self.sent.add(("stop", code))
+                out.append(f"🛑 {label} 觸及停損 現價 {z:g}（停損 {sp:g}）{note}")
+            elif sgn * (z - tp) >= 0 and ("tgt", code) not in self.sent:
+                self.sent.add(("tgt", code))
+                out.append(f"✅ {label} 到達目標 現價 {z:g}（目標 {tp:g}）{note}")
+            return out
+        be = ("be", code) in self.sent
+        if ("tgt", code) not in self.sent:
+            cur = e if be else sp
+            if sgn * (z - cur) <= 0:
+                self.sent.add(("stop", code))
+                out.append(f"🔒 {label} 回到成本 {e:g}，保本出場 現價 {z:g}" if be
+                           else f"🛑 {label} 觸及停損 現價 {z:g}（停損 {sp:g}），立即出場")
+                return out
+            if not be and sgn * (best - e) >= lc.get("be_at", 0.5) * span:
+                self.sent.add(("be", code))
+                out.append(f"🔒 {label} 已走 {abs(best / e - 1) * 100:.1f}%，停損上移到進場價 {e:g}（保本）")
+            if sgn * (z - tp) >= 0:
+                self.sent.add(("tgt", code))
+                st["trail"] = round(best - sgn * lc.get("trail_frac", 0.5) * span, 2)
+                out.append(f"✅ {label} 到達目標 現價 {z:g}（目標 {tp:g}）：先出一半，其餘移動停利（跌破 {st['trail']:g} 出場）")
+            return out
+        new = round(best - sgn * lc.get("trail_frac", 0.5) * span, 2)   # 移動停利線只升不降
+        st["trail"] = max(st["trail"], new) if lo_side else min(st["trail"], new)
+        if sgn * (z - st["trail"]) <= 0:
+            self.sent.add(("trailx", code))
+            r = (z / e - 1) * 100 * sgn
+            out.append(f"🏁 {label} 跌破移動停利 {st['trail']:g}，剩餘部位出場 現價 {z:g}（{r:+.2f}%，最高 {best:g}）"
+                       if lo_side else
+                       f"🏁 {label} 彈破移動停利 {st['trail']:g}，剩餘部位回補 現價 {z:g}（{r:+.2f}%，最低 {best:g}）")
+        return out
 
     def _strategies(self, q, t, st, label, z, y, pct, now_ts, recent):
         lc, out = self.lc, []
@@ -1216,7 +1291,7 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     return _finish_run(run)
 
 
-KEY_MARKS = ("🎯", "🛑", "✅", "🚫")   # 進場／停損／目標／今天不做：也推到精簡頻道
+KEY_MARKS = ("🎯", "🛑", "✅", "🚫", "🔒", "🏁", "⏸️")   # 進場／停損／目標／今天不做：也推到精簡頻道
 
 
 def prev_overnight(today):
@@ -1252,17 +1327,18 @@ def overnight_exit_text(doc, quotes, kind="ro", top=10):
 
 
 def daytrade_exit_text(mon):
-    """13:20 當沖出場提醒：已到進場價、還沒停損也沒到目標（開盤跳空不追的不算）的候選。"""
+    """13:20 當沖出場提醒：已確認進場、還沒停損／保本／移動停利出場（開盤跳空不追的不算）的部位；到目標出一半的剩餘部位也算。"""
     rows = []
     for code, t in mon.T.items():
         if t.get("side") not in ("long", "short") or ("entry", code) not in mon.sent:
             continue
-        if any((k, code) in mon.sent for k in ("gapskip", "stop", "tgt")):
-            continue
+        if any((k, code) in mon.sent for k in ("gapskip", "stop", "trailx")):
+            continue   # 到目標已出一半的，剩下一半收盤前也要出
         z = (mon.state.get(code) or {}).get("z") or (mon.quotes.get(code) or {}).get("p")
         e, lo = t["entry"], t["side"] == "long"
         r = ((z / e - 1) * 100 if lo else (e / z - 1) * 100) if z else None
-        rows.append(f"{'買' if lo else '空'} {code} {t['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
+        rows.append(f"{'買' if lo else '空'} {code} {t['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else "")
+                    + ("（剩半）" if ("tgt", code) in mon.sent else ""))
     if not rows:
         return None
     return "⏰ 當沖部位出場：13:25～13:30 收盤集合競價" + ("賣出／回補" if any(r.startswith("空") for r in rows) else "賣出") + "\n" + "\n".join(rows)

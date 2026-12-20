@@ -34,9 +34,10 @@ def test_daytrade_exit():
          "6285": {"name": "啟碁", "side": "short", "entry": 205.0, "stop": 211.0, "target": 199.0},
          "8271": {"name": "宇瞻", "side": "long", "entry": 142.5, "stop": 137.0, "target": 148.0}}
     mon = live.Monitor(T, live.live_cfg({}))
-    mon.sent |= {("entry", "3260"), ("entry", "3131"), ("tgt", "3131"), ("entry", "6285")}
+    mon.sent |= {("entry", "3260"), ("entry", "3131"), ("tgt", "3131"), ("trailx", "3131"), ("entry", "6285"),
+                 ("entry", "8271"), ("tgt", "8271")}
     mon.quotes.update({"3260": {"p": 296.0}, "6285": {"p": 200.0}})
     t = live.daytrade_exit_text(mon)
     assert "買 3260 威剛 進 291 → 現 296.0（+1.72%）" in t and "空 6285 啟碁 進 205 → 現 200.0（+2.50%）" in t
-    assert "3131" not in t and "8271" not in t and "回補" in t
+    assert "3131" not in t and "8271 宇瞻" in t and "（剩半）" in t and "回補" in t
     assert live.daytrade_exit_text(live.Monitor({}, live.live_cfg({}))) is None
