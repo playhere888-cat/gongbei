@@ -109,6 +109,9 @@
     "twse_daytrade": [
       "https://openapi.twse.com.tw/v1/exchangeReport/TWTB4U"
     ],
+    "twse_daytrade_stat": [
+      "https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U?date={yyyymmdd}&selectType=All&response=json"
+    ],
     "tpex_daytrade": [
       "https://www.tpex.org.tw/openapi/v1/tpex_securities"
     ],

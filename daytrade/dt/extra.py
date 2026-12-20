@@ -48,14 +48,14 @@ def _load(path, default):
         return default
 
 
-def _rows(run, cfg, key, aliases):
+def _rows(run, cfg, key, aliases, **fmt):
     """抓一個來源 → [{欄位: 值}]（已依別名改成統一欄位名）。失敗回 None。"""
     out = None
     with run.step(f"extra:{key}") as st:
         if not cfg["endpoints"].get(key):
             st.warn(f"config.endpoints.{key} 沒有設定網址，這類條件會沒有資料")
             return None
-        rows, _, _ = fetch_first(st, cfg, key)
+        rows, _, _ = fetch_first(st, cfg, key, **fmt)
         keys = list(rows[0].keys())
         m = {c: resolve(st, keys, a, c) for c, a in aliases.items()}
         st.info("欄位對應", m)
@@ -187,6 +187,20 @@ def fetch_extra(run, cfg):
             put(code, **kv)
         asof["tdcc"] = td["date"]
         asof["tdccPrev"] = prev["date"] if prev else None
+    # 上市個股當沖成交股數（證交所當日沖銷交易統計報表；上櫃 OpenAPI 只有全市場統計、無個股量，
+    # 查證 2026-12-20，故上櫃暫無當沖占比）。只供顯示擁擠度，不參與選股／計分。
+    from . import store as _store
+    _ds = _store.dates()
+    if _ds:
+        rows = _rows(run, cfg, "twse_daytrade_stat",
+                     {"code": ["證券代號"], "dtVol": ["當日沖銷交易成交股數"]},
+                     yyyymmdd=_ds[-1].replace("-", ""))
+        for r in rows or []:
+            v = num(r.get("dtVol"))
+            if v is not None:
+                put(r["code"], dtVol=v)
+        if rows:
+            asof["dtStat"] = _ds[-1]
     if dt_seen:  # 有拿到當沖名單：不在名單上的明確標成不可當沖
         for v in per.values():
             v.setdefault("dt", False)

@@ -800,6 +800,11 @@ function metrics(p, crit, pr, sc, lc) {
   ["cap", "dt", "dts", "big", "bigChg", "holders", "holdersChg", "f5", "i5", "fDays", "iDays", "mg", "mgChg", "ss", "ssChg", "msr",
    "pe", "pb", "dy", "eps", "rev", "revYoY", "revMoM", "revCumYoY"].forEach(function (k) { m[k] = e[k] == null ? null : e[k]; });
   m.turnoverRate = e.sh ? p.v[L] / e.sh * 100 : null;  // 週轉率＝成交張數／發行張數
+  // 顯示用觀察指標（2026-12-20 新增，先顯示不計分、不影響選股）：
+  // cum6＝最近 6 個營業日累積漲跌幅（注意門檻 35%，2026-12-18 新制上市櫃統一）；
+  // dtRatio＝當沖占比（上市：證交所當沖成交股數÷總成交股數；上櫃無個股資料＝null）
+  m.cum6 = n >= 7 && p.c[L - 6] ? (c / p.c[L - 6] - 1) * 100 : null;
+  m.dtRatio = e.dtVol != null && p.v[L] ? Math.min(100, e.dtVol / (p.v[L] * 1000) * 100) : null;
   m.dtOk = m.dt == null ? true : m.dt;   // 可現股當沖；沒有附加資料時視為可以（與 Python 篩選一致）
   // 處置／注意（p.dispOn＝有處置追蹤資料；沒有記錄的股票就是 0 次／否）
   var ds = e.disp || {};
@@ -961,6 +966,8 @@ var FIELDS = [
   {g: "disp", k: "noticeCons", label: "連續注意天數", t: "num", u: "天"},
   {g: "disp", k: "notice10", label: "近10個交易日注意次數", t: "num", u: "次"},
   {g: "disp", k: "notice30", label: "近30個交易日注意次數", t: "num", u: "次"},
+  {g: "disp", k: "cum6", label: "6日累積漲跌幅（注意門檻35%）", t: "num", u: "%"},
+  {g: "basic", k: "dtRatio", label: "當沖占比（僅上市）", t: "num", u: "%"},
   {g: "disp", k: "exitedDisp", label: "近期剛出關（10天內）", t: "bool"},
   {g: "plan", k: "rr", label: "做多風報比（試算）", t: "num", u: ""},
   {g: "plan", k: "planOk", label: "做多試算達標（風報比）", t: "bool"},
@@ -1069,12 +1076,18 @@ function mktName(m) { return m === "TWSE" ? "上市" : m === "TPEX" ? "上櫃" :
 function md(d) { return d ? d.slice(5).replace("-", "/") : "—"; }
 // 處置／注意狀態標籤
 function dispBadge(m) {
-  var d = (m && m.disp) || {};
-  if (d.st === "in") return h("span", {class: "badge bad"}, "處置中" + (d.min ? " " + d.min + "分盤" : "") + (d.lv === 2 ? "（二次）" : ""));
-  if (d.st === "risk") return h("span", {class: "badge"}, "再注意就處置" + (d.second ? "（二次）" : ""));
-  if (d.today) return h("span", {class: "badge warn"}, "注意" + (d.cons > 1 ? " 連" + d.cons : "") + "｜10日" + d.c10 + "次");
-  if (d.st === "exited") return h("span", {class: "badge ok"}, md(d.end) + " 出關");
-  return null;
+  var d = (m && m.disp) || {}, out = [];
+  if (d.st === "in") out.push(h("span", {class: "badge bad"}, "處置中" + (d.min ? " " + d.min + "分盤" : "") + (d.lv === 2 ? "（二次）" : "")));
+  else if (d.st === "risk") out.push(h("span", {class: "badge"}, "再注意就處置" + (d.second ? "（二次）" : "")));
+  else if (d.today) out.push(h("span", {class: "badge warn"}, "注意" + (d.cons > 1 ? " 連" + d.cons : "") + "｜10日" + d.c10 + "次"));
+  else if (d.st === "exited") out.push(h("span", {class: "badge ok"}, md(d.end) + " 出關"));
+  // 觀察標籤（先顯示不計分）：6日累積接近注意門檻 35%；當沖占比擁擠度
+  if (m && m.cum6 != null && Math.abs(m.cum6) >= 28 && d.st !== "in")
+    out.push(h("span", {class: "badge warn"}, "6日" + (m.cum6 >= 0 ? "+" : "") + Math.round(m.cum6) + "% 近注意門檻"));
+  if (m && m.dtRatio != null && m.dtRatio >= 60)
+    out.push(h("span", {class: "badge" + (m.dtRatio >= 70 ? " bad" : " warn")},
+      "當沖" + Math.round(m.dtRatio) + "%" + (m.dtRatio >= 70 ? " 極擁擠" : " 擁擠")));
+  return out.length ? out : null;
 }
 
 function critOf() {
@@ -3364,7 +3377,7 @@ function renderDisp() {
         h("span", {}, "量 " + fi(m.vol) + " 張"), h("span", {}, "成交 " + f2(m.turnover) + " 億"), m.turnoverRate != null ? h("span", {}, "週轉 " + f2(m.turnoverRate) + "%") : null) : null,
       h("div", {class: "sub"}, line)));
   });
-  box.appendChild(h("p", {class: "note"}, "注意次數只算最近一次處置結束後的注意公告；不是每一款注意都納入處置計算，實際以交易所公告為準。"));
+  box.appendChild(h("p", {class: "note"}, "現行門檻（2026-12-18 新制）：6 日累積漲跌幅逾 35%（上市櫃統一）且與全體／同類平均差幅達 30 個百分點才列注意第 1 款；處置一般 5 個營業日、約每 2 分鐘撮合。注意次數只算最近一次處置結束後的注意公告；不是每一款注意都納入處置計算，實際以交易所公告為準。「6日近注意門檻」「當沖擁擠」為觀察標籤，先顯示不計分。"));
   return box;
 }
 

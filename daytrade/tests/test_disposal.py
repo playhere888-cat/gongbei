@@ -83,3 +83,17 @@ class TDisp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TRules(unittest.TestCase):
+    def test_new_thresholds(self):
+        # 2026-12-18 新制：上市櫃統一 35%、差幅 30pp；處置 5 日、2 分鐘撮合
+        self.assertEqual(disposal.RULES["notice_cum6_pct"], 35.0)
+        self.assertEqual(disposal.RULES["notice_diff_pp"], 30.0)
+        self.assertEqual((disposal.RULES["disp_days"], disposal.RULES["disp_minutes"]), (5, 2))
+
+    def test_notice_watch(self):
+        self.assertIsNone(disposal.notice_watch(None))
+        self.assertIsNone(disposal.notice_watch(20))
+        self.assertIn("近注意門檻", disposal.notice_watch(31.4))
+        self.assertIn("-30%", disposal.notice_watch(-30.2))

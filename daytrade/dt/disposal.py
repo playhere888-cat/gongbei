@@ -19,6 +19,20 @@ from .debug import StepError
 from .sources import extract_rows, fetch_first, roc_date
 
 PATH = os.path.join("data", "disposal.json")
+# 現行注意／處置門檻（2026-12-20 查證：金管會 2026-12-17 宣布、12-18 上路；處置期間為 2026-08-10 新制）
+# 判斷仍以官方公告名單為準，這裡只供顯示與接近度標籤，不參與選股／計分。
+RULES = {"notice_cum6_pct": 35.0,      # 上市櫃統一：最近 6 個營業日累積漲跌幅逾 35%
+         "notice_diff_pp": 30.0,       # 且與全體及同類平均漲跌幅差幅均達 30 個百分點
+         "disp_days": 5,               # 一般處置 5 個營業日（當沖占比異常等情形 7 日）
+         "disp_minutes": 2,            # 處置撮合約每 2 分鐘一次
+         "watch_cum6_pct": 28.0}       # 顯示用接近度：|6日累積| 達此值就標「近注意門檻」（觀察用，非官方標準）
+
+
+def notice_watch(cum6_pct):
+    """6 日累積漲跌幅（%）→ 接近注意門檻的顯示標籤；未接近回 None。只顯示、不計分。"""
+    if cum6_pct is None or abs(cum6_pct) < RULES["watch_cum6_pct"]:
+        return None
+    return f"6日{cum6_pct:+.0f}% 近注意門檻"
 CN = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
 
@@ -213,4 +227,4 @@ def load():
         return {}
 
 
-__all__ = ["build", "load", "parse_period", "match_minutes", "notice_stats", "norm_disposal", "extract_rows", "StepError"]
+__all__ = ["build", "load", "parse_period", "match_minutes", "notice_stats", "norm_disposal", "extract_rows", "StepError", "RULES", "notice_watch"]

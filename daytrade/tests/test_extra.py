@@ -1,6 +1,6 @@
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from dt import extra
+from dt import extra, store
 from dt.debug import Run, StepError
 
 CFG = json.load(open(os.path.join(os.path.dirname(__file__), "..", "config.json"), encoding="utf-8"))
@@ -21,6 +21,8 @@ FAKE = {
     "tpex_eps": [{"Year": "115", "季別": "3", "SecuritiesCompanyCode": "6166", "基本每股盈餘": "-0.4"}],
     "twse_sector": [{"公司代號": "2330", "實收資本額": "259324000000", "普通股每股面額": "新台幣                 10.0000元"}],
     "tpex_sector": [{"SecuritiesCompanyCode": "6166", "Paidin.Capital.NTDollars": "2178000000"}],
+    "twse_daytrade_stat": [{"證券代號": "2330", "當日沖銷交易成交股數": "12,345,000"},
+                           {"證券代號": "2317", "當日沖銷交易成交股數": ""}],
 }
 TDCC = ("資料日期,證券代號,持股分級,人數,股數,占集保庫存數比例%\n"
         "20261204,2330,15,1500,100,84.17\n20261204,2330,17,3343339,200,100.00\n"
@@ -47,6 +49,7 @@ class TExtra(unittest.TestCase):
         os.chdir(self.cwd)
 
     def test_fetch_extra_merges_sources(self):
+        store.save({"date": "2026-12-08", "fingerprint": "x", "quotes": {}, "inst": {}}, keep=5)
         run = Run("extra")
         d = extra.fetch_extra(run, CFG)
         s = d["stocks"]
@@ -61,6 +64,8 @@ class TExtra(unittest.TestCase):
         self.assertNotIn("00878", s); self.assertNotIn("bigChg", s["2330"])
         self.assertEqual(d["asof"]["revenue"], "2026-10"); self.assertEqual(d["asof"]["eps"], "2026Q3")
         self.assertEqual(d["asof"]["tdcc"], "2026-12-04")
+        self.assertEqual(s["2330"]["dtVol"], 12345000)                          # 上市當沖成交股數（擁擠度用）
+        self.assertNotIn("dtVol", s["2317"]); self.assertEqual(d["asof"]["dtStat"], "2026-12-08")
         failed = [st.name for st in run.steps if st.status == "error"]
         self.assertIn("extra:tpex_margin", failed)                           # 單一來源失敗不影響其他
         self.assertTrue(os.path.exists("data/extra.json"))
