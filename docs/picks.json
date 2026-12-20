@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-21",
- "generatedAt": "2026-12-20T12:13:43+08:00",
+ "generatedAt": "2026-12-21T00:04:13+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -30,6 +30,10 @@
     143,
     286
    ],
+   "atr14": 5.89,
+   "atrStop": 123.5,
+   "atrShares": 1696,
+   "atrNotionalWan": 22.0,
    "prevClose": 129.0,
    "openMin": 129.0,
    "openMax": 132.5,
@@ -61,6 +65,10 @@
     395,
     790
    ],
+   "atr14": 15.32,
+   "atrStop": 330.5,
+   "atrShares": 652,
+   "atrNotionalWan": 22.6,
    "prevClose": 341.5,
    "openMin": 341.5,
    "openMax": 351.5,
@@ -91,6 +99,10 @@
     4765,
     9529
    ],
+   "atr14": 8.93,
+   "atrStop": 274.0,
+   "atrShares": 1119,
+   "atrNotionalWan": 31.7,
    "prevClose": 281.0,
    "openMin": 281.0,
    "openMax": 289.0,
@@ -121,6 +133,10 @@
     111,
     221
    ],
+   "atr14": 1.14,
+   "atrStop": 26.35,
+   "atrShares": 8805,
+   "atrNotionalWan": 24.2,
    "prevClose": 27.2,
    "openMin": 27.2,
    "openMax": 28.0,
@@ -156,6 +172,10 @@
     62,
     124
    ],
+   "atr14": 1.69,
+   "atrStop": 63.9,
+   "atrShares": 5907,
+   "atrNotionalWan": 36.7,
    "rank": 1
   },
   {
@@ -183,6 +203,10 @@
     4734,
     9469
    ],
+   "atr14": 14.96,
+   "atrStop": 179.5,
+   "atrShares": 668,
+   "atrNotionalWan": 11.0,
    "rank": 2
   },
   {
@@ -211,6 +235,10 @@
     87,
     174
    ],
+   "atr14": 3.56,
+   "atrStop": 54.5,
+   "atrShares": 2811,
+   "atrNotionalWan": 14.3,
    "rank": 3
   },
   {
@@ -238,6 +266,10 @@
     75,
     149
    ],
+   "atr14": 2.07,
+   "atrStop": 42.75,
+   "atrShares": 4827,
+   "atrNotionalWan": 19.6,
    "rank": 4
   },
   {
@@ -265,6 +297,10 @@
     850,
     1700
    ],
+   "atr14": 72.14,
+   "atrStop": 1240.0,
+   "atrShares": 138,
+   "atrNotionalWan": 16.1,
    "rank": 5
   }
  ],
