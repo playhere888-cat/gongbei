@@ -20,3 +20,7 @@ def _no_writes_to_real_site(tmp_path, monkeypatch):
     monkeypatch.setattr(debug.Run, "write", write)
     if os.path.realpath(os.path.dirname(os.path.dirname(live.EVENTS_PATH))) == REAL_DOCS:
         monkeypatch.setattr(live, "EVENTS_PATH", str(tmp_path / "docs" / "data" / "live_events.json"))
+    # 測試不連外網（2026-12-20：原本每次跑測試要等期交所／網站逾時約 50 秒）；個別測試要假資料就自己再 monkeypatch
+    monkeypatch.setattr(live, "fetch_alerts", lambda: None)
+    monkeypatch.setattr(live, "fetch_fut_quote", lambda cfg, sess="day": None)
+    monkeypatch.setattr(live, "seed_fut_ticks", lambda cfg, sess="night": ([], 0))

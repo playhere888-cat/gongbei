@@ -472,3 +472,19 @@ def fetch_by_date(run, cfg, market, d):
                     r["漲跌價差"] = f"{'-' if m.group(1) == '-' else ''}{v}"
         out = normalize_quotes(st, cfg, rows, market.upper(), None)
     return out
+
+
+def norm_ticks(raw):
+    """期交所 1 分 K → [[HHMM, 價, 量]]：分鐘 ≥60（期交所偶爾回 0460 這種收盤標記）進位到下一小時，
+    同一分鐘重複的保留最後一筆（2026-12-20：夜盤圖出現 0460 造成圖表錯誤）。"""
+    out = {}
+    for t in raw or []:
+        if len(t) < 6 or not num(t[4]):
+            continue
+        s = str(t[0])[:4]
+        if not s.isdigit() or len(s) != 4:
+            continue
+        hh, mm = int(s[:2]), int(s[2:])
+        hh, mm = (hh + mm // 60) % 24, mm % 60
+        out[f"{hh:02d}{mm:02d}"] = [f"{hh:02d}{mm:02d}", num(t[4]), int(num(t[5]) or 0)]
+    return list(out.values())   # dict 保留插入順序：夜盤跨午夜的先後不變

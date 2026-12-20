@@ -517,7 +517,7 @@ def fetch_txo(run, cfg, spot):
             try:   # 用買權代號推賣權代號，逐檔查明細
                 _calls = [r for r in rows if r["cp"] == "C"]
                 _calls.sort(key=lambda r: abs(r["strike"] - spot))
-                _ym = datetime.now().strftime("%Y%m")
+                _ym = datetime.now(TZ).strftime("%Y%m")   # 2026-12-20：GitHub 主機是 UTC，月初清晨會抓成上個月
                 for _em in (_ym, _ym + "W2", _ym + "W3", _ym + "W4", _ym + "W1"):
                     try:
                         _q = _taifex(st, "getQuoteList", {"MarketType": "0", "SymbolType": "O", "KindID": "1", "CID": "TXO",
@@ -572,7 +572,7 @@ def fetch_txo(run, cfg, spot):
         if not any(r["cp"] == "P" for r in rows):
             try:
                 from .overview import _taifex_csv
-                _d = datetime.now()
+                _d = datetime.now(TZ)
                 for _back in range(5):
                     _qd = (_d - timedelta(days=_back)).strftime("%Y/%m/%d")
                     _csv = None

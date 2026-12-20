@@ -70,3 +70,10 @@ def test_timeout_kind():
     m, _ = mk([TimeoutError("timed out")])
     m.fetch(["tse_2330.tw"])
     assert m.retry_kinds == {"timeout": 1}
+
+
+def test_norm_ticks_minute_60_and_dupes():
+    from dt.sources import norm_ticks
+    raw = [["2359", 0, 0, 0, "100", "5"], ["0000", 0, 0, 0, "101", "3"], ["0459", 0, 0, 0, "102", "1"],
+           ["0460", 0, 0, 0, "103", "2"], ["0500", 0, 0, 0, "104", "4"], ["bad", 0, 0, 0, "1", "1"]]
+    assert norm_ticks(raw) == [["2359", 100.0, 5], ["0000", 101.0, 3], ["0459", 102.0, 1], ["0500", 104.0, 4]]
