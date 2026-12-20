@@ -9,8 +9,70 @@ CAPITAL = 1_000_000
 
 FLOW_LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣"}
 
+# 分行情檢討（2026-12-20 新增，顯示/檢討用，不計分、不影響選股）：
+# 以交易當日加權指數漲跌分行情。門檻 ±0.5%：與盤中做空趨勢濾網（大盤漲逾 +0.5% 不做空）
+# 同一標準，且 0.5% 以下多屬盤中雜訊、方向意義低，歸震盪避免把雜訊日誤判成趨勢日。
+REGIME_UP_PCT = 0.5
+REGIME_LABELS = ("上漲", "震盪", "下跌")
 
-def build(reviews_dir="data/reviews", flow_dir="data/flow"):
+
+def regime_of(chg_pct):
+    if chg_pct is None:
+        return None
+    if chg_pct >= REGIME_UP_PCT:
+        return "上漲"
+    if chg_pct <= -REGIME_UP_PCT:
+        return "下跌"
+    return "震盪"
+
+
+def taiex_changes(path="data/taiex_hist.json"):
+    """data/taiex_hist.json（證交所 FMTQIK 收盤）→ {日期: 當日漲跌 %}。"""
+    try:
+        rows = json.load(open(path))
+    except Exception:
+        return {}
+    out, prev = {}, None
+    for date, close in sorted(rows):
+        if prev:
+            out[date] = round((close / prev - 1) * 100, 2)
+        prev = close
+    return out
+
+
+def _agg(ts):
+    gross_win = sum(t["net"] for t in ts if t["net"] > 0)
+    gross_loss = -sum(t["net"] for t in ts if t["net"] < 0)
+    wins = sum(1 for t in ts if t["net"] > 0)
+    return {"n": len(ts), "win": wins,
+            "winRate": round(wins / len(ts) * 100) if ts else None,
+            "net": sum(t["net"] for t in ts),
+            "pf": round(gross_win / gross_loss, 2) if gross_loss else None}
+
+
+def by_regime(trades, changes):
+    """逐筆交易依交易日大盤行情拆分；指數資料缺該日時歸「無指數資料」不硬分。"""
+    groups = {}
+    for t in trades:
+        label = regime_of(changes.get(t["date"])) or "無指數資料"
+        groups.setdefault(label, []).append(t)
+    out = []
+    for label in list(REGIME_LABELS) + ["無指數資料"]:
+        ts = groups.get(label) or []
+        if not ts and label == "無指數資料":
+            continue
+        days = sorted({t["date"] for t in ts})
+        kinds = {}
+        for t in ts:
+            kinds.setdefault(t["kind"], []).append(t)
+        out.append({"label": label, **_agg(ts),
+                    "days": [{"date": d, "chg": changes.get(d)} for d in days],
+                    "byKind": {k: _agg(v) for k, v in sorted(kinds.items())}})
+    return out
+
+
+def build(reviews_dir="data/reviews", flow_dir="data/flow",
+          overnight_dir="data/overnight", taiex_path="data/taiex_hist.json"):
     equity = CAPITAL
     curve = []
     trades = []
@@ -28,7 +90,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
     # 隔日沖：依建議出場報酬結算（強勢漲停/急跌翻紅/跌停放空/弱勢放空），做空減半
     on_label = {"lu": "隔日沖・強勢漲停", "rev": "隔日沖・急跌翻紅", "ld": "隔日沖・跌停放空", "weak": "隔日沖・弱勢放空"}
     on_exit = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
-    for f in sorted(glob.glob(os.path.join("data/overnight", "*.json"))):
+    for f in sorted(glob.glob(os.path.join(overnight_dir, "*.json"))):
         try:
             d = json.load(open(f))
         except Exception:
@@ -110,6 +172,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
         {"date": "2026-12-18", "text": "加入當沖訊號（盤中選股/大單打入/大單連買連賣，每筆名目 10 萬）"},
         {"date": "2026-12-18", "text": "當沖停損上限 -3%、做空訊號倉位減半"},
         {"date": "2026-12-18", "text": "加入隔日沖四類（強勢漲停/急跌翻紅/跌停放空/弱勢放空）與做空候選；歷史全部回補重算"},
+        {"date": "2026-12-20", "text": "新增分行情檢討（大盤當日漲跌 ±0.5% 分上漲/震盪/下跌），僅顯示不計分"},
     ]
     trades_by_day = {}
     for t in trades:
@@ -117,7 +180,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow"):
             {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"],
              "entry": t.get("entry"), "exit": t.get("exit"), "result": t.get("result"),
              "whyIn": t.get("whyIn", ""), "whyOut": t.get("whyOut", "")})
-    return {"tradesByDay": trades_by_day, "byDay": by_day, "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
+    return {"tradesByDay": trades_by_day, "byDay": by_day,
+            "byRegime": by_regime(trades, taiex_changes(taiex_path)),
+            "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
             "maxDD": round(max_dd, 2), "curve": curve, "recent": trades[-10:][::-1]}

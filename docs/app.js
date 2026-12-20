@@ -2664,6 +2664,18 @@ function reviewBox() {
             h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
         })),
       (P.notes || []).map(function (n) { return h("div", {class: "tag"}, "備註 " + n.date + "　" + n.text); })));
+
+    if ((P.byRegime || []).length) box.appendChild(h("details", {style: "margin:6px 0"},
+      h("summary", {}, "分行情檢討（上漲／震盪／下跌，點選展開）"),
+      h("table", {class: "tbl picks"},
+        h("tr", {}, h("th", {}, "行情"), h("th", {}, "筆數"), h("th", {}, "勝率"), h("th", {}, "淨損益"), h("th", {}, "PF")),
+        P.byRegime.map(function (g) {
+          return h("tr", {}, h("td", {}, g.label + (g.n < 10 ? "（樣本小）" : "")),
+            h("td", {}, g.n), h("td", {}, g.winRate == null ? "—" : g.winRate + "%"),
+            h("td", {class: rvCls(g.net)}, money(g.net)),
+            h("td", {}, g.pf == null ? "—" : f2(g.pf)));
+        })),
+      h("p", {class: "note"}, "行情定義：交易當日加權指數漲跌 ≥+0.5% 上漲、≤-0.5% 下跌、其餘震盪（±0.5% 與盤中做空趨勢濾網同一標準，以下多屬雜訊）。隔日沖以進場日行情計。僅檢討顯示、不計分、不影響選股；筆數少時參考價值低。")));
   }
   var pc = ((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === D.date; })[0];
   if (pc) box.appendChild(h("p", {class: "small"}, "🧪 模擬帳戶當日損益 ", h("b", {class: rvCls(pc.net)}, money(pc.net) + " 元"), "・權益 NT$" + pc.equity.toLocaleString()));
