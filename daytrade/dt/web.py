@@ -579,7 +579,8 @@ table.tbl,table.irk{font-size:15.5px}
 .note,.small{font-size:14px}
 .subnav button{font-size:16px;padding:9px 16px}
 .chip{font-size:14.5px}
-@media(max-width:640px){body{font-size:15.5px}.ptitle{font-size:23px}table.tbl,table.irk{font-size:14.5px}.subnav button{font-size:15px;padding:8px 13px}}
+@media(max-width:640px){body{font-size:15.5px}.ptitle{font-size:23px}table.tbl,table.irk{font-size:14.5px}.subnav button{font-size:15px;padding:8px 13px}
+  .subnav{margin:0 -8px 12px;padding:8px}}   /* 2026-12-20：手機 #app 左右只留 8px，分鈕列負邊距配合，避免整頁可左右滑 */
 
 .num{font-weight:700;color:var(--accent)}.num.up{color:var(--up)}.num.down{color:var(--down)}
 
@@ -1545,11 +1546,17 @@ function futChartNode(f) {
   requestAnimationFrame(function () {
     tvKill("fut");
     var chart = LightweightCharts.createChart(box, tvOpts(220)); tvKeep("fut", chart);
-    var area = chart.addAreaSeries({ lineColor: "#2563eb", topColor: "rgba(37,99,235,0.25)", bottomColor: "rgba(37,99,235,0.02)", lineWidth: 2 });
+    var area = chart.addAreaSeries({ lineColor: "#2563eb", topColor: "rgba(37,99,235,0.25)", bottomColor: "rgba(37,99,235,0.02)", lineWidth: 2,
+      priceFormat: { type: "price", precision: 0, minMove: 1 } });   // 台指期是整數點，不顯示 .00
     var base = Math.floor(Date.now() / 86400000) * 86400;
-    var data = (f.ticks || []).map(function (t) {
+    var data = [], day = 0, prevT = -1;   // 夜盤跨午夜：時間往回跳就加一天；同一分鐘重複只留最後一筆（2026-12-20）
+    (f.ticks || []).forEach(function (t) {
       var hh = +t[0].slice(0, 2), mm = +t[0].slice(2, 4);
-      return { time: base + hh * 3600 + mm * 60, value: t[1] };
+      if (t[1] == null || isNaN(hh) || isNaN(mm)) return;
+      var tm = base + day + hh * 3600 + mm * 60;
+      if (tm < prevT) { day += 86400; tm += 86400; }
+      if (tm === prevT) data.pop();
+      data.push({ time: tm, value: t[1] }); prevT = tm;
     });
     area.setData(data);
     if (f.ref) area.createPriceLine({ price: f.ref, color: "#868e96", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "昨收" });
@@ -3068,7 +3075,7 @@ function renderPicks() {
             (x.tags || []).indexOf("可能進處置") >= 0 && !(s && s.m && s.m.disp && s.m.disp.st) ? h("span", {class: "badge"}, "可能進處置") : null,
             h("div", {class: "tag"}, x.sector || ""), x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null, lqSpan(x.symbol),
             x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
-            (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag"}, "⌛ 時光機模擬一萬次：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先到停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
+            (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag", style: "white-space:normal", title: "時光機模擬一萬次"}, "⌛ 模擬：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
             x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
           h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {}, f2(x.riskReward)), h("td", {}, f2(x.volumeRatio))));
@@ -3409,7 +3416,7 @@ function reviewBox() {
     tileDetail.innerHTML = "";
     tileDetail.appendChild(h("h4", {}, (kind || "全部") + "・當日進出場個股 " + rows.length + " 筆"));
     if (!rows.length) tileDetail.appendChild(h("p", {class: "note"}, "這天沒有這類交易。"));
-    else tileDetail.appendChild(h("table", {class: "tbl picks"},
+    else tileDetail.appendChild(h("div", {class: "wrap"}, h("table", {class: "tbl picks"},
       h("tr", {}, h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "進場→出場"), h("th", {}, "報酬"), h("th", {}, "損益")),
       rows.map(function (t) {
         return h("tr", {onclick: function () { openStock(t.code); }},
@@ -3417,7 +3424,7 @@ function reviewBox() {
           h("td", {}, (t.entry == null ? "—" : f2(t.entry)) + " → " + (t.exit == null ? "收盤" : f2(t.exit)), h("div", {class: "tag"}, (t.whyIn || "") + (t.whyOut ? "・" + t.whyOut : ""))),
           h("td", {class: cls(t.pct)}, t.pct == null ? "—" : fp(t.pct)),
           h("td", {class: cls(t.net)}, money(t.net)));
-      })));
+      }))));
   };
   box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x, i) {
     return h("div", {style: "cursor:pointer", title: "點看當日進出場個股",

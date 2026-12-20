@@ -10,9 +10,10 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import datetime
 
-from .sources import get_json, num
+from .debug import TZ
+from .sources import get_json, norm_ticks, num
 
 PATH = os.path.join("data", "overview.json")
 TWSE = "https://www.twse.com.tw/rwd/zh"
@@ -286,7 +287,7 @@ def fetch_futures(run, cfg, ov, _days=None):
                 st.warn("找不到台指期近月")
                 continue
             d = _taifex(st, "getChartData1M", {"SymbolID": near["SymbolID"]}, cfg)
-            ticks = [[t[0][:4], num(t[4]), int(num(t[5]) or 0)] for t in d.get("Ticks") or [] if len(t) >= 6 and num(t[4])]
+            ticks = norm_ticks(d.get("Ticks"))
             if not ticks:
                 st.warn(f"{near['SymbolID']} 沒有分 K（可能還沒開盤）")
                 continue
@@ -401,7 +402,7 @@ def build(run, cfg, days):
             fn(run, cfg, ov, arg)
         except Exception as ex:  # noqa: BLE001  單一區塊失敗不影響其他
             run.note(f"總覽 {fn.__name__} 失敗：{ex!r}"[:300])
-    ov["updated"] = date.today().isoformat()
+    ov["updated"] = datetime.now(TZ).date().isoformat()   # 2026-12-20：UTC 主機清晨跑會記成前一天
     os.makedirs("data", exist_ok=True)
     with open(PATH, "w", encoding="utf-8") as f:
         json.dump(ov, f, ensure_ascii=False, separators=(",", ":"))

@@ -1200,7 +1200,8 @@ def seed_fut_ticks(cfg, sess="night"):
         return [], 0
     try:
         d = _taifex_post("getChartData1M", {"SymbolID": q["sym"]}, cfg) or {}
-        ticks = [[t[0][:4], num(t[4]), int(num(t[5]) or 0)] for t in d.get("Ticks") or [] if len(t) >= 6 and num(t[4])]
+        from .sources import norm_ticks
+        ticks = norm_ticks(d.get("Ticks"))
         return ticks, q.get("vol") or 0
     except Exception:  # noqa: BLE001
         return [], 0
