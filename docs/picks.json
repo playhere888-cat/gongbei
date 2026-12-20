@@ -1,134 +1,9 @@
 {
  "tradeDate": "2026-12-21",
- "generatedAt": "2026-12-19T06:34:07+08:00",
+ "generatedAt": "2026-12-20T12:13:43+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
-  {
-   "market": "TPEX",
-   "symbol": "6907",
-   "name": "雅特力-KY",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 117.5,
-   "stopPrice": 110.5,
-   "targetPrice": 124.0,
-   "riskReward": 0.93,
-   "volumeRatio": 7.37,
-   "changePct": 9.86,
-   "turnoverYi": 3.29,
-   "amp5": 7.95,
-   "sector": "半導體",
-   "tags": [
-    "族群帶頭",
-    "爆量",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量7.4倍、成交3.3億、5日振幅8.0%、半導體同族群9檔發動、月營收年增85%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    94,
-    189
-   ],
-   "prevClose": 117.0,
-   "openMin": 117.0,
-   "openMax": 120.5,
-   "openHi": 117.0,
-   "rank": 1
-  },
-  {
-   "market": "TPEX",
-   "symbol": "8050",
-   "name": "廣積",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 65.1,
-   "stopPrice": 62.5,
-   "targetPrice": 67.6,
-   "riskReward": 0.96,
-   "volumeRatio": 7.7,
-   "changePct": 9.81,
-   "turnoverYi": 9.65,
-   "amp5": 5.69,
-   "sector": "電腦及週邊",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "爆量",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量7.7倍、成交9.6億、5日振幅5.7%、電腦及週邊同族群17檔發動、外資買超、月營收年增235%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    287,
-    575
-   ],
-   "prevClose": 64.9,
-   "openMin": 64.9,
-   "openMax": 66.8,
-   "openHi": 65.0,
-   "rank": 2
-  },
-  {
-   "market": "TWSE",
-   "symbol": "2049",
-   "name": "上銀",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 353.0,
-   "stopPrice": 333.0,
-   "targetPrice": 372.5,
-   "riskReward": 0.97,
-   "volumeRatio": 4.37,
-   "changePct": 8.58,
-   "turnoverYi": 74.42,
-   "amp5": 8.08,
-   "sector": "電機機械",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量4.4倍、成交74.4億、5日振幅8.1%、電機機械同族群12檔發動、外資買超、投信買超、月營收年增33%",
-   "posMax": [
-    2622,
-    5244
-   ],
-   "prevClose": 348.0,
-   "openMin": 348.0,
-   "openMax": 358.0,
-   "openHi": 352.5,
-   "rank": 3
-  },
-  {
-   "market": "TPEX",
-   "symbol": "5392",
-   "name": "能率",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 36.9,
-   "stopPrice": 34.8,
-   "targetPrice": 38.95,
-   "riskReward": 0.98,
-   "volumeRatio": 4.02,
-   "changePct": 9.7,
-   "turnoverYi": 3.73,
-   "amp5": 8.01,
-   "sector": "光電",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量4.0倍、成交3.7億、5日振幅8.0%、光電同族群5檔發動、外資買超、月營收年增35%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    148,
-    297
-   ],
-   "prevClose": 36.75,
-   "openMin": 36.75,
-   "openMax": 37.85,
-   "openHi": 36.85,
-   "rank": 4
-  },
   {
    "market": "TWSE",
    "symbol": "6206",
@@ -159,98 +34,98 @@
    "openMin": 129.0,
    "openMax": 132.5,
    "openHi": 129.0,
-   "rank": 5
+   "rank": 1
   },
   {
    "market": "TWSE",
-   "symbol": "6215",
-   "name": "和椿",
+   "symbol": "6414",
+   "name": "樺漢",
    "tradeDate": "2026-12-21",
-   "entryPrice": 90.5,
-   "stopPrice": 85.0,
-   "targetPrice": 95.9,
-   "riskReward": 0.98,
-   "volumeRatio": 3.46,
-   "changePct": 9.98,
-   "turnoverYi": 3.62,
-   "amp5": 8.6,
-   "sector": "其他電子",
-   "tags": [
-    "族群帶頭",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量3.5倍、成交3.6億、5日振幅8.6%、其他電子同族群4檔發動、月營收年增61%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    152,
-    304
-   ],
-   "prevClose": 90.4,
-   "openMin": 90.4,
-   "openMax": 93.1,
-   "openHi": 90.4,
-   "rank": 6
-  },
-  {
-   "market": "TPEX",
-   "symbol": "4577",
-   "name": "達航科技",
-   "tradeDate": "2026-12-21",
-   "entryPrice": 106.5,
-   "stopPrice": 100.5,
-   "targetPrice": 112.0,
-   "riskReward": 0.92,
-   "volumeRatio": 2.89,
-   "changePct": 9.5,
-   "turnoverYi": 2.16,
-   "amp5": 7.82,
-   "sector": "其他電子",
+   "entryPrice": 346.0,
+   "stopPrice": 336.5,
+   "targetPrice": 355.0,
+   "riskReward": 0.95,
+   "volumeRatio": 4.36,
+   "changePct": 8.59,
+   "turnoverYi": 11.1,
+   "amp5": 3.91,
+   "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
     "外資買超",
-    "營收成長",
-    "昨日漲停"
+    "投信買超",
+    "營收成長"
    ],
-   "reason": "量2.9倍、成交2.2億、5日振幅7.8%、其他電子同族群4檔發動、外資買超、月營收年增91%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.4倍、成交11.1億、5日振幅3.9%、電腦及週邊同族群17檔發動、外資買超、投信買超、月營收年增22%",
    "posMax": [
-    104,
-    208
+    395,
+    790
    ],
-   "prevClose": 106.0,
-   "openMin": 106.0,
-   "openMax": 109.0,
-   "openHi": 106.0,
-   "rank": 7
+   "prevClose": 341.5,
+   "openMin": 341.5,
+   "openMax": 351.5,
+   "openHi": 345.5,
+   "rank": 2
   },
   {
    "market": "TWSE",
-   "symbol": "4585",
-   "name": "達明",
+   "symbol": "2382",
+   "name": "廣達",
    "tradeDate": "2026-12-21",
-   "entryPrice": 256.5,
-   "stopPrice": 241.5,
-   "targetPrice": 271.0,
-   "riskReward": 0.97,
-   "volumeRatio": 2.76,
-   "changePct": 9.87,
-   "turnoverYi": 2.91,
-   "amp5": 8.32,
-   "sector": "其他電子",
+   "entryPrice": 283.0,
+   "stopPrice": 276.0,
+   "targetPrice": 289.5,
+   "riskReward": 0.93,
+   "volumeRatio": 4.22,
+   "changePct": 3.88,
+   "turnoverYi": 122.96,
+   "amp5": 3.5,
+   "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
-    "營收成長",
-    "昨日漲停"
+    "投信買超",
+    "營收成長"
    ],
-   "reason": "量2.8倍、成交2.9億、5日振幅8.3%、其他電子同族群4檔發動、月營收年增43%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量4.2倍、成交123.0億、5日振幅3.5%、電腦及週邊同族群17檔發動、投信買超、月營收年增92%",
    "posMax": [
-    119,
-    239
+    4765,
+    9529
    ],
-   "prevClose": 256.0,
-   "openMin": 256.0,
-   "openMax": 263.5,
-   "openHi": 256.0,
-   "rank": 8
+   "prevClose": 281.0,
+   "openMin": 281.0,
+   "openMax": 289.0,
+   "openHi": 282.5,
+   "rank": 3
+  },
+  {
+   "market": "TWSE",
+   "symbol": "2352",
+   "name": "佳世達",
+   "tradeDate": "2026-12-21",
+   "entryPrice": 27.5,
+   "stopPrice": 26.85,
+   "targetPrice": 28.1,
+   "riskReward": 0.92,
+   "volumeRatio": 3.24,
+   "changePct": 5.63,
+   "turnoverYi": 2.6,
+   "amp5": 3.25,
+   "sector": "電腦及週邊",
+   "tags": [
+    "族群帶頭",
+    "外資買超",
+    "營收成長"
+   ],
+   "reason": "量3.2倍、成交2.6億、5日振幅3.3%、電腦及週邊同族群17檔發動、外資買超、月營收年增21%",
+   "posMax": [
+    111,
+    221
+   ],
+   "prevClose": 27.2,
+   "openMin": 27.2,
+   "openMax": 28.0,
+   "openHi": 27.45,
+   "rank": 4
   }
  ],
  "shorts": [
