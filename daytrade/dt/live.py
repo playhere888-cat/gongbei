@@ -133,9 +133,11 @@ class Monitor:
         """只記錄即時報價（網站顯示用），不觸發通知。"""
         z, y = q.get("z"), q.get("y")
         if q.get("code") and z and y:
+            prev = self.quotes.get(q["code"]) or {}
             self.quotes[q["code"]] = {"p": z, "chg": round((z - y) / y * 100, 2),
                                       "o": q.get("o"), "h": q.get("h"), "l": q.get("l"),
-                                      "v": q.get("v"), "t": q.get("t", "")}
+                                      "v": q.get("v"), "t": q.get("t", ""),
+                                      **({"vwap": prev["vwap"]} if prev.get("vwap") else {})}
 
     def flow(self, q, now_ts):
         """全市場大單打入：收錄清單（非監控名單）每輪比較累計量增量。
@@ -623,6 +625,8 @@ class Monitor:
             elif q["v"] > st["vv"]:
                 st["pv"] += (q["v"] - st["vv"]) * z
                 st["vv"] = q["v"]
+        if st.get("vv") and code in self.quotes:   # 候選卡顯示均價線上/下（顯示觀察，不改通知規則）
+            self.quotes[code]["vwap"] = round(st["pv"] / st["vv"], 2)
         # 3) 大額成交（用累計量的增量估算）；距上次觀察超過一個視窗（例如中間連線失敗）就只更新基準，
         #    不然好幾分鐘的累積量會被當成「一瞬間的大單」
         gap_ok = st["ts"] is not None and now_ts - st["ts"] <= self.lc["big_window_sec"]

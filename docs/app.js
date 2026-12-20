@@ -450,7 +450,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = DT;
 // ====================== 以下為畫面（只在瀏覽器執行） ======================
 if (typeof document === "undefined" || !document.getElementById("app")) return;
 
-var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, OPT = null, SIG = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
+var MARKET = null, PICKS = null, LIVE = null, REVIEW = null, SIG = null, STOCKS = [], BY_CODE = {}, PICK_BY_CODE = {}, SHORT_BY_CODE = {};
 var state = {tab: "picks", rules: [], sortKey: "turnover", sortDir: -1, text: "", picker: false, open: {}};
 
 function h(tag, attrs) {
@@ -506,15 +506,13 @@ async function init() {
                                  fetch("picks.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/live_events.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/review.json", {cache: "no-cache"}).catch(function () { return null; }),
-                                 fetch("data/optimize.json", {cache: "no-cache"}).catch(function () { return null; }),
                                  fetch("data/signals.json", {cache: "no-cache"}).catch(function () { return null; })]);
     if (!res[0].ok) throw new Error("data/market.json HTTP " + res[0].status);
     MARKET = await res[0].json();
     try { PICKS = res[1] && res[1].ok ? await res[1].json() : null; } catch (e) { PICKS = null; }   // picks 壞了只影響候選頁，不要拖垮全站
     try { LIVE = res[2] && res[2].ok ? await res[2].json() : null; } catch (e) { LIVE = null; }
     try { REVIEW = res[3] && res[3].ok ? await res[3].json() : null; } catch (e) { REVIEW = null; }
-    try { OPT = res[4] && res[4].ok ? await res[4].json() : null; } catch (e) { OPT = null; }
-    try { SIG = res[5] && res[5].ok ? await res[5].json() : null; } catch (e) { SIG = null; }
+    try { SIG = res[4] && res[4].ok ? await res[4].json() : null; } catch (e) { SIG = null; }
   } catch (e) {
     app.textContent = "資料載入失敗：" + e.message + "。請到 GitHub Actions 執行 backfill 或 snapshot 產生資料。";
     return;
@@ -633,7 +631,8 @@ function applyLiveQuotes(qs) {
   document.querySelectorAll("[data-lq]").forEach(function (el) {
     var q = qs[el.getAttribute("data-lq")];
     if (!q || q.p == null) return;
-    el.textContent = "即時 " + f2(q.p) + " " + (q.chg > 0 ? "+" : "") + f2(q.chg) + "%";
+    el.textContent = "即時 " + f2(q.p) + " " + (q.chg > 0 ? "+" : "") + f2(q.chg) + "%" +
+      (q.vwap ? "・均價" + (q.p >= q.vwap ? "上" : "下") + " " + f2(q.vwap) : "");
     el.className = "lq " + (q.chg > 0 ? "up" : q.chg < 0 ? "down" : "");
   });
   document.querySelectorAll("[data-lp]").forEach(function (el) {
@@ -699,7 +698,7 @@ function applyLiveIndex(ix) {
 var JS_ERRORS = [];
 window.addEventListener("error", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: String(e.message || e), src: e.filename, line: e.lineno}); if (JS_ERRORS.length > 50) JS_ERRORS.shift(); });
 window.addEventListener("unhandledrejection", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: "promise: " + String(e.reason && e.reason.message || e.reason)}); });
-var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "optimize", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
+var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
 
 function trimRun(d) {
   // 回補類報告很大（上千個步驟）：只留摘要與有問題的步驟
@@ -732,7 +731,6 @@ async function debugBundle(btn) {
       live: LIVE ? {date: L.date, ts: L.index && L.index.ts, events: (L.events || []).length, byType: cnt(L.events, "type"),
                     quotes: Object.keys(L.quotes || {}).length, twse: L.index && L.index.twse, fut: L.index && L.index.fut && {last: L.index.fut.last, sess: L.index.fut.sess, ticks: (L.index.fut.ticks || []).length}} : null,
       review: REVIEW ? (REVIEW.days || []).slice(0, 10).map(function (d) { return {date: d.date, provisional: !!d.provisional, gapMode: d.gapMode, regime: d.regime && d.regime.label, sum: d.sum}; }) : null,
-      optimize: OPT ? {generatedAt: OPT.generatedAt, long: OPT.long && OPT.long.note, short: OPT.short && OPT.short.note} : null,
       signals: SIG ? {from: SIG.from, to: SIG.to, days: SIG.days, groups: (SIG.groups || []).map(function (g) { return {kind: g.kind, side: g.side, all: g.all}; })} : null,
       runs: runs
     };
@@ -2463,6 +2461,7 @@ function renderPicks() {
           h("td", {}, x.rank), h("td", {class: "stk"}, h("b", {}, x.symbol), " " + x.name, dispBadge(s && s.m),
             (x.tags || []).indexOf("可能進處置") >= 0 && !(s && s.m && s.m.disp && s.m.disp.st) ? h("span", {class: "badge"}, "可能進處置") : null,
             h("div", {class: "tag"}, x.sector || ""), x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null, lqSpan(x.symbol),
+            x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
             (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag"}, "⌛ 時光機模擬一萬次：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先到停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
             x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
@@ -2485,6 +2484,7 @@ function renderPicks() {
       h("div", {class: "sub"}, x.reason),
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
+      x.atr14 ? h("div", {class: "sub"}, "📏 ATR14 " + f2(x.atr14) + "｜ATR建議停損 " + f2(x.atrStop) + "（現行停損 " + f2(x.stopPrice) + " 並列觀察）｜1%風險約 " + fi(x.atrShares) + " 股（約 " + x.atrNotionalWan + " 萬）") : null,
       h("div", {class: "chips"}, (x.tags || []).map(function (t) { return h("span", {class: "chip"}, t); })));
   };
   if (PICKS.picks.length) box.appendChild(h("p", {class: "note warn"}, "⚖️ 紀律下單：指標與量價確認才進場，停損照計畫、不情緒追價。"));
@@ -2664,7 +2664,6 @@ function reviewBox() {
             h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
         })),
       (P.notes || []).map(function (n) { return h("div", {class: "tag"}, "備註 " + n.date + "　" + n.text); })));
-
     if ((P.byRegime || []).length) box.appendChild(h("details", {style: "margin:6px 0"},
       h("summary", {}, "分行情檢討（上漲／震盪／下跌，點選展開）"),
       h("table", {class: "tbl picks"},
