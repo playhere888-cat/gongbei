@@ -1,10 +1,8 @@
 {
  "tradeDate": "2026-12-22",
- "generatedAt": "2026-12-21T14:43:55+08:00",
+ "generatedAt": "2026-12-21T17:46:13+08:00",
  "reason": null,
- "warnings": [
-  "法人資料未取得，法人加分停用"
- ],
+ "warnings": [],
  "picks": [
   {
    "market": "TWSE",
@@ -15,19 +13,20 @@
    "stopPrice": 193.0,
    "targetPrice": 205.5,
    "riskReward": 0.92,
-   "volumeRatio": 2.84,
+   "volumeRatio": 2.94,
    "changePct": 8.79,
-   "turnoverYi": 4.07,
+   "turnoverYi": 4.14,
    "amp5": 4.39,
    "sector": "半導體",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.8倍、成交4.1億、5日振幅4.4%、半導體同族群4檔發動、月營收年增71%",
+   "reason": "量2.9倍、成交4.1億、5日振幅4.4%、半導體同族群4檔發動、外資買超、月營收年增71%",
    "posMax": [
-    190,
-    379
+    191,
+    382
    ],
    "atr14": 8.61,
    "atrStop": 190.5,
@@ -48,19 +47,20 @@
    "stopPrice": 360.5,
    "targetPrice": 384.0,
    "riskReward": 0.96,
-   "volumeRatio": 2.61,
+   "volumeRatio": 2.7,
    "changePct": 6.88,
-   "turnoverYi": 11.68,
+   "turnoverYi": 11.93,
    "amp5": 4.58,
    "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
+    "投信買超",
     "營收成長"
    ],
-   "reason": "量2.6倍、成交11.7億、5日振幅4.6%、電腦及週邊同族群11檔發動、月營收年增22%",
+   "reason": "量2.7倍、成交11.9億、5日振幅4.6%、電腦及週邊同族群11檔發動、投信買超、月營收年增22%",
    "posMax": [
-    592,
-    1184
+    597,
+    1194
    ],
    "atr14": 16.68,
    "atrStop": 355.5,
@@ -81,19 +81,20 @@
    "stopPrice": 67.6,
    "targetPrice": 71.9,
    "riskReward": 0.95,
-   "volumeRatio": 2.11,
+   "volumeRatio": 2.15,
    "changePct": 6.74,
-   "turnoverYi": 16.8,
+   "turnoverYi": 16.7,
    "amp5": 4.45,
    "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
+    "投信買超",
     "營收成長"
    ],
-   "reason": "量2.1倍、成交16.8億、5日振幅4.5%、電腦及週邊同族群11檔發動、月營收年增119%",
+   "reason": "量2.1倍、成交16.7億、5日振幅4.5%、電腦及週邊同族群11檔發動、投信買超、月營收年增119%",
    "posMax": [
-    1004,
-    2009
+    1002,
+    2005
    ],
    "atr14": 3.0,
    "atrStop": 66.8,
@@ -114,19 +115,20 @@
    "stopPrice": 31.6,
    "targetPrice": 33.25,
    "riskReward": 0.94,
-   "volumeRatio": 2.25,
+   "volumeRatio": 2.27,
    "changePct": 8.56,
-   "turnoverYi": 2.03,
+   "turnoverYi": 2.0,
    "amp5": 3.6,
    "sector": "航運業",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "營收成長"
    ],
-   "reason": "量2.3倍、成交2.0億、5日振幅3.6%、航運業同族群2檔發動、月營收年增78%",
+   "reason": "量2.3倍、成交2.0億、5日振幅3.6%、航運業同族群2檔發動、外資買超、月營收年增78%",
    "posMax": [
-    114,
-    228
+    113,
+    227
    ],
    "atr14": 1.09,
    "atrStop": 31.35,
@@ -147,19 +149,21 @@
    "stopPrice": 204.0,
    "targetPrice": 214.5,
    "riskReward": 0.91,
-   "volumeRatio": 5.07,
+   "volumeRatio": 5.25,
    "changePct": 8.9,
-   "turnoverYi": 9.48,
+   "turnoverYi": 9.65,
    "amp5": 3.63,
    "sector": "半導體",
    "tags": [
     "族群帶頭",
+    "外資買超",
+    "投信買超",
     "爆量"
    ],
-   "reason": "量5.1倍、成交9.5億、5日振幅3.6%、半導體同族群4檔發動",
+   "reason": "量5.2倍、成交9.6億、5日振幅3.6%、半導體同族群4檔發動、外資買超、投信買超",
    "posMax": [
-    331,
-    662
+    334,
+    669
    ],
    "atr14": 7.61,
    "atrStop": 201.5,
@@ -180,16 +184,18 @@
    "stopPrice": 118.0,
    "targetPrice": 124.5,
    "riskReward": 0.86,
-   "volumeRatio": 2.47,
+   "volumeRatio": 2.52,
    "changePct": 10.0,
-   "turnoverYi": 10.57,
+   "turnoverYi": 10.56,
    "amp5": 3.53,
    "sector": "電腦及週邊",
    "tags": [
     "族群帶頭",
+    "外資買超",
+    "投信買超",
     "昨日漲停"
    ],
-   "reason": "量2.5倍、成交10.6億、5日振幅3.5%、電腦及週邊同族群11檔發動、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量2.5倍、成交10.6億、5日振幅3.5%、電腦及週邊同族群11檔發動、外資買超、投信買超、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
     573,
     1146
@@ -216,20 +222,21 @@
    "stopPrice": 87.7,
    "targetPrice": 81.7,
    "riskReward": 2.33,
-   "volumeRatio": 11.35,
+   "volumeRatio": 11.43,
    "changePct": 2.47,
-   "turnoverYi": 2.29,
+   "turnoverYi": 2.37,
    "amp5": 5.29,
    "sector": "電子零組件",
    "tags": [
     "假突破",
     "族群同弱",
+    "外資賣超",
     "爆量"
    ],
-   "reason": "假突破 20 日高後收回（+2.5%）、量11.3倍、成交2.3億、電子零組件同族群2檔轉弱",
+   "reason": "假突破 20 日高後收回（+2.5%）、量11.4倍、成交2.4億、電子零組件同族群2檔轉弱、外資賣超",
    "posMax": [
-    62,
-    124
+    63,
+    127
    ],
    "atr14": 4.59,
    "atrStop": 90.5,
@@ -247,20 +254,21 @@
    "stopPrice": 122.5,
    "targetPrice": 114.0,
    "riskReward": 2.4,
-   "volumeRatio": 5.92,
+   "volumeRatio": 6.22,
    "changePct": -1.96,
-   "turnoverYi": 11.49,
+   "turnoverYi": 12.09,
    "amp5": 9.13,
    "sector": "電機機械",
    "tags": [
     "放量不漲",
     "族群同弱",
+    "外資賣超",
     "爆量"
    ],
-   "reason": "前日大漲後放量不漲（-2.0%）、量5.9倍、成交11.5億、電機機械同族群8檔轉弱",
+   "reason": "前日大漲後放量不漲（-2.0%）、量6.2倍、成交12.1億、電機機械同族群8檔轉弱、外資賣超",
    "posMax": [
-    386,
-    772
+    398,
+    795
    ],
    "atr14": 9.52,
    "atrStop": 130.0,
@@ -278,20 +286,21 @@
    "stopPrice": 237.5,
    "targetPrice": 221.0,
    "riskReward": 2.3,
-   "volumeRatio": 5.85,
+   "volumeRatio": 5.95,
    "changePct": 4.42,
-   "turnoverYi": 2.33,
+   "turnoverYi": 2.42,
    "amp5": 6.13,
    "sector": "其他電子",
    "tags": [
     "假突破",
     "族群同弱",
+    "外資賣超",
     "爆量"
    ],
-   "reason": "假突破 20 日高後收回（+4.4%）、量5.8倍、成交2.3億、其他電子同族群5檔轉弱",
+   "reason": "假突破 20 日高後收回（+4.4%）、量5.9倍、成交2.4億、其他電子同族群5檔轉弱、外資賣超",
    "posMax": [
-    79,
-    158
+    81,
+    161
    ],
    "atr14": 14.79,
    "atrStop": 247.5,
@@ -309,19 +318,20 @@
    "stopPrice": 48.3,
    "targetPrice": 45.0,
    "riskReward": 2.47,
-   "volumeRatio": 3.69,
+   "volumeRatio": 3.71,
    "changePct": -1.42,
-   "turnoverYi": 2.53,
+   "turnoverYi": 2.56,
    "amp5": 8.48,
    "sector": "電機機械",
    "tags": [
     "放量不漲",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "前日大漲後放量不漲（-1.4%）、量3.7倍、成交2.5億、電機機械同族群8檔轉弱",
+   "reason": "前日大漲後放量不漲（-1.4%）、量3.7倍、成交2.6億、電機機械同族群8檔轉弱、外資賣超",
    "posMax": [
     113,
-    225
+    226
    ],
    "atr14": 3.41,
    "atrStop": 50.8,
@@ -339,19 +349,20 @@
    "stopPrice": 198.0,
    "targetPrice": 184.5,
    "riskReward": 2.38,
-   "volumeRatio": 3.32,
+   "volumeRatio": 3.37,
    "changePct": -0.25,
-   "turnoverYi": 7.12,
+   "turnoverYi": 7.28,
    "amp5": 6.96,
    "sector": "電機機械",
    "tags": [
     "放量不漲",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "前日大漲後放量不漲（-0.2%）、量3.3倍、成交7.1億、電機機械同族群8檔轉弱",
+   "reason": "前日大漲後放量不漲（-0.2%）、量3.4倍、成交7.3億、電機機械同族群8檔轉弱、外資賣超",
    "posMax": [
-    329,
-    657
+    332,
+    664
    ],
    "atr14": 11.25,
    "atrStop": 205.5,
@@ -375,14 +386,6 @@
    ]
   },
   "universe": [
-   {
-    "symbol": "2049",
-    "name": "上銀",
-    "market": "TWSE",
-    "prevClose": 382.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
    {
     "symbol": "2316",
     "name": "楠梓電",
@@ -456,6 +459,14 @@
     "prevLimitUp": true
    },
    {
+    "symbol": "3691",
+    "name": "碩禾",
+    "market": "TPEX",
+    "prevClose": 132.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
     "symbol": "3704",
     "name": "合勤控",
     "market": "TWSE",
@@ -488,26 +499,10 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "6166",
-    "name": "凌華",
-    "market": "TWSE",
-    "prevClose": 139.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
     "symbol": "6245",
     "name": "立端",
     "market": "TPEX",
     "prevClose": 154.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6285",
-    "name": "啟碁",
-    "market": "TWSE",
-    "prevClose": 277.0,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -520,18 +515,18 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "6697",
-    "name": "東捷資訊",
-    "market": "TPEX",
-    "prevClose": 74.3,
+    "symbol": "6526",
+    "name": "達發",
+    "market": "TWSE",
+    "prevClose": 841.0,
     "canShort": true,
     "prevLimitUp": true
    },
    {
-    "symbol": "7765",
-    "name": "中華資安",
-    "market": "TWSE",
-    "prevClose": 567.0,
+    "symbol": "6697",
+    "name": "東捷資訊",
+    "market": "TPEX",
+    "prevClose": 74.3,
     "canShort": true,
     "prevLimitUp": true
    },
@@ -546,7 +541,7 @@
   ],
   "regime": {
    "label": "多頭趨勢",
-   "dist": 3.18,
+   "dist": 3.2,
    "slope": 0.86,
    "asof": "2026-12-21"
   }
