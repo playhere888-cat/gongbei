@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-22",
- "generatedAt": "2026-12-21T17:46:13+08:00",
+ "generatedAt": "2026-12-21T18:11:24+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -499,14 +499,6 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "6245",
-    "name": "立端",
-    "market": "TPEX",
-    "prevClose": 154.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
     "symbol": "6426",
     "name": "統新",
     "market": "TWSE",
@@ -519,14 +511,6 @@
     "name": "達發",
     "market": "TWSE",
     "prevClose": 841.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "6697",
-    "name": "東捷資訊",
-    "market": "TPEX",
-    "prevClose": 74.3,
     "canShort": true,
     "prevLimitUp": true
    },
