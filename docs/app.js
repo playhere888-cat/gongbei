@@ -208,6 +208,8 @@ function metrics(p, crit, pr, sc, lc) {
   // dtRatio＝當沖占比（上市：證交所當沖成交股數÷總成交股數；上櫃無個股資料＝null）
   m.cum6 = n >= 7 && p.c[L - 6] ? (c / p.c[L - 6] - 1) * 100 : null;
   m.dtRatio = e.dtVol != null && p.v[L] ? Math.min(100, e.dtVol / (p.v[L] * 1000) * 100) : null;
+  m.rot = e.rot || null;  // 族群輪動觀察（2026-12-21，只顯示不計分）
+  m.def5 = (n >= 13 && m.ma5 != null && Math.max.apply(null, p.h.slice(n - 3)) <= Math.max.apply(null, p.h.slice(n - 13, n - 3)) && c < m.ma5) || null;  // 三天未過高＋破五日線防守
   m.dtOk = m.dt == null ? true : m.dt;   // 可現股當沖；沒有附加資料時視為可以（與 Python 篩選一致）
   // 處置／注意（p.dispOn＝有處置追蹤資料；沒有記錄的股票就是 0 次／否）
   var ds = e.disp || {};
@@ -487,6 +489,8 @@ function dispBadge(m) {
   // 觀察標籤（先顯示不計分）：6日累積接近注意門檻 35%；當沖占比擁擠度
   if (m && m.cum6 != null && Math.abs(m.cum6) >= 28 && d.st !== "in")
     out.push(h("span", {class: "badge warn"}, "6日" + (m.cum6 >= 0 ? "+" : "") + Math.round(m.cum6) + "% 近注意門檻"));
+  if (m && m.rot) out.push(h("span", {class: "badge ok"}, "🔄 族群輪動 量" + m.rot.vr + "x 漲停" + m.rot.lu));
+  if (m && m.def5) out.push(h("span", {class: "badge warn"}, "🛡 三天未過高 破五日線"));
   if (m && m.dtRatio != null && m.dtRatio >= 60)
     out.push(h("span", {class: "badge" + (m.dtRatio >= 70 ? " bad" : " warn")},
       "當沖" + Math.round(m.dtRatio) + "%" + (m.dtRatio >= 70 ? " 極擁擠" : " 擁擠")));
@@ -2911,7 +2915,7 @@ function renderDisp() {
         h("span", {}, "量 " + fi(m.vol) + " 張"), h("span", {}, "成交 " + f2(m.turnover) + " 億"), m.turnoverRate != null ? h("span", {}, "週轉 " + f2(m.turnoverRate) + "%") : null) : null,
       h("div", {class: "sub"}, line)));
   });
-  box.appendChild(h("p", {class: "note"}, "現行門檻（2026-12-18 新制）：6 日累積漲跌幅逾 35%（上市櫃統一）且與全體／同類平均差幅達 30 個百分點才列注意第 1 款；處置一般 5 個營業日、約每 2 分鐘撮合。注意次數只算最近一次處置結束後的注意公告；不是每一款注意都納入處置計算，實際以交易所公告為準。「6日近注意門檻」「當沖擁擠」為觀察標籤，先顯示不計分。"));
+  box.appendChild(h("p", {class: "note"}, "現行門檻（2026-12-18 新制）：6 日累積漲跌幅逾 35%（上市櫃統一）且與全體／同類平均差幅達 30 個百分點才列注意第 1 款；處置一般 5 個營業日、約每 2 分鐘撮合。注意次數只算最近一次處置結束後的注意公告；不是每一款注意都納入處置計算，實際以交易所公告為準。「6日近注意門檻」「當沖擁擠」「族群輪動」（族群成交值達前20日均量1.5倍＋龍頭漲停＋上漲家數六成）「三天未過高破五日線」為觀察標籤（2026-12-21 新增後兩者），先顯示不計分，兩週後檢討。"));
   return box;
 }
 
