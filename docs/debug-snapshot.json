@@ -1,7 +1,7 @@
 {
  "run": "snapshot",
- "run_id": "20261221-222713",
- "started": "2026-12-21T22:27:13.336601+08:00",
+ "run_id": "20261222-063756",
+ "started": "2026-12-22T06:37:56.888086+08:00",
  "summary": "✅1 ⚠️0 ❌0",
  "notes": [
   "2026-12-21 快照已存在且含法人資料，略過"
@@ -12,7 +12,7 @@
    "name": "trading_date",
    "status": "ok",
    "critical": true,
-   "ms": 605,
+   "ms": 830,
    "infos": {
     "http": "1784B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&response=json",
