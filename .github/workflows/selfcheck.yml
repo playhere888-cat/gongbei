@@ -1,0 +1,43 @@
+name: Daytrade Selfcheck
+# 排程自檢（2026-12-21）：取代 Claude 的定時健康檢查。正常不推播，有問題才推 Discord；休市日自動跳過。
+on:
+  schedule:
+    - cron: "47 0 * * 1-5"    # 08:47 台北：今天候選、推播、盤中監控啟動（08:50 後沒好會自動補跑）
+    - cron: "47 5 * * 1-5"    # 13:47 台北：盤中監控跑完、即時檔、13:40 暫定快照、大單結算
+    - cron: "47 11 * * 1-5"   # 19:47 台北：盤後更新、正式快照、下一交易日候選、夜盤啟動
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "檢查時段（auto＝依現在台北時間）"
+        type: choice
+        options: [auto, morning, afternoon, evening]
+        default: auto
+      dry_run:
+        description: "只看結果，不推播、不補跑"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  actions: write   # 讀 run 紀錄；候選或盤中監控沒啟動時補跑
+concurrency:
+  group: dt-selfcheck
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Selfcheck
+        working-directory: daytrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SLOT: ${{ inputs.slot || 'auto' }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: |
+          if [ "$DRY" = "1" ]; then python selfcheck.py --slot "$SLOT" --dry-run; else python selfcheck.py --slot "$SLOT"; fi
