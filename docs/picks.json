@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-22",
- "generatedAt": "2026-12-21T13:42:21+08:00",
+ "generatedAt": "2026-12-21T14:43:55+08:00",
  "reason": null,
  "warnings": [
   "法人資料未取得，法人加分停用"
@@ -440,6 +440,14 @@
     "prevLimitUp": true
    },
    {
+    "symbol": "3529",
+    "name": "力旺",
+    "market": "TPEX",
+    "prevClose": 3815.0,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
     "symbol": "3596",
     "name": "智易",
     "market": "TWSE",
@@ -484,6 +492,14 @@
     "name": "凌華",
     "market": "TWSE",
     "prevClose": 139.5,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6245",
+    "name": "立端",
+    "market": "TPEX",
+    "prevClose": 154.0,
     "canShort": true,
     "prevLimitUp": true
    },
