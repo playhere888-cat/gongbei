@@ -807,3 +807,18 @@ class TObRatio(unittest.TestCase):
         out = mon.flow_eval("ob_ratio")
         self.assertEqual(out["long"]["n"], 1)
         self.assertAlmostEqual(mon.events[0]["ret"], round((110.25 / 105.2 - 1) * 100 - 0.35, 2))
+
+
+class TOvernightEntry(unittest.TestCase):
+    def test_noon_boundary_and_once(self):
+        # 2026-12-21 使用者改定：隔日沖通知 13:00→12:00 後提供
+        mon = live.Monitor({}, LC)
+        q = {"code": "AAA", "name": "A", "z": 110.0, "y": 100.0, "l": 100.0, "h": 110.0, "v": 1000, "est": False}
+        t1159 = datetime(2026, 12, 21, 11, 59, tzinfo=TZ).timestamp()
+        t1200 = datetime(2026, 12, 21, 12, 0, tzinfo=TZ).timestamp()
+        self.assertIsNone(mon.overnight_entry(q, t1159))          # 11:59 不觸發
+        out = mon.overnight_entry(q, t1200)                       # 12:00 觸發
+        self.assertIsNotNone(out)
+        self.assertIn("強勢漲停・隔日沖進場", out[1])
+        self.assertIsNone(mon.overnight_entry(q, t1200 + 60))     # 每檔每天一次
+        self.assertEqual([e["type"] for e in mon.events], ["on_entry"])

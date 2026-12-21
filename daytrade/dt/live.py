@@ -243,11 +243,11 @@ class Monitor:
                       f"連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
 
     def overnight_entry(self, q, now_ts):
-        """隔日沖點位進場通知：13:00 後接近收盤，強勢漲停/跌停且盤中曾打開（收盤買得到）→ 通知進場價。"""
+        """隔日沖點位進場通知：12:00 後監測，強勢漲停/跌停且盤中曾打開（買得到）→ 通知進場價（2026-12-21 使用者改定，原 13:00）。"""
         code, z, y = q.get("code"), q.get("z"), q.get("y")
         if not code or not z or not y or q.get("est"):
             return None
-        if self._mins(now_ts) < 780:  # 13:00 後才通知（收盤進場）
+        if self._mins(now_ts) < 180:  # 12:00 後才通知（_mins 自 09:00 起算，12:00=180）
             return None
         pct = (z - y) / y * 100
         kind = None
