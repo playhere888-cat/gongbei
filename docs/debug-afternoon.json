@@ -1,12 +1,13 @@
 {
  "run": "afternoon",
- "run_id": "20261218-141552",
- "started": "2026-12-18T14:15:52.427689+08:00",
+ "run_id": "20261221-133655",
+ "started": "2026-12-21T13:36:55.232789+08:00",
  "summary": "✅4 ⚠️0 ❌0",
  "notes": [
-  "交易日還停在 2026-12-17，收盤後改用今天 2026-12-18（只收今天日期的 MIS 報價）",
-  "MIS 取得 1673/1962 檔",
-  "2026-12-18 暫定快照已存：1673 檔（MIS 最終價，成交值為估算）"
+  "交易日還停在 2026-12-18，收盤後改用今天 2026-12-21（只收今天日期的 MIS 報價）",
+  "MIS 取得 1650/1970 檔",
+  "2026-12-21 暫定快照已存：1650 檔（MIS 最終價，成交值為估算）",
+  "加權指數暫定收盤 39520.69 已寫入大盤預估"
  ],
  "funnel": [],
  "steps": [
@@ -14,11 +15,11 @@
    "name": "trading_date",
    "status": "ok",
    "critical": true,
-   "ms": 986,
+   "ms": 897,
    "infos": {
-    "http": "1617B application/json;charset=UTF-8",
+    "http": "1701B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20261201&response=json",
-    "最近交易日": "2026-12-17"
+    "最近交易日": "2026-12-18"
    },
    "warnings": [],
    "error": null,
@@ -28,9 +29,9 @@
    "name": "outlook:us",
    "status": "ok",
    "critical": false,
-   "ms": 8067,
+   "ms": 8078,
    "infos": {
-    "http": "2347B application/json;charset=utf-8",
+    "http": "2352B application/json;charset=utf-8",
     "檔數": 5
    },
    "warnings": [],
@@ -41,11 +42,11 @@
    "name": "outlook:taiex",
    "status": "ok",
    "critical": false,
-   "ms": 2273,
+   "ms": 2268,
    "infos": {
     "http": "2317B application/json;charset=UTF-8",
     "月份補抓": 2,
-    "交易日數": 498
+    "交易日數": 499
    },
    "warnings": [],
    "error": null,
@@ -55,10 +56,10 @@
    "name": "outlook:txo",
    "status": "ok",
    "critical": false,
-   "ms": 2025,
+   "ms": 1507,
    "infos": {
-    "txo解析": "原始 3309 筆，月選 1752 筆（代號月份字母：A～L 買權、M～X 賣權）",
-    "txo": "ATM 38,400 跨式 3300 點，隱含波動 8.6%，到期 2027-01-20（33 天）"
+    "txo解析": "原始 2883 筆，月選 1756 筆（代號月份字母：A～L 買權、M～X 賣權）",
+    "txo": "ATM 39,500 跨式 3180 點，隱含波動 8.0%，到期 2027-01-20（30 天）"
    },
    "warnings": [],
    "error": null,
