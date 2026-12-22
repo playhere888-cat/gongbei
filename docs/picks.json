@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-23",
- "generatedAt": "2026-12-22T17:35:38+08:00",
+ "generatedAt": "2026-12-22T17:55:48+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -110,68 +110,6 @@
   },
   {
    "side": "short",
-   "market": "TWSE",
-   "symbol": "6285",
-   "name": "啟碁",
-   "tradeDate": "2026-12-23",
-   "entryPrice": 273.0,
-   "stopPrice": 278.5,
-   "targetPrice": 259.5,
-   "riskReward": 2.45,
-   "volumeRatio": 1.94,
-   "changePct": 0.9,
-   "turnoverYi": 217.73,
-   "amp5": 9.13,
-   "sector": "通信網路",
-   "tags": [
-    "放量不漲",
-    "族群同弱",
-    "外資賣超"
-   ],
-   "reason": "前日大漲後放量不漲（+0.9%）、量1.9倍、成交217.7億、通信網路同族群6檔轉弱、外資賣超",
-   "posMax": [
-    12993,
-    25986
-   ],
-   "atr14": 19.04,
-   "atrStop": 292.5,
-   "atrShares": 525,
-   "atrNotionalWan": 14.3,
-   "rank": 2
-  },
-  {
-   "side": "short",
-   "market": "TWSE",
-   "symbol": "4571",
-   "name": "鈞興-KY",
-   "tradeDate": "2026-12-23",
-   "entryPrice": 197.0,
-   "stopPrice": 201.0,
-   "targetPrice": 187.5,
-   "riskReward": 2.38,
-   "volumeRatio": 2.19,
-   "changePct": 1.75,
-   "turnoverYi": 7.69,
-   "amp5": 7.49,
-   "sector": "電機機械",
-   "tags": [
-    "假突破",
-    "族群同弱",
-    "外資賣超"
-   ],
-   "reason": "假突破 20 日高後收回（+1.7%）、量2.2倍、成交7.7億、電機機械同族群2檔轉弱、外資賣超",
-   "posMax": [
-    476,
-    952
-   ],
-   "atr14": 11.96,
-   "atrStop": 209.0,
-   "atrShares": 835,
-   "atrNotionalWan": 16.4,
-   "rank": 3
-  },
-  {
-   "side": "short",
    "market": "TPEX",
    "symbol": "7856",
    "name": "漢測",
@@ -199,7 +137,7 @@
    "atrStop": 1655.0,
    "atrShares": 63,
    "atrNotionalWan": 9.4,
-   "rank": 4
+   "rank": 2
   },
   {
    "side": "short",
@@ -230,6 +168,70 @@
    "atrStop": 42.45,
    "atrShares": 3414,
    "atrNotionalWan": 13.5,
+   "rank": 3
+  },
+  {
+   "side": "short",
+   "market": "TWSE",
+   "symbol": "2880",
+   "name": "華南金",
+   "tradeDate": "2026-12-23",
+   "entryPrice": 34.45,
+   "stopPrice": 35.15,
+   "targetPrice": 33.45,
+   "riskReward": 1.43,
+   "volumeRatio": 1.97,
+   "changePct": -3.33,
+   "turnoverYi": 61.72,
+   "amp5": 4.27,
+   "sector": "金融保險",
+   "tags": [
+    "收弱",
+    "族群同弱",
+    "投信賣超",
+    "均線轉弱"
+   ],
+   "reason": "收跌3.3%、量2.0倍、成交61.7億、金融保險同族群3檔轉弱、投信賣超",
+   "posMax": [
+    4411,
+    8823
+   ],
+   "atr14": 1.6,
+   "atrStop": 36.1,
+   "atrShares": 6236,
+   "atrNotionalWan": 21.5,
+   "rank": 4
+  },
+  {
+   "side": "short",
+   "market": "TWSE",
+   "symbol": "2890",
+   "name": "永豐金",
+   "tradeDate": "2026-12-23",
+   "entryPrice": 32.45,
+   "stopPrice": 33.1,
+   "targetPrice": 31.5,
+   "riskReward": 1.46,
+   "volumeRatio": 1.52,
+   "changePct": -4.55,
+   "turnoverYi": 27.17,
+   "amp5": 4.71,
+   "sector": "金融保險",
+   "tags": [
+    "收弱",
+    "族群同弱",
+    "投信賣超",
+    "均線轉弱"
+   ],
+   "reason": "收跌4.6%、量1.5倍、成交27.2億、金融保險同族群3檔轉弱、投信賣超",
+   "posMax": [
+    2230,
+    4460
+   ],
+   "atr14": 1.8,
+   "atrStop": 34.25,
+   "atrShares": 5566,
+   "atrNotionalWan": 18.1,
    "rank": 5
   }
  ],
@@ -281,14 +283,6 @@
     "prevLimitUp": true
    },
    {
-    "symbol": "3704",
-    "name": "合勤控",
-    "market": "TWSE",
-    "prevClose": 55.8,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
     "symbol": "4919",
     "name": "新唐",
     "market": "TWSE",
@@ -309,14 +303,6 @@
     "name": "達發",
     "market": "TWSE",
     "prevClose": 925.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7750",
-    "name": "新代",
-    "market": "TWSE",
-    "prevClose": 1790.0,
     "canShort": true,
     "prevLimitUp": true
    },
