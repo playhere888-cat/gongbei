@@ -1,10 +1,8 @@
 {
  "tradeDate": "2026-12-23",
- "generatedAt": "2026-12-22T14:33:15+08:00",
+ "generatedAt": "2026-12-22T17:35:38+08:00",
  "reason": null,
- "warnings": [
-  "法人資料未取得，法人加分停用"
- ],
+ "warnings": [],
  "picks": [
   {
    "market": "TWSE",
@@ -15,21 +13,22 @@
    "stopPrice": 90.3,
    "targetPrice": 96.2,
    "riskReward": 0.97,
-   "volumeRatio": 5.64,
+   "volumeRatio": 5.68,
    "changePct": 9.91,
-   "turnoverYi": 37.99,
+   "turnoverYi": 38.12,
    "amp5": 4.5,
    "sector": "通信網路",
    "tags": [
     "族群帶頭",
+    "外資買超",
     "爆量",
     "營收成長",
     "昨日漲停"
    ],
-   "reason": "量5.6倍、成交38.0億、5日振幅4.5%、通信網路同族群12檔發動、月營收年增55%、昨日漲停（隔天常跳空，開高不追）",
+   "reason": "量5.7倍、成交38.1億、5日振幅4.5%、通信網路同族群12檔發動、外資買超、月營收年增55%、昨日漲停（隔天常跳空，開高不追）",
    "posMax": [
-    1284,
-    2569
+    1287,
+    2574
    ],
    "atr14": 3.57,
    "atrStop": 89.7,
@@ -50,19 +49,21 @@
    "stopPrice": 302.0,
    "targetPrice": 318.5,
    "riskReward": 0.94,
-   "volumeRatio": 2.25,
+   "volumeRatio": 2.31,
    "changePct": 7.45,
-   "turnoverYi": 8.52,
+   "turnoverYi": 8.65,
    "amp5": 3.89,
    "sector": "電子零組件",
    "tags": [
     "族群帶頭",
+    "外資買超",
+    "投信買超",
     "營收成長"
    ],
-   "reason": "量2.3倍、成交8.5億、5日振幅3.9%、電子零組件同族群3檔發動、月營收年增35%",
+   "reason": "量2.3倍、成交8.6億、5日振幅3.9%、電子零組件同族群3檔發動、外資買超、投信買超、月營收年增35%",
    "posMax": [
-    456,
-    912
+    459,
+    917
    ],
    "atr14": 14.71,
    "atrStop": 295.5,
@@ -86,55 +87,26 @@
    "stopPrice": 29.9,
    "targetPrice": 27.85,
    "riskReward": 2.42,
-   "volumeRatio": 4.59,
+   "volumeRatio": 4.61,
    "changePct": 2.0,
-   "turnoverYi": 2.75,
+   "turnoverYi": 2.8,
    "amp5": 5.57,
    "sector": "通信網路",
    "tags": [
     "假突破",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "假突破 20 日高後收回（+2.0%）、量4.6倍、成交2.8億、通信網路同族群6檔轉弱",
+   "reason": "假突破 20 日高後收回（+2.0%）、量4.6倍、成交2.8億、通信網路同族群6檔轉弱、外資賣超",
    "posMax": [
-    106,
-    213
+    107,
+    214
    ],
    "atr14": 1.61,
    "atrStop": 30.95,
    "atrShares": 6222,
    "atrNotionalWan": 18.2,
    "rank": 1
-  },
-  {
-   "side": "short",
-   "market": "TWSE",
-   "symbol": "4540",
-   "name": "全球傳動",
-   "tradeDate": "2026-12-23",
-   "entryPrice": 63.7,
-   "stopPrice": 65.0,
-   "targetPrice": 60.6,
-   "riskReward": 2.38,
-   "volumeRatio": 2.39,
-   "changePct": 0.9,
-   "turnoverYi": 15.28,
-   "amp5": 7.67,
-   "sector": "電機機械",
-   "tags": [
-    "假突破",
-    "族群同弱"
-   ],
-   "reason": "假突破 20 日高後收回（+0.9%）、量2.4倍、成交15.3億、電機機械同族群2檔轉弱",
-   "posMax": [
-    878,
-    1757
-   ],
-   "atr14": 5.06,
-   "atrStop": 68.8,
-   "atrShares": 1974,
-   "atrNotionalWan": 12.6,
-   "rank": 2
   },
   {
    "side": "short",
@@ -146,25 +118,26 @@
    "stopPrice": 278.5,
    "targetPrice": 259.5,
    "riskReward": 2.45,
-   "volumeRatio": 1.92,
+   "volumeRatio": 1.94,
    "changePct": 0.9,
-   "turnoverYi": 209.09,
+   "turnoverYi": 217.73,
    "amp5": 9.13,
    "sector": "通信網路",
    "tags": [
     "放量不漲",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "前日大漲後放量不漲（+0.9%）、量1.9倍、成交209.1億、通信網路同族群6檔轉弱",
+   "reason": "前日大漲後放量不漲（+0.9%）、量1.9倍、成交217.7億、通信網路同族群6檔轉弱、外資賣超",
    "posMax": [
-    12820,
-    25640
+    12993,
+    25986
    ],
    "atr14": 19.04,
    "atrStop": 292.5,
    "atrShares": 525,
    "atrNotionalWan": 14.3,
-   "rank": 3
+   "rank": 2
   },
   {
    "side": "short",
@@ -176,54 +149,87 @@
    "stopPrice": 201.0,
    "targetPrice": 187.5,
    "riskReward": 2.38,
-   "volumeRatio": 2.16,
+   "volumeRatio": 2.19,
    "changePct": 1.75,
-   "turnoverYi": 7.48,
+   "turnoverYi": 7.69,
    "amp5": 7.49,
    "sector": "電機機械",
    "tags": [
     "假突破",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "假突破 20 日高後收回（+1.7%）、量2.2倍、成交7.5億、電機機械同族群2檔轉弱",
+   "reason": "假突破 20 日高後收回（+1.7%）、量2.2倍、成交7.7億、電機機械同族群2檔轉弱、外資賣超",
    "posMax": [
-    472,
-    943
+    476,
+    952
    ],
    "atr14": 11.96,
    "atrStop": 209.0,
    "atrShares": 835,
    "atrNotionalWan": 16.4,
+   "rank": 3
+  },
+  {
+   "side": "short",
+   "market": "TPEX",
+   "symbol": "7856",
+   "name": "漢測",
+   "tradeDate": "2026-12-23",
+   "entryPrice": 1495.0,
+   "stopPrice": 1525.0,
+   "targetPrice": 1425.0,
+   "riskReward": 2.33,
+   "volumeRatio": 1.65,
+   "changePct": -0.32,
+   "turnoverYi": 11.68,
+   "amp5": 9.78,
+   "sector": "半導體",
+   "tags": [
+    "放量不漲",
+    "族群同弱",
+    "外資賣超"
+   ],
+   "reason": "前日大漲後放量不漲（-0.3%）、量1.6倍、成交11.7億、半導體同族群4檔轉弱、外資賣超",
+   "posMax": [
+    723,
+    1446
+   ],
+   "atr14": 156.79,
+   "atrStop": 1655.0,
+   "atrShares": 63,
+   "atrNotionalWan": 9.4,
    "rank": 4
   },
   {
    "side": "short",
-   "market": "TWSE",
-   "symbol": "6152",
-   "name": "百一",
+   "market": "TPEX",
+   "symbol": "3221",
+   "name": "台嘉碩",
    "tradeDate": "2026-12-23",
-   "entryPrice": 17.35,
-   "stopPrice": 17.7,
-   "targetPrice": 16.5,
-   "riskReward": 2.43,
-   "volumeRatio": 2.06,
-   "changePct": 1.12,
-   "turnoverYi": 1.78,
-   "amp5": 7.27,
+   "entryPrice": 39.5,
+   "stopPrice": 40.3,
+   "targetPrice": 37.55,
+   "riskReward": 2.44,
+   "volumeRatio": 1.73,
+   "changePct": -0.74,
+   "turnoverYi": 1.19,
+   "amp5": 7.45,
    "sector": "通信網路",
    "tags": [
     "放量不漲",
-    "族群同弱"
+    "族群同弱",
+    "外資賣超"
    ],
-   "reason": "前日大漲後放量不漲（+1.1%）、量2.1倍、成交1.8億、通信網路同族群6檔轉弱",
+   "reason": "前日大漲後放量不漲（-0.7%）、量1.7倍、成交1.2億、通信網路同族群6檔轉弱、外資賣超",
    "posMax": [
-    104,
-    208
+    80,
+    159
    ],
-   "atr14": 1.39,
-   "atrStop": 18.75,
-   "atrShares": 7179,
-   "atrNotionalWan": 12.5,
+   "atr14": 2.93,
+   "atrStop": 42.45,
+   "atrShares": 3414,
+   "atrNotionalWan": 13.5,
    "rank": 5
   }
  ],
@@ -325,7 +331,7 @@
   ],
   "regime": {
    "label": "多頭趨勢",
-   "dist": 2.12,
+   "dist": 2.03,
    "slope": 1.54,
    "asof": "2026-12-22"
   }
