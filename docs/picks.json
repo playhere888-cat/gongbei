@@ -1,81 +1,11 @@
 {
  "tradeDate": "2026-12-23",
- "generatedAt": "2026-12-22T22:38:19+08:00",
+ "generatedAt": "2026-12-23T06:40:25+08:00",
  "reason": null,
- "warnings": [],
- "picks": [
-  {
-   "market": "TWSE",
-   "symbol": "5388",
-   "name": "中磊",
-   "tradeDate": "2026-12-23",
-   "entryPrice": 93.3,
-   "stopPrice": 90.3,
-   "targetPrice": 96.2,
-   "riskReward": 0.97,
-   "volumeRatio": 5.68,
-   "changePct": 9.91,
-   "turnoverYi": 38.12,
-   "amp5": 4.5,
-   "sector": "通信網路",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "爆量",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量5.7倍、成交38.1億、5日振幅4.5%、通信網路同族群12檔發動、外資買超、月營收年增55%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    1287,
-    2574
-   ],
-   "atr14": 3.57,
-   "atrStop": 89.7,
-   "atrShares": 2799,
-   "atrNotionalWan": 26.1,
-   "prevClose": 93.2,
-   "openMin": 93.2,
-   "openMax": 95.9,
-   "openHi": 93.2,
-   "rank": 1
-  },
-  {
-   "market": "TWSE",
-   "symbol": "3023",
-   "name": "信邦",
-   "tradeDate": "2026-12-23",
-   "entryPrice": 310.5,
-   "stopPrice": 302.0,
-   "targetPrice": 318.5,
-   "riskReward": 0.94,
-   "volumeRatio": 2.31,
-   "changePct": 7.45,
-   "turnoverYi": 8.65,
-   "amp5": 3.89,
-   "sector": "電子零組件",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "營收成長"
-   ],
-   "reason": "量2.3倍、成交8.6億、5日振幅3.9%、電子零組件同族群3檔發動、外資買超、投信買超、月營收年增35%",
-   "posMax": [
-    459,
-    917
-   ],
-   "atr14": 14.71,
-   "atrStop": 295.5,
-   "atrShares": 679,
-   "atrNotionalWan": 21.1,
-   "prevClose": 303.0,
-   "openMin": 303.0,
-   "openMax": 312.0,
-   "openHi": 310.0,
-   "rank": 2
-  }
+ "warnings": [
+  "大盤預估偏空（-57），今天不做多：強偏空不做多，做多候選全數取消（2 檔）"
  ],
+ "picks": [],
  "shorts": [
   {
    "side": "short",
@@ -322,5 +252,17 @@
    "asof": "2026-12-22"
   }
  },
- "outlookFilter": null
+ "outlookFilter": {
+  "score": -56.6,
+  "label": "偏空",
+  "cap": 0,
+  "before": 2,
+  "after": 0,
+  "mode": "rank",
+  "kept": [],
+  "cut": [
+   "5388",
+   "3023"
+  ]
+ }
 }
