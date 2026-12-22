@@ -822,3 +822,31 @@ class TOvernightEntry(unittest.TestCase):
         self.assertIn("強勢漲停・隔日沖進場", out[1])
         self.assertIsNone(mon.overnight_entry(q, t1200 + 60))     # 每檔每天一次
         self.assertEqual([e["type"] for e in mon.events], ["on_entry"])
+
+
+class TUniverseSplit(unittest.TestCase):
+    """2026-12-22 A 小改包：stocks 分檔後 live 收錄清單讀取與前端輪詢邊界。"""
+
+    def test_load_universe_prefers_stocks_json(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "market.json"), "w") as f:
+                json.dump({"stocks": [{"code": "OLD"}]}, f)
+            self.assertEqual([x["code"] for x in live.load_universe_stocks(d)], ["OLD"])  # 舊版相容
+            with open(os.path.join(d, "stocks.json"), "w") as f:
+                json.dump({"stocks": [{"code": "NEW"}]}, f)
+            self.assertEqual([x["code"] for x in live.load_universe_stocks(d)], ["NEW"])
+            os.remove(os.path.join(d, "stocks.json")); os.remove(os.path.join(d, "market.json"))
+            self.assertEqual(live.load_universe_stocks(d), [])
+
+    def test_frontend_poll_boundaries_and_lazy_load(self):
+        import re, subprocess
+        app = open(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "app.js"), encoding="utf-8").read()
+        fn = re.search(r"function livePollMs\(day, mins\) \{.*?\n\}", app, re.S).group(0)
+        cases = [(1, 479, 300000), (1, 480, 20000), (5, 839, 20000), (5, 840, 300000),
+                 (5, 899, 300000), (5, 900, 20000), (6, 304, 20000), (6, 305, 300000),
+                 (0, 600, 300000), (2, 0, 20000), (1, 0, 300000)]
+        js = fn + "\n" + "\n".join(f"if (livePollMs({d},{m}) !== {v}) {{ console.error({d},{m}); process.exit(1); }}" for d, m, v in cases)
+        subprocess.run(["node", "-e", js], check=True)
+        self.assertIn('fetch("data/stocks.json"', app)
+        self.assertIn("證據不足", app)

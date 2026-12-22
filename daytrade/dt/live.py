@@ -1574,6 +1574,18 @@ def preopen_report(mk, picks, trial=None):
     lines.append("資料來源：Yahoo Finance／證交所 MIS／公杯會盤後資料；資料整理，非投資建議。")
     return "\n".join(lines)
 
+def load_universe_stocks(data_dir):
+    """收錄清單：優先讀 stocks.json（2026-12-22 分檔後），沒有再退回舊版 market.json 的 stocks。"""
+    for name in ("stocks.json", "market.json"):
+        try:
+            with open(os.path.join(data_dir, name), encoding="utf-8") as f:
+                stocks = json.load(f).get("stocks") or []
+            if stocks:
+                return stocks
+        except (OSError, ValueError):
+            continue
+    return []
+
 def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=None):
     run = Run("live")
     lc = live_cfg(cfg)
@@ -1610,17 +1622,21 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     if run.failed_critical():
         return finish(run, stats)
     mon, mis, exch = Monitor(T, lc), mis or Mis(), resolve_ex(T)
-    # 網站即時股價：收錄清單（market.json 的股票）分批抓 MIS，約每分鐘更新一輪
+    # 網站即時股價：收錄清單（stocks.json 的股票，舊版在 market.json）分批抓 MIS，約每分鐘更新一輪
     uni_chunks = []
     STOCKS = {}
     _mk = {}
     try:
         with open(os.path.join(os.path.dirname(EVENTS_PATH), "market.json"), encoding="utf-8") as f:
-            _mk = json.load(f)
-        STOCKS = {str(x.get("code")): x for x in (_mk.get("stocks") or [])}
+            _mk = json.load(f)   # 開盤前報告用核心資料（偏向/波段等）
+    except Exception:
+        _mk = {}
+    try:
+        _uni = load_universe_stocks(os.path.dirname(EVENTS_PATH))
+        STOCKS = {str(x.get("code")): x for x in _uni}
         _codes = [f"{'tse' if s.get('mkt') == 'TWSE' else 'otc'}_{s['code']}.tw"
-                  for s in (_mk.get("stocks") or []) if s.get("code") and s["code"] not in T]
-        for s in _mk.get("stocks") or []:
+                  for s in _uni if s.get("code") and s["code"] not in T]
+        for s in _uni:
             t5 = [x for x in (s.get("t") or [])[-5:] if x]
             mon.uinfo[s.get("code")] = {"name": s.get("name"), "x": s.get("x") or [], "dt": (s.get("e") or {}).get("dt", True),
                                         "dts": (s.get("e") or {}).get("dts", False),

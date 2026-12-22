@@ -20,7 +20,7 @@ from .debug import TZ, die
 
 US_SYMBOLS = [("^GSPC", "^SPX", "S&P 500"), ("^IXIC", "^NDQ", "Nasdaq"), ("^SOX", "^SOX", "費半"),
               ("^VIX", "^VIX", "VIX"), ("TSM", "TSM.US", "台積電ADR")]
-YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=10d&interval=1d"
+YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=3mo&interval=1d"
 STOOQ = "https://stooq.com/q/d/l/?s={sym}&i=d"
 FMTQIK = "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date={yyyymm}01&response=json"
 RETR = [0.236, 0.382, 0.5, 0.618, 0.786]
