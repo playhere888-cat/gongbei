@@ -41,6 +41,12 @@ THEMES = {
     "🔲 ASIC": ["2454", "3661", "3443"],
 }
 AI_TOP = 5
+# 隱含成長率（2026-12-22 使用者同意先顯示不計分）：葛拉漢 V=EPS×(8.5+2g)×4.4/Y 倒推
+# g=(PE×Y/4.4−8.5)/2，EPS 用近四季（PE 反推）；Y=台灣10年公債殖利率 1.93%（2026-12-21，TPEx）
+# 台灣利率低，隱含 g 普遍偏低甚至為負，看相對高低不看絕對值；不進分數與篩選。
+Y_TW = 1.93
+def implied_g(pe):
+    return round((pe * Y_TW / 4.4 - 8.5) / 2, 1) if pe and pe > 0 else None
 
 def _pct_rank(vals, reverse=False):
     order = sorted(range(len(vals)), key=lambda i: vals[i], reverse=reverse)
@@ -111,7 +117,7 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                      "rsi": rsi, "volr": round(v5 / v20, 2) if v20 else None,
                      "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
                      "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
-                     "dy": e.get("dy"), "pb": e.get("pb"),
+                     "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(pe),
                      "val": round(sum(vals) / len(vals) / 1e8, 1)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])
@@ -171,7 +177,7 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP, orders=None):
                 "dd": round((cl / max(closes) - 1) * 100, 1) if cl and closes else None,
                 "ma20": ma(20), "ma60": ma(60), "rsi": rsi,
                 "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
-                "dy": e.get("dy"), "pb": e.get("pb"), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg")}
+                "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(e.get("pe")), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg")}
     themes = [{"cat": cat, "items": [theme_item(c) for c in codes]} for cat, codes in THEMES.items()]
     return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES, "themes": themes,
             "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP],

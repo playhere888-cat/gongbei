@@ -45,3 +45,10 @@ def test_ai_section():
     assert r["ai"]["n"] == 1 and r["ai"]["items"][0]["code"] == "3231"
     r2 = swing.build(_snaps(), _ext(), {"1234": "半導體"})
     assert r2["ai"]["n"] == 0 and r2["ai"]["items"] == []
+
+def test_implied_g_display_only():
+    assert swing.implied_g(10.0) == -2.1
+    assert swing.implied_g(20.0) == 0.1
+    assert swing.implied_g(None) is None
+    x = swing.build(_snaps(), _ext(), {"1234": "半導體"})["groups"][0]["items"][0]
+    assert x["ig"] == -2.1
