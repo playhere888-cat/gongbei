@@ -472,3 +472,20 @@ class TStopCap(unittest.TestCase):
         # 做空不受此上限影響（檢查清單沒有停損距離）
         es = screen.evaluate_short(CFG, q("AAA", 95, 99, 94, 4_000_000, 4e8, 100), wide, [])
         self.assertNotIn("停損距離", {c["name"] for c in es["checks"]})
+
+
+class MarketState(unittest.TestCase):
+    def test_market_state_display_only(self):
+        from dt import outlook as OL
+        dates = [f"2026-12-{i+1:02d}" for i in range(30)]
+        flat = [100 + (i % 3) for i in range(30)]
+        self.assertEqual(OL.market_state(dates, flat)["label"], "橫盤吸籌觀察")
+        up = [100 + i * 1.5 for i in range(30)]
+        ms = OL.market_state(dates, up)
+        self.assertEqual(ms["label"], "趨勢加速・多"); self.assertIsNone(ms["sweep"])
+        sw = [100.0] * 28 + [97.0, 101.0]  # 跌破前20日低後收回
+        ms = OL.market_state(dates, sw)
+        self.assertEqual(ms["label"], "掃損後收回"); self.assertEqual(ms["sweep"]["prior_low"], 100.0)
+        nr = [100.0] * 28 + [97.0, 98.0]  # 跌破未收回不標
+        self.assertIsNone(OL.market_state(dates, nr)["sweep"])
+        self.assertIsNone(OL.market_state(dates[:10], flat[:10]))

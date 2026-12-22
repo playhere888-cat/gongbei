@@ -253,6 +253,43 @@ def fib_block(lo, hi, cur):
             "nearest_retr": near}
 
 
+def market_state(dates, closes):
+    """盤勢狀態＋掃損標記（2026-12-22 使用者同意：先顯示不計分、不進選股/通知）。
+
+    日收盤判讀（無盤中低點資料）：掃損＝近 3 個交易日內某日收盤跌破其前 20 日低點，
+    且最新收盤已收回該低點上方。狀態：掃損後收回／趨勢加速（多/空，距20MA>2%且
+    20MA 5日斜率同向>0.5%）／橫盤吸籌觀察（20日區間<6%且距20MA≤2%）／盤整過渡。
+    """
+    if not closes or len(closes) < 25:
+        return None
+    ma20 = sum(closes[-20:]) / 20
+    ma20_5 = sum(closes[-25:-5]) / 20
+    dist = (closes[-1] / ma20 - 1) * 100
+    slope = (ma20 / ma20_5 - 1) * 100
+    rng20 = (max(closes[-20:]) / min(closes[-20:]) - 1) * 100
+    sweep = None
+    for i in range(len(closes) - 3, len(closes)):
+        if i < 20:
+            continue
+        prior_low = min(closes[i - 20:i])
+        if closes[i] < prior_low and closes[-1] > prior_low:
+            sweep = {"date": dates[i], "prior_low": round(prior_low, 2),
+                     "dip_pct": round((closes[i] / prior_low - 1) * 100, 2)}
+    if sweep:
+        label = "掃損後收回"
+    elif dist > 2 and slope > 0.5:
+        label = "趨勢加速・多"
+    elif dist < -2 and slope < -0.5:
+        label = "趨勢加速・空"
+    elif rng20 < 6 and abs(dist) <= 2:
+        label = "橫盤吸籌觀察"
+    else:
+        label = "盤整過渡"
+    return {"label": label, "sweep": sweep, "dist20": round(dist, 2),
+            "slope20": round(slope, 2), "range20": round(rng20, 2),
+            "note": "先顯示不計分・日收盤判讀，觀察後每週檢討"}
+
+
 def bias_score(us, night_chg, wave):
     """綜合偏向分數 -100~100：美股隔夜（費半/那指權重高）＋台指夜盤＋波浪位置。"""
     parts, notes = [], []
@@ -911,6 +948,7 @@ def build_outlook(run, cfg, night_chg=None):
         "taiex": {"close": cur, "chg": round((cur / prev - 1) * 100, 2)},
         "us": us, "night_chg": night_chg,
         "bias": {"score": score, "label": label, "notes": notes},
+        "market_state": market_state(dates, closes),
         "fib": fib, "wave": wave, "state": state, "scenarios": scenarios,
         "wave_forecast": wave_fc, "fib_forecast": fib_fc, "options": opt, "backtest_days": backtest_days,
         "levels": {"support": support, "resistance": resistance},
