@@ -17,6 +17,7 @@ EVENTS = {
     "flow": "大單打入", "streak": "大單連買連賣",
     "price_alert": "到價提醒", "overnight": "隔日沖名單/進場",
     "big": "大額成交", "wall": "掛單牆", "sig": "策略訊號(sig)",
+    "report": "盤前盤後報告", "system": "監控啟動/結束/異常", "exit": "出場提醒",
 }
 DEFAULT = {
     "events": {k: k not in ("big", "wall", "pick_short") for k in EVENTS},

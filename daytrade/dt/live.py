@@ -1103,13 +1103,47 @@ def attach_avg(T, days=5):
 
 
 EVENTS_PATH = os.path.join("docs", "data", "live_events.json")
+SENT_PATH = os.path.join("data", "sent_state.json")
+
+
+def save_sent(mon, day):
+    """去重狀態落檔：監控重啟讀回，不重推一波到價/進場（2026-12-23 推播 bug 修復）。"""
+    try:
+        os.makedirs(os.path.dirname(SENT_PATH), exist_ok=True)
+        with open(SENT_PATH, "w", encoding="utf-8") as f:
+            json.dump({"date": day, "sent": sorted((list(k) for k in mon.sent), key=str)}, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+def load_sent(mon, day):
+    # 優先讀 live_events.json（workflow 每 2 分鐘提交，跨 run 持久）；sent_state.json 為本機備援
+    for path in (EVENTS_PATH, SENT_PATH):
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+            if doc.get("date") == day:
+                mon.sent |= {tuple(k) for k in doc.get("sent") or [] if isinstance(k, list)}
+        except (OSError, ValueError):
+            pass
+    return len(mon.sent)
+
+
+def night_should_alert(pct, alerted):
+    """夜盤異常：|pct|≥0.8 且比同方向上次推播再擴大 ≥0.4；反方向獨立判斷不被壓。"""
+    return abs(pct) >= 0.8 and abs(pct) >= float((alerted or {}).get("pos" if pct > 0 else "neg") or 0) + (0.4 if (alerted or {}).get("pos" if pct > 0 else "neg") else 0)
 
 
 def write_events(mon, day, ts=None):
+    if getattr(mon, "sent", None):
+        save_sent(mon, day)
     try:
         os.makedirs(os.path.dirname(EVENTS_PATH), exist_ok=True)
         with open(EVENTS_PATH, "w", encoding="utf-8") as f:
-            doc = {"date": day, "events": mon.events, "quotes": mon.quotes, "index": mon.index_block(ts or time.time())}
+            doc = {"date": day, "events": mon.events, "quotes": mon.quotes, "index": mon.index_block(ts or time.time()),
+                   "sent": sorted((list(k) for k in getattr(mon, "sent", [])), key=str)}
+            if getattr(mon, "night_alerted", None):
+                doc["nightAlerted"] = mon.night_alerted
             if getattr(mon, "hedge", None):
                 doc["hedge"] = mon.hedge   # 夜盤避險提示（網站隔日沖卡片顯示）
             if getattr(mon, "preopen", None):
@@ -1299,7 +1333,15 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
         mon.fut_ticks, mon._fut_vol = ticks, vol
         run.note(f"已接續夜盤分K {len(ticks)} 根")
     stats = {"polls": 0, "fail": 0, "sent": 0, "dc_skipped": 0, "dc_fail": 0}
-    night_ref, night_alerted = None, 0.0   # 夜盤只推異常：相對夜盤參考價 ±0.8% 起推，之後每再擴大 0.4% 才再推（2026-12-23）
+    night_ref = None   # 夜盤只推異常：±0.8% 起推、每再擴大 0.4% 再推；正負方向獨立（反向不被壓），狀態落 live_events 重啟不重推
+    mon.night_alerted = {"pos": 0.0, "neg": 0.0}
+    try:
+        with open(EVENTS_PATH, encoding="utf-8") as _f:
+            _prev = json.load(_f)
+        if isinstance(_prev.get("nightAlerted"), dict):
+            mon.night_alerted.update({k: float(v) for k, v in _prev["nightAlerted"].items() if k in ("pos", "neg")})
+    except (OSError, ValueError, TypeError):
+        pass
     day = now.strftime("%Y-%m-%d")
     hedge_at, hedge_doc = _hedge_setup(cfg, now, keep_day, mon)
     if hedge_at:
@@ -1316,8 +1358,8 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
             if q.get("last"):
                 night_ref = night_ref or q.get("ref") or q["last"]
                 _pct = (q["last"] / night_ref - 1) * 100
-                if abs(_pct) >= 0.8 and abs(_pct) >= abs(night_alerted) + 0.4:
-                    night_alerted = _pct
+                if night_should_alert(_pct, mon.night_alerted):
+                    mon.night_alerted["pos" if _pct > 0 else "neg"] = abs(_pct)
                     dc_send(f"🌙 夜盤異常波動：台指期 {q['last']:,.0f}（{_pct:+.2f}%）", stats, category="report")
             if q.get("date") and len(q["date"]) == 8 and not keep_day:
                 day = f"{q['date'][:4]}-{q['date'][4:6]}-{q['date'][6:]}"
@@ -1474,6 +1516,14 @@ def dc_send(text, stats, event=None, meta=None, category=None):
     global _NFILT
     if _NFILT is None:
         _NFILT = nf.load_filter()
+    if not event:   # 無 event 的推播也納入篩選：依分類/內容推斷（2026-12-23 推播 bug 修復）
+        t = text or ""
+        event = ({"report": "report", "overnight": "overnight", "watch": "price_alert"}.get(category)
+                 or ("system" if any(k in t for k in ("即時監控啟動", "即時監控結束", "即時監控：", "啟動失敗")) else None)
+                 or ("report" if "訊號結果" in t or "夜盤異常" in t else None)
+                 or ("exit" if "買回" in t or "出場" in t else None)
+                 or ("gap" if "跳空" in t or "竭盡" in t else None)
+                 or nf.classify_text(t))
     if event and not nf.allow(_NFILT, event, meta):
         stats["filtered"] = stats.get("filtered", 0) + 1
         return False
@@ -1490,10 +1540,11 @@ def dc_send(text, stats, event=None, meta=None, category=None):
         stats["dc_fail"] += 1
         stats["last_dc_error"] = redact(repr(ex))[:200]
         general = os.environ.get("DISCORD_WEBHOOK_URL")
-        if general and url != general:
-            # 分類頻道 webhook 失效（被刪/網址錯）時改送 ⚡當沖（URL 維持），不要讓通知直接消失
+        if output.valid_webhook(general) and url != general:
+            # 分類頻道 webhook 失效（被刪/網址錯）時改送 ⚡當沖；部分失敗只送未送段落不重複
+            rest = ex.remaining if isinstance(ex, output.PartialSendError) else output.dc_tag(text, cat)
             try:
-                output.post_discord(output.dc_tag(text, cat) + f"\n⚠️ {label}頻道送失敗，改送⚡當沖頻道",
+                output.post_discord(rest + f"\n⚠️ {label}頻道送失敗，改送⚡當沖頻道",
                                     username=label, url=general)
                 stats["sent"] += 1
                 stats["alerts_fallback"] = stats.get("alerts_fallback", 0) + 1
@@ -1674,6 +1725,8 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     if run.failed_critical():
         return finish(run, stats)
     mon, mis, exch = Monitor(T, lc), mis or Mis(), resolve_ex(T)
+    if load_sent(mon, today.strftime("%Y-%m-%d")):
+        run.note(f"去重狀態讀回 {len(mon.sent)} 筆（重啟不重推）")
     # 網站即時股價：收錄清單（stocks.json 的股票，舊版在 market.json）分批抓 MIS，約每分鐘更新一輪
     uni_chunks = []
     STOCKS = {}

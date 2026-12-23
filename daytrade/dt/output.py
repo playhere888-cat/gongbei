@@ -2,6 +2,8 @@
 import html
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -225,11 +227,15 @@ def dc_category(category=None, event=None, text=""):
     return "daytrade"
 
 
+def valid_webhook(url):
+    return isinstance(url, str) and url.startswith("https://discord.com/api/webhooks/")
+
+
 def dc_route(category=None, event=None, text=""):
-    """回 (分類, 顯示名稱, webhook url 或 None)。url None 表示連 ⚡當沖(URL) 都沒設定。"""
+    """回 (分類, 顯示名稱, webhook url 或 None)。值無效（非完整 webhook 網址）視同沒設，往下備援 ⚡。"""
     cat = dc_category(category, event, text)
     label, envs = DC_CATEGORIES[cat]
-    url = next((os.environ[e] for e in envs if os.environ.get(e)), None)
+    url = next((os.environ[e] for e in envs if valid_webhook(os.environ.get(e))), None)
     return cat, label, url
 
 
@@ -242,15 +248,44 @@ def dc_tag(text, category=None, event=None):
 # 分工定版（2026-12-23 使用者「幫我分工」）：webhook 只做六分類推播與測試（一頻道一則）；
 # 機器人（DISCORD_BOT_TOKEN）只做頻道管理（改名/排序/補建/刪語音），不發推播、不發測試。
 # 通知程式不讀 DISCORD_BOT_TOKEN、不機器人直推；bot token 只在 discord_rename.py 管理部分。
-def post_discord(text, username="當沖候選", url=None, category=None):
-    """webhook 推送；category 只供呼叫端標示分類，路由由 dc_route 決定 url。成功回 True，失敗 raise。"""
-    url = url or os.environ.get("DISCORD_WEBHOOK_URL", "")
-    if not url:
-        raise RuntimeError("沒有設定 Discord webhook")
-    for chunk in _chunks(text):
+class PartialSendError(RuntimeError):
+    """長訊息送到一半失敗：remaining 是還沒送出的段落，備援只送這部分、不重複全文。"""
+    def __init__(self, cause, remaining):
+        super().__init__(repr(cause))
+        self.cause, self.remaining = cause, remaining
+
+
+def _post_chunk(url, chunk, username, sleep=time.sleep):
+    for attempt in range(3):   # 429 依 retry_after 等待重試（最多 2 次）
         data = json.dumps({"content": chunk, "username": username}, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "User-Agent": "daytrade-screener"})
-        urllib.request.urlopen(req, timeout=20)
+        try:
+            urllib.request.urlopen(req, timeout=20)
+            return
+        except urllib.error.HTTPError as ex:
+            if ex.code != 429 or attempt == 2:
+                raise
+            wait = 1.0
+            try:
+                wait = float(json.loads(ex.read().decode("utf-8", "ignore")).get("retry_after") or 1.0)
+            except Exception:  # noqa: BLE001
+                pass
+            sleep(min(max(wait, 0.1), 30.0))
+
+
+def post_discord(text, username="當沖候選", url=None, category=None):
+    """webhook 推送；成功回 True，失敗 raise（部分失敗 raise PartialSendError 帶未送段落）。"""
+    url = url or os.environ.get("DISCORD_WEBHOOK_URL", "")
+    if not valid_webhook(url):
+        raise RuntimeError("Discord webhook 未設定或值無效")
+    chunks = _chunks(text)
+    for i, chunk in enumerate(chunks):
+        try:
+            _post_chunk(url, chunk, username)
+        except Exception as ex:  # noqa: BLE001
+            if i:
+                raise PartialSendError(ex, "\n".join(chunks[i:])) from ex
+            raise
     return True
 
 
@@ -266,6 +301,16 @@ def send_discord(run, text, category=None):
             st.info("結果", "已送出")
             return True
         except Exception as ex:  # noqa: BLE001
+            general = os.environ.get("DISCORD_WEBHOOK_URL", "")
+            if valid_webhook(general) and url != general:
+                # 分類 webhook 失效/值無效：改送 ⚡當沖（部分失敗只送未送段落，不重複）
+                rest = ex.remaining if isinstance(ex, PartialSendError) else dc_tag(text, cat)
+                try:
+                    post_discord(rest + f"\n⚠️ {label}頻道送失敗，改送⚡當沖頻道", username=label, url=general)
+                    st.warn(f"{label}頻道送失敗，已改送⚡當沖", redact(repr(ex))[:200])
+                    return True
+                except Exception as ex2:  # noqa: BLE001
+                    ex = ex2
             body = getattr(ex, "read", lambda: b"")()[:300]
             st.fail(f"Discord 失敗: {redact(repr(ex))} {redact(body)}",
                     "404=webhook 已刪除或網址錯；401/403=webhook 無效；429=送太頻繁，稍後再試")

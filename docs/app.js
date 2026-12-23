@@ -2228,7 +2228,7 @@ function checkAlerts(qs) {
   if (changed) { try { localStorage.setItem("dt_alert_fired", JSON.stringify(fired)); } catch (e) {} }
 }
 
-var NF_EVENTS = [["candidate_entry","候選進場"],["candidate_stop","候選停損"],["candidate_target","候選目標"],["candidate_breakeven","保本/移動停利"],["short_candidate","做空候選"],["gap","竭盡缺口"],["pick_long","盤中選股多"],["pick_short","盤中選股空"],["flow","大單打入"],["streak","連買連賣"],["price_alert","到價提醒"],["overnight","隔日沖"],["big","大額成交"],["wall","掛單牆"],["sig","策略訊號"]];
+var NF_EVENTS = [["candidate_entry","候選進場"],["candidate_stop","候選停損"],["candidate_target","候選目標"],["candidate_breakeven","保本/移動停利"],["short_candidate","做空候選"],["gap","竭盡缺口"],["pick_long","盤中選股多"],["pick_short","盤中選股空"],["flow","大單打入"],["streak","連買連賣"],["price_alert","到價提醒"],["overnight","隔日沖"],["big","大額成交"],["wall","掛單牆"],["sig","策略訊號"],["report","盤前盤後報告"],["system","監控啟動/異常"],["exit","出場提醒"]];
 var NF_DEF = {events:{big:false,wall:false,pick_short:false},fibZones:["low","mid","high"],volRatioMin:0,rrMin:0,biasZones:["bull","neutral","bear"]};
 function drawNotifyFilter(box) {
   var cur = null;

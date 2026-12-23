@@ -375,7 +375,8 @@ def cmd_screen(cfg, args):
     text = output.notify_text(trade_date, result, reason, warnings, run, outlook=outlook_data)
     if output.pages_url():
         text = text.replace("\n僅依公開資料", f'\n[大盤預估]({output.pages_url()}#outlook)　[條件查詢]({output.pages_url()}#query)　[處置／注意]({output.pages_url()}#disp)\n僅依公開資料', 1)
-    if args.no_notify and result and trade_date != today.isoformat() and (now.hour, now.minute) >= (21, 30):
+    if args.no_notify and result and ((trade_date != today.isoformat() and (now.hour, now.minute) >= (21, 30))
+                                      or (trade_date == today.isoformat() and now.hour < 4)):   # 排程延遲跨午夜仍補推（mark 防重）
         _mark = os.path.join("data", "final_confirm.json")
         if _read_json(_mark, {}).get("date") != trade_date:
             _ft = final_confirm_text(_prev_picks, result, trade_date)
@@ -387,7 +388,7 @@ def cmd_screen(cfg, args):
         _wait = notify_gate_wait_sec(datetime.now(TZ))
         if _wait:
             run.note(f"選股已產出，推播閘門等到 07:00（{_wait} 秒）")
-            import time as _t; _t.sleep(min(_wait, 4200))
+            import time as _t; _t.sleep(_wait)   # 不設上限：05:50 前產出也等到 07:00 才推
     code = finish(run, None if args.no_notify else text, on_sent=lambda: mark_notified(trade_date), category="daytrade")
     return code or (1 if reason else 0)  # 資料不足也讓 Actions 變紅，會收到 GitHub 通知信
 
