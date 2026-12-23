@@ -1,0 +1,14 @@
+name: discord-rename
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 改 Discord 頻道圖示分類
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python3 discord_rename.py
