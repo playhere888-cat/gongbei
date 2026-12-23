@@ -65,7 +65,7 @@ def test_record_settle(tmp_path, monkeypatch):
         doc = json.load(fh)
     assert doc["settled"] == "2026-12-02"
     r = doc["rows"][0]
-    assert r["ro"] == round((113 / 110 - 1) * 100 - 0.4, 2) and r["rc"] == round((109 / 110 - 1) * 100 - 0.4, 2)
+    assert r["ro"] == round((113 / 110 - 1) * 100 - overnight.COST, 2) and r["rc"] == round((109 / 110 - 1) * 100 - overnight.COST, 2)
     from dt import signals
     rows = signals.collect()
     assert any(x["kind"] == "on_lu" and x["ret"] == r["ro"] for x in rows)

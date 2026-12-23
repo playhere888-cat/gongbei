@@ -53,8 +53,10 @@ def test_gap_entry_open_variant():
 
 
 def test_cost_and_summary():
-    # 100 元買、104 元賣：手續費 100000×0.001425×0.6=85.5→86、104000→89，稅 156
-    assert review._cost(100000, 104000, RC) == 86 + 89 + 156
+    # 100 元買、104 元賣：手續費 86＋89、稅 156、滑價來回 0.1%×102000=102（2026-12-23 口徑）
+    assert review._cost(100000, 104000, RC) == 86 + 89 + 156 + 102
+    # 做空另加借券費假設 0.08%×賣出金額
+    assert review._cost(48000, 50000, RC, short=True) == review._cost(48000, 50000, RC) + 40
     rows = [review.simulate(P, q(99, 105, 99, 103), RC), review.simulate(P, q(101, 105, 100, 103), RC)]
     s = review._sum(rows)
     assert s["n"] == 2 and s["trades"] == 1 and s["skip"] == 1 and s["winRate"] == 100
@@ -130,15 +132,17 @@ def test_gap_universe_picks_and_review():
     assert gl == [] and gs == []                                # 跌深買進已停用
     g2 = {**g, "rules": {**g["rules"], "long_enabled": True}}
     assert [p["symbol"] for p in screen.gap_picks(g2, q)[0]] == ["A"]   # 開啟時 B 開跌停（-10%）不做
-    d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "shorts": [{"symbol": "Z"}], "gap": g}, {"quotes": q}, RC)
-    assert d["mode"] == 3 and d["sum"]["n"] == 0 and d["shorts"] == [] and "gapLongs" not in d   # 舊做空、跌深買進都不列
+    z = {"symbol": "A", "name": "空測", "entryPrice": 91.0, "stopPrice": 94.0, "targetPrice": 88.5}
+    d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "shorts": [z], "gap": g},
+                          {"quotes": {"A": {"open": 92, "high": 93, "low": 88, "close": 89}, "B": q["B"]}}, RC)
+    assert d["mode"] == 3 and d["sumShort"]["trades"] == 1 and d["shorts"][0]["result"] == "target" and "gapLongs" not in d   # 做空候選接回結算（2026-12-23）
     # 開盤漲 7%～9.5% 做空（主要），開在漲停的不做；主要合計＝做多候選＋跳空做空
     q2 = {"A": {"open": 108.0, "high": 109, "low": 104, "close": 105.0}, "B": {"open": 110.0, "high": 110, "low": 110, "close": 110.0}}
     gl, gs = screen.gap_picks(g, q2)
     assert gl == [] and [p["symbol"] for p in gs] == ["A"]
     d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "shorts": [], "gap": g}, {"quotes": q2}, RC)
     r = d["gapShorts"][0]
-    assert r["entry"] == 108.0 and r["exit"] == 105.0 and 2600 < r["net"] < 2700 and d["sum"]["trades"] == 1
+    assert r["entry"] == 108.0 and r["exit"] == 105.0 and 2400 < r["net"] < 2500   # 扣滑價 0.1%＋借券 0.08% 後 and d["sum"]["trades"] == 1
 
 
 def test_exhaust_gap_short():

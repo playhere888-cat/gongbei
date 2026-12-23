@@ -1313,7 +1313,7 @@ function overnightBox() {
   });
   c.appendChild(h("details", {style: "margin-top:6px"}, h("summary", {}, "📐 策略規則與回測"),
     h("div", {class: "small meta", style: "margin-top:4px"}, "大盤：" + (T.regime || "—") + "・近 3 日 " + (T.m3 > 0 ? "+" : "") + f2(T.m3) + "%；放空兩類只在空頭趨勢且大盤近 3 日下跌時列出（今天" + (T.shortOk ? "開放" : "不列") + "）"),
-    h("div", {style: "margin-top:6px"}, h("b", {class: "small"}, "近 " + N.btDays + " 日回測（扣約 0.4% 成本）")), bt,
+    h("div", {style: "margin-top:6px"}, h("b", {class: "small"}, "近 " + N.btDays + " 日回測（扣成本 0.571%，含滑價）")), bt,
     h("p", {class: "note"}, "強勢漲停＝收漲停但盤中曾打開、長紅實體 ≥ 60%、量 < 5 日均量 3 倍；急跌翻紅＝跌 ≥ 5% 但收紅 K、收在當日上半部、不爆量；跌停放空＝跌停曾打開、長黑、上影短、不爆量、開盤沒大跳空；弱勢放空＝跌 7% 以上收最低、長黑無上影、不爆量。爆量四類都明顯變差。放空樣本多來自 2026，2024／2025 空頭日是賠的。只是觀察名單，不是買賣建議。")));
   c.appendChild(overnightHowTo());
   box.appendChild(c);
@@ -1339,7 +1339,7 @@ function overnightHowTo() {
     step("⑤ 什麼時候不做", li(["名單空白、或盤後有重大利空／個股公告（法說、減資、處置）。",
       "放空：大盤已連 3 天反彈時系統不會列（反彈日放空回測賠 3% 以上）。",
       "連續 3 筆虧損先停手，看「📊 訊號績效」的實際紀錄再決定。"])),
-    h("p", {class: "small meta"}, "成本：手續費 0.1425%×折扣（買賣各一次）＋證交稅 0.3%（隔日沖沒有當沖減半），回測用 0.4% 計；融券另有借券費／融券手續費約 0.08%。"));
+    h("p", {class: "small meta"}, "成本：手續費 0.1425%×折扣（買賣各一次）＋證交稅 0.3%（隔日沖沒有當沖減半），合計 0.571%（含滑價來回 0.1%）；融券另有借券費／融券手續費約 0.08%。"));
 }
 
 function ovLimitUp(box, O) {
@@ -2651,11 +2651,11 @@ function paperBox() {
   });
   return h("div", {class: "card"},
     h("div", {class: "ctitle"}, "🧪 模擬交易帳戶（紙上驗證）"),
-    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・候選每筆風險 1%＋當沖＋隔日沖每筆名目 10 萬（做空減半、停損上限 -3%）・含成本・自 2026-12-09 起"),
+    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・候選每筆風險 1%＋當沖＋隔日沖每筆名目 10 萬（做空減半、停損上限 -3%）・單日總曝險上限＝當日權益 100%（2026-12-23 口徑修正）・含成本與滑價 0.1%・自 2026-12-09 起"),
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
-    h("p", {class: "warn"}, "⚠️ 隔日沖每筆名目 10 萬且同日多檔並行，總曝險可遠超虛擬資金，權益數字被曝險灌水，不能當真實績效。"),
+    h("p", {class: "note"}, "單日總曝險上限＝當日權益 100%，超額截斷 " + (P.skippedTrades || 0) + " 筆不計；-3% 停損封頂救回 NT$" + (P.floorSaved || 0).toLocaleString() + "（訊號績效原始口徑未封頂，兩者差異在此）。漲停買進/跌停賣出仍假設成交，績效仍偏樂觀。"),
     h("h4", {}, "最近交易"),
     h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows),
     h("h4", {}, "備註（何時加了什麼、影響績效）"),
@@ -2694,7 +2694,7 @@ function sigBox(open) {
   }
   var inner = h("div", {style: "padding:4px 12px 10px"}, open ? h("p", {class: "note"}, "所有訊號的歷史績效公開統計，自動累積、扣成本後計算。績效不好也會照實顯示——這是本站和報明牌最大的不同。") : null,
     open ? cumChart(SIG.groups) : null, open ? sigRowsBox(null) : null, h("div", {class: "wrap"}, t), tt ? h("h4", {}, "依時段（大單、盤中選股、連買連賣）") : null, tt ? h("div", {class: "wrap"}, tt) : null,
-      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、竭盡缺口做空用盤後檢討（每檔 1 張）；隔日沖是收盤價進、隔日開盤出（扣約 0.4%）。開盤內外盤是觀察訊號（09:04 前推估外盤佔比＋特大買單，先記錄不計分）。筆數少時參考價值低。"));
+      h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、做空候選、竭盡缺口做空用盤後檢討（每檔 1 張）；做空候選含借券費假設 0.08%；隔日沖是收盤價進、隔日開盤出（扣成本 0.571%，含滑價 0.1%）。開盤內外盤是觀察訊號（09:04 前推估外盤佔比＋特大買單，先記錄不計分）。筆數少時參考價值低。"));
   if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）")), inner);
 }
@@ -2918,6 +2918,7 @@ function reviewBox() {
   if (D.mode === 3) {
     if (D.longs.length) tbl(D.longs, "long", D.sumLong, "做多候選").forEach(function (e) { box.appendChild(e); });
     else box.appendChild(h("p", {class: "note"}, "做多候選：這天沒有。"));
+    if ((D.shorts || []).length && D.sumShort) tbl(D.shorts, "short", D.sumShort, "做空候選").forEach(function (e) { box.appendChild(e); });
     if ((D.gapShorts || []).length) tbl(D.gapShorts, "short", D.sumGapShort, D.gapMode === "exhaust" ? "🎯 竭盡缺口做空（跌回昨收放空、收盤買回）" : "🎯 跳空做空（開盤賣、收盤買回）").forEach(function (e) { box.appendChild(e); });
     else box.appendChild(h("p", {class: "note"}, D.gapMode === "exhaust"
       ? (D.gapPaused ? "🎯 竭盡缺口做空：這天大盤" + ((D.regime || {}).label || "多頭趨勢") + "，暫停不做。" : "🎯 竭盡缺口做空：這天沒有「昨漲停、開高 5%～9.5%、盤中跌回昨收」的股票。")
@@ -2937,7 +2938,7 @@ function reviewBox() {
   var c = REVIEW.cost || {};
   box.appendChild(h("p", {class: "note"}, "以當日開高低收模擬：開盤不在候選的開盤區間不做；開盤已高於進場價視為跳空不追；盤中碰到進場價才算進場。盤中先後用日 K 推估（開盤靠近低點視為先走低再走高，反之先高後低），先碰停損就停損、先碰目標就停利，都沒碰到以收盤價出場。" +
     "跳空單以開盤價進場、收盤價出場。" +
-    "成本含手續費 " + ((c.fee_rate || 0.001425) * 100).toFixed(4) + "%×" + (c.fee_discount || 0.6) + " 折（買賣各一次）＋當沖證交稅 " + ((c.tax_rate || 0.0015) * 100).toFixed(2) + "%，每檔 1 張。僅供檢討，不代表實際成交。"));
+    "成本含手續費 " + ((c.fee_rate || 0.001425) * 100).toFixed(4) + "%×" + (c.fee_discount || 0.6) + " 折（買賣各一次）＋當沖證交稅 " + ((c.tax_rate || 0.0015) * 100).toFixed(2) + "%＋滑價來回 " + ((c.slippage_rate || 0.001) * 100).toFixed(1) + "%，做空另加借券費假設 " + ((c.borrow_rate || 0.0008) * 100).toFixed(2) + "%，每檔 1 張。僅供檢討，不代表實際成交。"));
   var sg = sigBox();
   if (sg) { sg.className = ""; box.appendChild(h("hr", {style: "border:none;border-top:1px solid var(--line,#ddd);margin:14px 0"})); box.appendChild(sg); }
   return box;

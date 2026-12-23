@@ -5,7 +5,8 @@
   盤中先後用日 K 推估：開盤靠近低點 → 開→低→高→收，否則 開→高→低→收；沿路徑先碰進場價才進場，
   進場後先碰停損就停損、先碰目標就停利，都沒碰到 → 收盤價出場（當沖不留倉）。
 - 做空：鏡像（開盤 ≤ 空進價不追；最低 ≤ 空進價才進場；最高 ≥ 停損停損；最低 ≤ 目標停利）。
-- 成本：手續費 0.1425% × 折扣（買賣各一次）＋ 當沖證交稅 0.15%（賣出時），每檔 1 張（1000 股）。
+- 成本：手續費 0.1425% × 折扣（買賣各一次）＋ 當沖證交稅 0.15%（賣出時）＋ 滑價來回 0.1%
+  （2026-12-23 口徑修正新增）；做空另加借券／融券費假設 0.08%（賣出金額）。每檔 1 張（1000 股）。
 """
 import json
 import os
@@ -14,7 +15,8 @@ from . import store
 
 PICK_DIR = os.path.join("data", "picks")
 REVIEW_DIR = os.path.join("data", "reviews")
-REVIEW_DEFAULT = {"fee_rate": 0.001425, "fee_discount": 0.6, "tax_rate": 0.0015, "min_fee": 20, "shares": 1000, "keep_days": 60}
+REVIEW_DEFAULT = {"fee_rate": 0.001425, "fee_discount": 0.6, "tax_rate": 0.0015, "min_fee": 20, "shares": 1000, "keep_days": 60,
+                  "slippage_rate": 0.001, "borrow_rate": 0.0008}   # 滑價來回 0.1%；借券費假設 0.08%（2026-12-23）
 
 
 def review_cfg(cfg):
@@ -45,10 +47,12 @@ def premarket_picks(doc):
     return (_load(os.path.join(PICK_DIR, f"{d}.json")) if d else None) or doc
 
 
-def _cost(buy, sell, rc):
-    """買進、賣出金額 → 手續費＋稅（元）。"""
+def _cost(buy, sell, rc, short=False):
+    """買進、賣出金額 → 手續費＋稅＋滑價（來回 0.1% 名目）＋做空借券費（元）。"""
     fee = lambda amt: max(rc["min_fee"], round(amt * rc["fee_rate"] * rc["fee_discount"])) if amt else 0
-    return fee(buy) + fee(sell) + round(sell * rc["tax_rate"])
+    slip = round((buy + sell) / 2 * rc.get("slippage_rate", 0))
+    borrow = round(sell * rc.get("borrow_rate", 0)) if short else 0
+    return fee(buy) + fee(sell) + round(sell * rc["tax_rate"]) + slip + borrow
 
 
 def _path(o, hi, lo, c):
@@ -113,7 +117,7 @@ def simulate(p, q, rc, short=False):
     n = rc["shares"]
     buy, sell = (ex * n, en * n) if short else (en * n, ex * n)
     gross = round(sell - buy)
-    net = gross - _cost(buy, sell, rc)
+    net = gross - _cost(buy, sell, rc, short=short)
     return {**base, "result": res, "amb": amb, "exit": ex, "gross": gross, "net": net,
             "pct": round((ex / en - 1) * 100 * (-1 if short else 1), 2), "netPct": round(net / (en * n) * 100, 2)}
 
@@ -139,18 +143,20 @@ def simulate_gap(p, q, rc):
     e = p.get("entryAt") or o          # 竭盡缺口：跌回昨收時在昨收價進場；其他：開盤價
     buy, sell = (e * n, c * n) if p["side"] == "long" else (c * n, e * n)
     gross = round(sell - buy)
-    net = gross - _cost(buy, sell, rc)
+    net = gross - _cost(buy, sell, rc, short=p["side"] != "long")
     return {**base, "result": "close", "entry": e, "exit": c, "gross": gross, "net": net,
             "pct": round(((c / e) if p["side"] == "long" else (e / c)) * 100 - 100, 2), "netPct": round(net / (e * n) * 100, 2)}
 
 
 def review_day(doc, snap, rc, gap_rules=None):
-    """做多候選＋跳空做空（竭盡缺口：昨漲停、開高、跌回昨收放空），全部每檔 1 張。gap_rules：產生檢討當下的跳空規則（檢討算完就凍結，之後策略調整不改寫）。
-    舊做空候選與跳空跌深買進已刪除，不再列入。"""
+    """做多候選＋做空候選＋跳空做空（竭盡缺口），全部每檔 1 張。gap_rules：產生檢討當下的跳空規則。
+    做空候選 2026-12-23 接回結算（先前寫死空清單、推播了卻沒績效）；跳空跌深買進仍不列。"""
     from .screen import gap_picks, gap_active
     qs = (snap or {}).get("quotes", {})
     longs = [{**simulate(p, qs.get(p["symbol"]), rc), "rank": p.get("rank")} for p in doc.get("picks", [])]
-    out = {"date": doc["tradeDate"], "mode": 3, "longs": longs, "shorts": [], "sumLong": _sum(longs)}
+    shorts = [{**simulate(p, qs.get(p["symbol"]), rc, short=True), "rank": p.get("rank")} for p in doc.get("shorts", [])]
+    out = {"date": doc["tradeDate"], "mode": 3, "longs": longs, "shorts": shorts,
+           "sumLong": _sum(longs), "sumShort": _sum(shorts)}
     gS = []
     if doc.get("gap"):
         g = {**doc["gap"], "rules": {**doc["gap"].get("rules", {}), **(gap_rules or {})}}
@@ -165,7 +171,7 @@ def review_day(doc, snap, rc, gap_rules=None):
         out.update(gapShorts=gS, sumGapShort=_sum(gS), gapMode="exhaust" if ex else "open", regime=g.get("regime"),
                    gapPaused=not gap_active(g),
                    **({"gapRefilled": True} if doc.get("gapRefilled") else {}))
-    out["sum"] = _sum(longs + gS)
+    out["sum"] = _sum(longs + shorts + gS)
     return out
 
 
@@ -197,7 +203,7 @@ def build(cfg, out_dir="docs", force=False):
     # 盤中監控收盤時算的暫定檢討：還沒有正式（收盤快照）版本的日子先保留
     old = _load(os.path.join(out_dir, "data", "review.json")) or {}
     prov = [x for x in old.get("days", []) if x.get("provisional") and x["date"] not in have_final]
-    out = {"cost": {k: rc[k] for k in ("fee_rate", "fee_discount", "tax_rate", "shares")},
+    out = {"cost": {k: rc[k] for k in ("fee_rate", "fee_discount", "tax_rate", "shares", "slippage_rate", "borrow_rate")},
            "days": sorted(final + prov, key=lambda x: x["date"], reverse=True)[:rc["keep_days"]]}
     os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)
     with open(os.path.join(out_dir, "data", "review.json"), "w", encoding="utf-8") as f:
@@ -214,7 +220,7 @@ def provisional(cfg, doc, quotes, out_dir="docs"):
     grules = {k: v for k, v in gap_cfg(cfg).items() if k not in ("enabled", "price_min", "value20_min")}
     day = {**review_day(doc, {"quotes": quotes}, review_cfg(cfg), grules), "provisional": True}
     path = os.path.join(out_dir, "data", "review.json")
-    cur = _load(path) or {"cost": {k: review_cfg(cfg)[k] for k in ("fee_rate", "fee_discount", "tax_rate", "shares")}, "days": []}
+    cur = _load(path) or {"cost": {k: review_cfg(cfg)[k] for k in ("fee_rate", "fee_discount", "tax_rate", "shares", "slippage_rate", "borrow_rate")}, "days": []}
     if any(x["date"] == day["date"] and not x.get("provisional") for x in cur["days"]):
         return None   # 已經有正式版
     cur["days"] = sorted([x for x in cur["days"] if x["date"] != day["date"]] + [day], key=lambda x: x["date"], reverse=True)

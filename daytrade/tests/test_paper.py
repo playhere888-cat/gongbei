@@ -41,3 +41,48 @@ def test_by_regime_aggregation():
     assert out["無指數資料"]["n"] == 1
     assert sum(g["n"] for g in out.values()) == len(trades)
     assert sum(g["net"] for g in out.values()) == sum(t["net"] for t in trades)
+
+
+def _paper_dirs(tmp_path, monkeypatch):
+    import os
+    monkeypatch.chdir(tmp_path)
+    for d in ("data/reviews", "data/flow", "data/overnight"):
+        os.makedirs(d)
+
+
+def test_exposure_cap_boundary(tmp_path, monkeypatch):
+    # 曝險上限＝當日權益 100%：10 筆隔日沖×10 萬剛好 100 萬全進，第 11 筆截斷（2026-12-23）
+    _paper_dirs(tmp_path, monkeypatch)
+    rows = [{"c": str(1000 + i), "n": "測", "k": "lu", "side": "long", "close": 100.0,
+             "val": 100 - i, "ro": 1.0} for i in range(11)]
+    json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
+              open("data/overnight/2026-12-22.json", "w"))
+    out = paper.build()
+    assert out["trades"] == 10 and out["skippedTrades"] == 1
+    assert out["curve"][0]["exposure"] == 1_000_000 and out["curve"][0]["cap"] == 1_000_000
+    # 依成交值排序取前 10：val 最小的 1010 被截斷
+    codes = {t["code"] for t in out["tradesByDay"]["2026-12-22"]}
+    assert "1010" not in codes and "1000" in codes
+    # 隔日沖成本補扣：ro 1.0 扣差額 0.171 → 0.83%
+    assert out["tradesByDay"]["2026-12-22"][0]["pct"] == 0.83
+
+
+def test_floor_saved_and_slippage(tmp_path, monkeypatch):
+    # 盤中訊號扣滑價 0.1%、-3% 封頂救回金額揭露
+    _paper_dirs(tmp_path, monkeypatch)
+    json.dump({"events": [{"type": "pick", "side": "short", "t": "09:30:00", "ret": -5.0, "code": "1", "name": "空"}]},
+              open("data/flow/2026-12-22.json", "w"))
+    out = paper.build()
+    t = out["tradesByDay"]["2026-12-22"][0]
+    assert t["pct"] == -3.0 and t["net"] == -1500          # 做空名目 5 萬×-3%
+    assert out["floorSaved"] == round(50_000 * 2.1 / 100)  # 原始 -5.1%（含滑價）封頂救回 2.1%
+
+
+def test_cand_net_min_fee_not_scaled():
+    # 低消 20 元不隨股數等比例放大：小股數成本以實際金額重算
+    t = {"entry": 10.0, "exit": 11.0, "net": 99999}
+    net = paper._cand_net(t, 100, short=False)
+    # 毛利 100；費 max(20, 1000×0.000855)=20、max(20,1100×..)=20；稅 round(1100×0.0015)=2；滑價 round(1050×0.001)=1
+    assert net == 100 - 20 - 20 - 2 - 1
+    net_s = paper._cand_net({"entry": 11.0, "exit": 10.0, "net": 0}, 100, short=True)
+    assert net_s == 100 - 20 - 20 - 2 - 1 - round(1100 * 0.0008)
