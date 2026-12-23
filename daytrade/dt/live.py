@@ -1448,6 +1448,16 @@ def dc_send(text, stats, alerts=False, key=False):
     except Exception as ex:  # noqa: BLE001
         stats["dc_fail"] += 1
         stats["last_dc_error"] = redact(repr(ex))[:200]
+        if _url and os.environ.get("DISCORD_WEBHOOK_URL"):
+            # 到價頻道 webhook 失效（被刪/網址錯）時改送一般頻道，不要讓到價通知直接消失
+            try:
+                output.post_discord(text + "\n⚠️ 到價頻道送失敗，改送一般頻道", username="到價提醒", url=None)
+                stats["sent"] += 1
+                stats["alerts_fallback"] = stats.get("alerts_fallback", 0) + 1
+                return True
+            except Exception as ex2:  # noqa: BLE001
+                stats["dc_fail"] += 1
+                stats["last_dc_error"] = redact(repr(ex2))[:200]
         return False
 
 
@@ -1650,6 +1660,19 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             run.note(f"同時段量能基準讀取失敗：{ex!r}"[:200])
     except Exception:  # noqa: BLE001  拿不到清單就只供應監控名單的即時價
         uni_chunks = []
+    # 追蹤個股到價提醒：開盤前先同步清單並展開關鍵價位，不要等開盤後輪詢才啟用（會漏開盤觸價）
+    _al0 = fetch_alerts()
+    if _al0:
+        for _a in _al0:
+            if _a.get("kind") == "levels":
+                for _lv in levels_for(STOCKS.get(_a["code"]) or {}, cfg):
+                    lc["price_alerts"].append({"id": f"{_a['id']}-{_lv['label']}", "parent": _a["id"],
+                                               "code": _a["code"], "name": _a.get("name", ""), **_lv})
+            else:
+                lc["price_alerts"].append(_a)
+            T.setdefault(_a["code"], {"name": _a.get("name", ""), "side": None, "ex": None})
+        exch = resolve_ex(T)
+        run.note(f"追蹤到價提醒開盤前同步：{len(_al0)} 檔、{len(lc['price_alerts'])} 個價位")
     if now_fn() < start:
         # 台指期 08:45 開盤：等待期間先抓期貨分K寫即時檔，開盤立即更新
         fut_open = hm("08:45", today)
