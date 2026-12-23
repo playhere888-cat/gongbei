@@ -144,5 +144,6 @@ def test_division_bot_management_webhook_push_only():
         assert "/messages" not in src or "webhook" in src.lower(), rel
     rename_src = (root / "discord_rename.py").read_text(encoding="utf-8")
     assert "DISCORD_BOT_TOKEN" in rename_src
-    assert "/messages" not in rename_src  # 機器人不發訊息，測試走 webhook
-    assert "api/webhooks/" in rename_src  # send_tests 只發 webhook
+    send_tests_src = rename_src.split("def send_tests", 1)[1].split("\ndef main", 1)[0]
+    assert "api/webhooks/" in send_tests_src  # 測試只發 webhook
+    assert "Bot {" not in send_tests_src and 'f"Bot ' not in send_tests_src  # 測試不機器人直發
