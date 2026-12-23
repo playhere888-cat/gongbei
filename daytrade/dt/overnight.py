@@ -20,6 +20,7 @@ DIR = os.path.join("data", "overnight")
 # 成本（%）：證交稅 0.3（非當沖）＋手續費來回約 0.171（0.1425%×0.6 折×2）＋滑價來回 0.1
 # ＝0.571（2026-12-23 口徑修正；舊值 0.4 少計。歷史已結算列以 doc["costPct"] 標記實際扣的成本）
 COST = 0.571
+BORROW = 0.08   # 放空類借券費假設（2026-12-23 補扣）
 KINDS = {"lu": ("強勢漲停", 1), "rev": ("急跌翻紅", 1), "ld": ("跌停放空", -1), "weak": ("弱勢放空", -1)}
 # 建議出場（依 3 年回測）：急跌翻紅抱到隔日收盤較好（+3.8% vs 開盤出 +1.9%），其他隔日開盤出
 EXIT = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
@@ -114,10 +115,12 @@ def settle(doc, nxt):
         q = nxt["quotes"].get(r["c"]) or {}
         sg = 1 if r["side"] == "long" else -1
         if q.get("open") and q.get("close"):
-            r["ro"] = round((q["open"] / r["close"] - 1) * 100 * sg - COST, 2)
-            r["rc"] = round((q["close"] / r["close"] - 1) * 100 * sg - COST, 2)
+            _c = COST + (BORROW if sg < 0 else 0)
+            r["ro"] = round((q["open"] / r["close"] - 1) * 100 * sg - _c, 2)
+            r["rc"] = round((q["close"] / r["close"] - 1) * 100 * sg - _c, 2)
     doc["settled"] = nxt["date"]
     doc["costPct"] = COST
+    doc["borrowPct"] = BORROW
     return doc
 
 

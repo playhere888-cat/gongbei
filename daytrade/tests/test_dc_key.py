@@ -48,7 +48,7 @@ def test_event_inference(monkeypatch):
 
 
 def test_legacy_webhooks_reused(monkeypatch):
-    """KEY 若有可優先（不要求建）：當沖/大單/隔日沖先進 KEY、我的追蹤進 ALERTS。"""
+    """舊 KEY/WATCH 路由已移除：KEY 不再被讀，當沖/大單/隔日沖 fallback URL、追蹤進 ALERTS。"""
     sent = _capture(monkeypatch)
     monkeypatch.setenv("DISCORD_WEBHOOK_KEY", "https://key")
     monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
@@ -56,8 +56,8 @@ def test_legacy_webhooks_reused(monkeypatch):
     live.dc_send("🎯 進場", st, event="candidate_entry")
     live.dc_send("🔥 大單連買", st, event="streak")
     live.dc_send("🌙 隔日沖", st, event="overnight")
-    live.dc_send("🔔 2454 到價", st, alerts=True)
-    assert [u for _t, _n, u in sent] == ["https://key", "https://key", "https://key", "https://alerts"]
+    live.dc_send("🔔 2454 到價", st, category="watch")
+    assert [u for _t, _n, u in sent] == ["https://main", "https://main", "https://main", "https://alerts"]
     assert len(sent) == 4  # 舊 key 重複推已取消
 
 
@@ -72,7 +72,7 @@ def test_category_channel_fallback(monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://main")
     monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
     st = _stats()
-    assert live.dc_send("🔔 2454 到價", st, alerts=True) is True
+    assert live.dc_send("🔔 2454 到價", st, category="watch") is True
     assert len(sent) == 1 and sent[0][2] == "https://main" and "改送⚡當沖頻道" in sent[0][0]
     assert st["alerts_fallback"] == 1 and st["sent"] == 1
 

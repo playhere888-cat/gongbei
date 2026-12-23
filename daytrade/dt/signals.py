@@ -72,7 +72,8 @@ def collect(days=60):
         for x in odoc.get("rows") or []:
             ret = x.get(EXIT.get(x.get("k"), "ro"))   # 依建議出場（急跌翻紅是隔日收盤出）
             if ret is not None:
-                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": round(ret - extra, 2),
+                _b = (0.08 - (odoc.get("borrowPct") or 0)) if x.get("side") == "short" else 0   # 歷史放空列補扣借券費
+                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": round(ret - extra - _b, 2),
                              "code": x.get("code") or x.get("symbol"), "name": x.get("name")})
     return rows
 

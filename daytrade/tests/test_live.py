@@ -831,6 +831,24 @@ class TOvernightEntry(unittest.TestCase):
         self.assertIsNone(mon.overnight_entry(q, t1200 + 60))     # 每檔每天一次
         self.assertEqual([e["type"] for e in mon.events], ["on_entry"])
 
+    def test_lock_check_and_labels(self):
+        # 2026-12-23：曾打開改判委買賣鎖死；跌停放空加未驗證標註；無 book fallback 標註
+        mon = live.Monitor({}, LC)
+        t = datetime(2026, 12, 23, 12, 30, tzinfo=TZ).timestamp()
+        locked_up = {"code": "LU", "name": "L", "z": 110.0, "y": 100.0, "l": 100.0, "h": 110.0, "v": 1,
+                     "book": {"bid": [(110.0, 500)], "ask": []}}
+        self.assertIsNone(mon.overnight_entry(locked_up, t))       # 漲停委賣0買不到不推
+        open_up = dict(locked_up, code="OU", book={"bid": [(110.0, 5)], "ask": [(110.0, 3)]})
+        self.assertIsNotNone(mon.overnight_entry(open_up, t))      # 委賣>0 推
+        locked_dn = {"code": "LD", "name": "D", "z": 90.0, "y": 100.0, "l": 90.0, "h": 100.0, "v": 1,
+                     "book": {"bid": [], "ask": [(90.0, 500)]}}
+        self.assertIsNone(mon.overnight_entry(locked_dn, t))       # 跌停委買0不推
+        open_dn = dict(locked_dn, code="OD", book={"bid": [(90.0, 3)], "ask": [(90.0, 5)]})
+        out = mon.overnight_entry(open_dn, t)
+        self.assertIn("未驗證、需確認融券", out[1])
+        no_book = {"code": "NB", "name": "N", "z": 110.0, "y": 100.0, "l": 100.0, "h": 110.0, "v": 1}
+        self.assertIn("資料不足", mon.overnight_entry(no_book, t)[1])
+
 
 class TUniverseSplit(unittest.TestCase):
     """2026-12-22 A 小改包：stocks 分檔後 live 收錄清單讀取與前端輪詢邊界。"""

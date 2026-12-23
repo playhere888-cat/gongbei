@@ -251,16 +251,26 @@ class Monitor:
         if self._mins(now_ts) < 180:  # 12:00 後才通知（_mins 自 09:00 起算，12:00=180）
             return None
         pct = (z - y) / y * 100
-        kind = None
+        bk = q.get("book") or {}
+        ask_sz = sum(sz or 0 for _, sz in bk.get("ask", []))
+        bid_sz = sum(sz or 0 for _, sz in bk.get("bid", []))
+        has_book = bool(bk.get("ask") or bk.get("bid"))
+        kind, note = None, ""
         if pct >= 9.4 and q.get("l") and q["l"] < z * 0.985:
+            if has_book and ask_sz <= 0:
+                return None   # 漲停鎖死委賣0，買不到不推
             kind = "強勢漲停・隔日沖進場"
+            note = "" if has_book else "（委買賣資料不足，依曾打開初篩）"
         elif pct <= -9.4 and q.get("h") and q["h"] > z * 1.015:
-            kind = "跌停放空・隔日沖進場"
+            if has_book and bid_sz <= 0:
+                return None   # 跌停鎖死委買0，借不到/賣不掉不推
+            kind = "跌停放空・隔日沖進場（未驗證、需確認融券）"
+            note = "" if has_book else "（委買賣資料不足，依曾打開初篩）"
         if not kind or ("on_entry", code) in self.sent:
             return None
         self.sent.add(("on_entry", code))
         self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
-        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出"
+        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}"
 
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
@@ -1444,9 +1454,8 @@ def resolve_ex(T):
 _NFILT = None
 
 
-def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, category=None):
+def dc_send(text, stats, event=None, meta=None, category=None):
     """分類路由（2026-12-23）：當沖/我的追蹤/大單訊號/反彈訊號/隔日沖/盤前盤後，每則只送一個頻道。
-    alerts/key 為舊參數相容（alerts=我的追蹤；key 不再重複推精簡頻道）。
     event/meta 給通知篩選用：不符合不推、計 filtered，記錄照常。"""
     global _NFILT
     if _NFILT is None:
@@ -1454,7 +1463,7 @@ def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, categor
     if event and not nf.allow(_NFILT, event, meta):
         stats["filtered"] = stats.get("filtered", 0) + 1
         return False
-    cat, label, url = output.dc_route(category or ("watch" if alerts else None), event=event, text=text)
+    cat, label, url = output.dc_route(category, event=event, text=text)
     if not url:
         stats["dc_skipped"] += 1
         return False
@@ -1800,7 +1809,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 active = active or q["v"] > 0
                 for text in texts:
                     stats["alerts"] += 1
-                    dc_send(text, stats, alerts=("到價" in text or "關鍵價位" in text), event=nf.classify_text(text))
+                    dc_send(text, stats, category="watch" if ("到價" in text or "關鍵價位" in text) else None, event=nf.classify_text(text))
                     print("🔔", text)
             for text in mon.rebound(ts):
                 stats["alerts"] += 1
@@ -1868,7 +1877,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                         if _pid and _pid not in _new_ids:
                             mon.sent.discard(("pa", _a.get("id")))
                             if not _a.get("parent"):
-                                dc_send(f"🔕 到價提醒已刪除：{_a['code']} {_a.get('name', '')} {_a.get('price', 0):g}，不再通知", stats, alerts=True)
+                                dc_send(f"🔕 到價提醒已刪除：{_a['code']} {_a.get('name', '')} {_a.get('price', 0):g}，不再通知", stats, category="watch")
                         else:
                             _kept.append(_a)
                     lc["price_alerts"] = _kept
@@ -1889,14 +1898,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                 T[_a["code"]] = {"name": _a.get("name", ""), "side": None, "ex": None}
                                 exch = resolve_ex(T)
                             dc_send("🔔 關鍵價位提醒已啟用：" + _a["code"] + " " + _a.get("name", "") + "（" +
-                                    "、".join(f"{_lv['label']} {_lv['price']:g}" for _lv in _lvs) + "）", stats, alerts=True)
+                                    "、".join(f"{_lv['label']} {_lv['price']:g}" for _lv in _lvs) + "）", stats, category="watch")
                         elif _a["id"] not in _have:
                             lc["price_alerts"].append(_a)
                             _have.add(_a["id"])
                             if _a["code"] not in T:
                                 T[_a["code"]] = {"name": _a.get("name", ""), "side": None, "ex": None}
                                 exch = resolve_ex(T)
-                            dc_send(f"🔔 到價提醒已啟用：{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}", stats, alerts=True)
+                            dc_send(f"🔔 到價提醒已啟用：{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}", stats, category="watch")
             if uni_chunks and stats["polls"] % 4 == 2:   # 全清單即時股價約每分鐘一輪＋大單打入掃描
                 flows, ups, stks, ons = [], [], [], []
                 for chunk in uni_chunks:
@@ -1930,7 +1939,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if ons:   # 一輪合併一則、依成交值列前 8 檔（2026-12-18 使用者定案，避免洗版）
                     ons.sort(key=lambda f: -f[0])
                     stats["alerts"] += 1
-                    text = ("🌙 隔日沖點位進場（收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
+                    text = ("🌙 隔日沖點位進場（初篩，盤後正式名單才結算；收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
                             + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
                     dc_send(text, stats, event="overnight")
                     print("🔔", text)

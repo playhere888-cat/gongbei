@@ -135,7 +135,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 continue
             notional = 50_000 if x.get("side") == "short" else 100_000
             flow_by_date.setdefault(date, []).append(
-                {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra, 2),
+                {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2),
                  "code": x.get("c"), "name": x.get("n"), "z": x.get("close"), "_val": x.get("val") or 0,
                  "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional,
                  # 出場價顯示實際隔日開/收盤價：ret 已扣成本，反推時先加回 costPct（2026-12-23）

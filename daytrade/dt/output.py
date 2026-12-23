@@ -190,11 +190,11 @@ def _chunks(text, limit=1900):
 # 📋盤前盤後是新頻道，用新的 DISCORD_WEBHOOK_REPORT，沒設先備援 URL（⚡）帶標籤不漏。
 # ⭐ALERTS、💥BIG、📈REBOUND、🌙OVERNIGHT 各用對應 secret，未填先進 ⚡（URL）帶分類標籤。
 DC_CATEGORIES = {
-    "daytrade": ("⚡當沖", ("DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),  # KEY 可選優先；沒 KEY 就用維持的 URL
-    "watch": ("⭐我的追蹤", ("DISCORD_WEBHOOK_WATCH", "DISCORD_WEBHOOK_ALERTS", "DISCORD_WEBHOOK_URL")),
-    "big": ("💥大單訊號", ("DISCORD_WEBHOOK_BIG", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "daytrade": ("⚡當沖", ("DISCORD_WEBHOOK_URL",)),
+    "watch": ("⭐我的追蹤", ("DISCORD_WEBHOOK_ALERTS", "DISCORD_WEBHOOK_URL")),
+    "big": ("💥大單訊號", ("DISCORD_WEBHOOK_BIG", "DISCORD_WEBHOOK_URL")),
     "rebound": ("📈反彈訊號", ("DISCORD_WEBHOOK_REBOUND", "DISCORD_WEBHOOK_URL")),
-    "overnight": ("🌙隔日沖", ("DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "overnight": ("🌙隔日沖", ("DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_URL")),
     "report": ("📋盤前盤後", ("DISCORD_WEBHOOK_REPORT", "DISCORD_WEBHOOK_URL")),  # REPORT 新建；沒設備援 ⚡(URL) 帶標籤
 }
 _EVENT_CATEGORY = {
