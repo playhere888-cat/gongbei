@@ -70,5 +70,6 @@ live/dt/night/selfcheck 四個 workflow 已補 BIG、REBOUND、OVERNIGHT、REPOR
 （頻道 overwrite 蓋過身分組基本權限），發布面板全 HTTP 403；
 `discord_rename.py` 新建與既有頻道都會補機器人 overwrite，
 合併保留其他身分組/成員設定，已正確則不 PATCH（冪等）。
-機器人身分組仍需：管理頻道（建/改頻道與 overwrite）、檢視頻道；
+機器人身分組仍需：管理頻道（建/改頻道）、管理身分組（改頻道
+permission overwrites 需要，缺了修既有頻道權限會 403）、檢視頻道；
 私密討論串另需建立私密討論串、在討論串傳送訊息、管理討論串。
