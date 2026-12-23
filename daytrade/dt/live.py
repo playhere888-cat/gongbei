@@ -60,7 +60,7 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 "mkt_open_low_pct": 0.5, "mkt_fade_pct": 0.3,
                 # 盤中反彈訊號：加權盤中低點跌幅達 rebound_drop_pct 後，自低點反彈且收復跌幅達門檻 → 分級通知（每級每天一次）
                 "rebound": True, "rebound_drop_pct": 2.0,
-                "rebound_levels": [[1.0, 35, "初步反彈"], [2.0, 60, "強勢反彈"], [3.0, 90, "接近翻紅"]],
+                "rebound_levels": [[0.6, 25, "初步反彈"], [1.2, 50, "強勢反彈"], [2.0, 80, "接近翻紅"]],  # 2026-12-23 降門檻：原1%/35%連兩大跌日皆未達（今日收盤反彈僅0.02%本就不該觸發）
                 # 全市場大單打入（收錄清單、約每分鐘一輪）：成交值 ≥ 近5日均成交值 × flow_ratio（夾在 flow_min～flow_max，以 60 秒計）
                 "flow": True, "flow_ratio": 0.05, "flow_min": 30_000_000, "flow_max": 500_000_000, "flow_start_min": 5,
                 "flow_pct_min": 1.0, "flow_pct_max": 7.5, "flow_cooldown_sec": 1800, "flow_max_per_code": 3, "flow_max_lines": 8,
@@ -197,9 +197,11 @@ class Monitor:
         連續 streak_n 輪 → 通知，標明時段（開盤／盤中／尾盤）；連到 streak_again 輪再通知一次。
         未回測提示：記下訊號價，收盤後 flow_eval("streak") 算到收盤結果。"""
         lc, code, z, y = self.lc, q.get("code"), q.get("z"), q.get("y")
-        if not lc.get("streak") or not code or not z or not y or q.get("est"):
+        if not lc.get("streak") or not code or not z or not y:  # est 不擋：MIS 多數時刻 z="-"，擋掉等於幾乎不跑（0觸發根源，2026-12-23）
             return None
         u = self.ustate.setdefault(code, {})
+        if q.get("est") and u.get("lz"):
+            z = u["lz"]   # 用最近一筆真實成交價判方向（同 flow）
         bk = q.get("book") or {}
         prev, u["stk_prev"] = u.get("stk_prev"), {
             "v": q["v"], "z": z, "ts": now_ts,
@@ -216,16 +218,20 @@ class Monitor:
         avg = info.get("avgVal")
         thr = min(lc["flow_max"], max(lc["flow_min"], avg * lc["flow_ratio"])) if avg else lc["big_value"]
         # 累計制（2026-12-17）：每輪至少達門檻 4 成才計入，3 輪同方向累計達原門檻才通知；中性輪不歸零
-        side = self._side(z, {"ba": prev["ba"], "bb": prev["bb"], "z": prev["z"]}) if val >= thr * 0.4 * dt / 60 else 0
+        side = self._side(z, {"ba": prev["ba"], "bb": prev["bb"], "z": prev["z"]}) if val >= thr * 0.25 * dt / 60 else 0  # 2026-12-23 每輪門檻 0.4→0.25
         st = u.setdefault("stk", {"side": 0, "n": 0, "val": 0.0, "sent": 0})
         if side and side == st["side"]:
             st["n"], st["val"] = st["n"] + 1, st["val"] + val
         elif side:
-            st.update(side=side, n=1, val=val, sent=0)
+            st.update(side=side, n=1, val=val, sent=0, near=False)
         else:
             return None   # 中性/量不足：保留既有連續狀態，不歸零
-        if st["val"] < thr or st["n"] not in (lc["streak_n"], lc["streak_again"]) or st["sent"] >= st["n"]:
-            return None
+        if st["n"] >= 2 and st["val"] >= thr * 0.5 and not st.get("near"):
+            st["near"] = True   # 接近觸發記錄（網站/檢討看門檻是否合理，不推播）
+            self._event(now_ts, type="streak_near", code=code, name=q.get("name") or info.get("name") or "",
+                        side="long" if side > 0 else "short", n=st["n"], val=round(st["val"]), thr=round(thr), z=z)
+        if st["val"] < thr * 0.7 or st["n"] not in (lc["streak_n"], lc["streak_again"]) or st["sent"] >= st["n"]:
+            return None   # 累計門檻 1.0→0.7×thr（2026-12-23）
         if st["n"] == lc["streak_n"] and (now_ts - u.get("stk_last", -1e9) < lc["streak_cooldown_sec"]
                                           or u.get("stk_cnt", 0) >= lc["streak_max_per_code"]):
             return None   # 冷卻／每日上限只擋新的一串；同一串連到 again 輪的升級通知照發
@@ -270,7 +276,7 @@ class Monitor:
             return None
         self.sent.add(("on_entry", code))
         self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
-        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}"
+        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}", "long" if pct > 0 else "short"
 
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
@@ -1293,6 +1299,7 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
         mon.fut_ticks, mon._fut_vol = ticks, vol
         run.note(f"已接續夜盤分K {len(ticks)} 根")
     stats = {"polls": 0, "fail": 0, "sent": 0, "dc_skipped": 0, "dc_fail": 0}
+    night_ref, night_alerted = None, 0.0   # 夜盤只推異常：相對夜盤參考價 ±0.8% 起推，之後每再擴大 0.4% 才再推（2026-12-23）
     day = now.strftime("%Y-%m-%d")
     hedge_at, hedge_doc = _hedge_setup(cfg, now, keep_day, mon)
     if hedge_at:
@@ -1306,6 +1313,12 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
         if q:
             stats["polls"] += 1
             mon.feed_fut(q, t0.timestamp())
+            if q.get("last"):
+                night_ref = night_ref or q.get("ref") or q["last"]
+                _pct = (q["last"] / night_ref - 1) * 100
+                if abs(_pct) >= 0.8 and abs(_pct) >= abs(night_alerted) + 0.4:
+                    night_alerted = _pct
+                    dc_send(f"🌙 夜盤異常波動：台指期 {q['last']:,.0f}（{_pct:+.2f}%）", stats, category="report")
             if q.get("date") and len(q["date"]) == 8 and not keep_day:
                 day = f"{q['date'][:4]}-{q['date'][4:6]}-{q['date'][6:]}"
             if hedge_at and t0 >= hedge_at:
@@ -1937,11 +1950,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
                     dc_send(text, stats, event="flow")
                     print("🔔", text)
-                if ons:   # 一輪合併一則、依成交值列前 8 檔（2026-12-18 使用者定案，避免洗版）
-                    ons.sort(key=lambda f: -f[0])
+                ons_push = [f for f in ons if len(f) < 3 or f[2] != "short"]  # 跌停放空未驗證：只網站顯示不推播（2026-12-23）
+                if ons_push:   # 一輪合併一則、依成交值列前 8 檔，避免洗版
+                    ons_push.sort(key=lambda f: -f[0])
                     stats["alerts"] += 1
-                    text = ("🌙 隔日沖點位進場（初篩，盤後正式名單才結算；收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
-                            + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
+                    n_short = len(ons) - len(ons_push)
+                    text = ("🌙 隔日沖點位進場（初篩，盤後正式名單才結算；收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons_push[:8])
+                            + (f"\n…另 {len(ons_push) - 8} 檔見網站" if len(ons_push) > 8 else "")
+                            + (f"\n（跌停放空 {n_short} 檔未驗證，只列網站不推播）" if n_short else ""))
                     dc_send(text, stats, event="overnight")
                     print("🔔", text)
                 if stks:

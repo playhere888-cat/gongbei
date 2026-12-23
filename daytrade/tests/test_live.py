@@ -708,16 +708,15 @@ class TRebound(unittest.TestCase):
         # 2026-12-16 實際走勢：昨收 36102、低點 34848（-3.48%）
         mon.index = {"z": 34935, "y": 36102, "l": 34848}   # 還在低點附近 → 不發
         self.assertEqual(mon.rebound(ts), [])
-        mon.index = {"z": 35587, "y": 36102, "l": 34848}   # 反彈 +2.12%、收復 59% → 初步反彈
-        out = mon.rebound(ts)
-        self.assertEqual(len(out), 1)
-        self.assertIn("初步反彈", out[0])
-        self.assertEqual(mon.rebound(ts), [])               # 同級不重發
-        mon.index = {"z": 36033, "y": 36102, "l": 34848}   # 反彈 +3.40%、收復 94% → 強勢＋接近翻紅
+        mon.index = {"z": 35587, "y": 36102, "l": 34848}   # 反彈 +2.12%、收復 59% → 初步+強勢（2026-12-23 降門檻）
         out = mon.rebound(ts)
         self.assertEqual(len(out), 2)
-        self.assertIn("強勢反彈", out[0])
-        self.assertIn("接近翻紅", out[1])
+        self.assertIn("初步反彈", out[0])
+        self.assertEqual(mon.rebound(ts), [])               # 同級不重發
+        mon.index = {"z": 36033, "y": 36102, "l": 34848}   # 反彈 +3.40%、收復 94% → 接近翻紅
+        out = mon.rebound(ts)
+        self.assertEqual(len(out), 1)
+        self.assertIn("接近翻紅", out[0])
         self.assertEqual(mon.rebound_info["level"], 3)
         self.assertEqual([e["type"] for e in mon.events], ["rebound"] * 3)
 
@@ -742,7 +741,7 @@ class TStreak(unittest.TestCase):
         mon.streak(self._q(8600, 105), t1)                            # 量小，重置
         out = [mon.streak(self._q(8600 + 1500 * (i + 1), 104 - i), t1 + 60 * (i + 1)) for i in range(3)]
         self.assertTrue(out[2] and "尾盤大單連賣" in out[2][1])
-        self.assertEqual([e["phase"] for e in mon.events], ["開盤", "開盤", "尾盤"])
+        self.assertEqual([e["phase"] for e in mon.events if e["type"] == "streak"], ["開盤", "開盤", "尾盤"])
 
 
 class TPickShortTrendAndFlowStop(unittest.TestCase):
@@ -876,3 +875,24 @@ class TUniverseSplit(unittest.TestCase):
         subprocess.run(["node", "-e", js], check=True)
         self.assertIn('fetch("data/stocks.json"', app)
         self.assertIn("證據不足", app)
+
+
+class TSevenAdjust20261223(unittest.TestCase):
+    def test_rebound_today_replay_no_trigger(self):
+        mon = live.Monitor({}, LC)
+        mon.index = {"z": 37271.13, "y": 38667.49, "l": 37263.14}  # 2026-12-23 收盤：反彈0.02%
+        self.assertEqual(mon.rebound(1798000000), [])
+        self.assertEqual(mon.rebound_info["level"], 0)
+
+    def test_notify_gate_and_final_confirm(self):
+        import run as R
+        from datetime import datetime
+        from dt.debug import TZ
+        self.assertEqual(R.notify_gate_wait_sec(datetime(2026, 12, 24, 6, 40, tzinfo=TZ)), 1200)
+        self.assertEqual(R.notify_gate_wait_sec(datetime(2026, 12, 24, 7, 5, tzinfo=TZ)), 0)
+        prev = {"tradeDate": "2026-12-24", "picks": [{"symbol": "1111"}], "shorts": []}
+        same = {"picks": [{"symbol": "1111"}], "shorts": {"picks": []}}
+        diff = {"picks": [{"symbol": "2222"}], "shorts": {"picks": []}}
+        self.assertIn("無差異", R.final_confirm_text(prev, same, "2026-12-24"))
+        t = R.final_confirm_text(prev, diff, "2026-12-24")
+        self.assertIn("新增 2222", t); self.assertIn("移除 1111", t)

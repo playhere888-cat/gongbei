@@ -241,6 +241,32 @@ def _read_json(path, default):
         return default
 
 
+def notify_gate_wait_sec(now):
+    """選股推播閘門：當天 07:00 前產出先等到 07:00 再推（2026-12-23 使用者定）；07:00 後不等。"""
+    target = now.replace(hour=7, minute=0, second=0, microsecond=0)
+    return max(0, int((target - now).total_seconds())) if now.hour < 12 else 0
+
+
+def final_confirm_text(prev, result, trade_date):
+    """21:40 預選最終確認：與 16:40 版比對名單差異；無差異一句話。"""
+    def syms(rows):
+        return [r.get("symbol") for r in (rows or [])]
+    new_l, new_s = syms(result.get("picks")), syms((result.get("shorts") or {}).get("picks"))
+    if not prev or prev.get("tradeDate") != trade_date:
+        return f"📋 預選最終確認 {trade_date}：做多 {len(new_l)} 檔、做空 {len(new_s)} 檔（融資資料已齊）"
+    old_l, old_s = syms(prev.get("picks")), syms(prev.get("shorts"))
+    if old_l == new_l and old_s == new_s:
+        return f"📋 預選最終確認 {trade_date}：與 16:40 版無差異（做多 {len(new_l)}、做空 {len(new_s)}）"
+    parts = []
+    for lab, old, new in (("做多", old_l, new_l), ("做空", old_s, new_s)):
+        add, drop = [x for x in new if x not in old], [x for x in old if x not in new]
+        if add:
+            parts.append(f"{lab}新增 {'、'.join(add)}")
+        if drop:
+            parts.append(f"{lab}移除 {'、'.join(drop)}")
+    return f"📋 預選最終確認 {trade_date}（融資已齊，與 16:40 版差異）：" + "；".join(parts)
+
+
 def cmd_screen(cfg, args):
     run = Run("screen")
     if (n := store.migrate_legacy()):
@@ -341,6 +367,7 @@ def cmd_screen(cfg, args):
             tag_risk(result, disp)
         except Exception as ex:  # noqa: BLE001
             run.note(f"處置追蹤失敗：{ex!r}"[:300])
+    _prev_picks = _read_json(os.path.join("..", "docs", "picks.json"), None)
     output.write_outputs(trade_date, result, reason, warnings)
     if outlook_data is None:  # 篩選前沒算到（例如資料不足路徑）：補算一次給網站與推播用
         outlook_data = build_outlook(run, cfg)
@@ -348,6 +375,19 @@ def cmd_screen(cfg, args):
     text = output.notify_text(trade_date, result, reason, warnings, run, outlook=outlook_data)
     if output.pages_url():
         text = text.replace("\n僅依公開資料", f'\n[大盤預估]({output.pages_url()}#outlook)　[條件查詢]({output.pages_url()}#query)　[處置／注意]({output.pages_url()}#disp)\n僅依公開資料', 1)
+    if args.no_notify and result and trade_date != today.isoformat() and (now.hour, now.minute) >= (21, 30):
+        _mark = os.path.join("data", "final_confirm.json")
+        if _read_json(_mark, {}).get("date") != trade_date:
+            _ft = final_confirm_text(_prev_picks, result, trade_date)
+            def _sent():
+                with open(_mark, "w", encoding="utf-8") as f:
+                    json.dump({"date": trade_date}, f)
+            return finish(run, _ft, on_sent=_sent, category="report") or (1 if reason else 0)
+    if not args.no_notify and trade_date == today.isoformat():
+        _wait = notify_gate_wait_sec(datetime.now(TZ))
+        if _wait:
+            run.note(f"選股已產出，推播閘門等到 07:00（{_wait} 秒）")
+            import time as _t; _t.sleep(min(_wait, 4200))
     code = finish(run, None if args.no_notify else text, on_sent=lambda: mark_notified(trade_date), category="daytrade")
     return code or (1 if reason else 0)  # 資料不足也讓 Actions 變紅，會收到 GitHub 通知信
 
