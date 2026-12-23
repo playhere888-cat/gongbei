@@ -86,3 +86,27 @@ def test_cand_net_min_fee_not_scaled():
     assert net == 100 - 20 - 20 - 2 - 1
     net_s = paper._cand_net({"entry": 11.0, "exit": 10.0, "net": 0}, 100, short=True)
     assert net_s == 100 - 20 - 20 - 2 - 1 - round(1100 * 0.0008)
+
+
+def test_exposure_priority_overnight_first(tmp_path, monkeypatch):
+    # 優先序隔日沖先、候選最後：10 筆隔日沖佔滿 100 萬，候選被截斷（2026-12-23）
+    _paper_dirs(tmp_path, monkeypatch)
+    rows = [{"c": str(1000 + i), "n": "測", "k": "lu", "side": "long", "close": 100.0,
+             "val": 100 - i, "ro": 1.0} for i in range(10)]
+    json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
+              open("data/overnight/2026-12-22.json", "w"))
+    json.dump({"date": "2026-12-22",
+               "longs": [{"symbol": "9999", "name": "候選", "entry": 100.0, "stop": 50.0,
+                          "exit": 103.0, "result": "target", "net": 3000}],
+               "shorts": [], "gapShorts": []},
+              open("data/reviews/2026-12-22.json", "w"))
+    out = paper.build()
+    kinds = [t["kind"] for t in out["tradesByDay"]["2026-12-22"]]
+    assert kinds == ["隔日沖・強勢漲停"] * 10 and out["skippedTrades"] == 1
+    # 剛好 100% 全進：9 筆隔日沖＋候選名目 ≤10 萬時候選也進
+    rows9 = rows[:9]
+    json.dump({"date": "2026-12-22", "rows": rows9, "settled": "2026-12-23"},
+              open("data/overnight/2026-12-22.json", "w"))
+    out2 = paper.build()
+    kinds2 = [t["kind"] for t in out2["tradesByDay"]["2026-12-22"]]
+    assert "做多候選" in kinds2 and out2["skippedTrades"] == 0

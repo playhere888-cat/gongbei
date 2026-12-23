@@ -3261,11 +3261,11 @@ function paperBox() {
   });
   return h("div", {class: "card"},
     h("div", {class: "ctitle"}, "🧪 模擬交易帳戶（紙上驗證）"),
-    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・候選每筆風險 1%＋當沖＋隔日沖每筆名目 10 萬（做空減半、停損上限 -3%）・單日總曝險上限＝當日權益 100%（2026-12-23 口徑修正）・含成本與滑價 0.1%・自 2026-12-09 起"),
+    h("div", {class: "tag"}, "虛擬資金 NT$100 萬・候選每筆風險 1%＋當沖＋隔日沖每筆名目 10 萬（做空減半、停損上限 -3%）・單日總曝險上限＝當日權益 100%，優先序隔日沖先、盤中次、候選最後（2026-12-23 口徑修正）・含成本與滑價 0.1%・自 2026-12-09 起"),
     h("div", {style: "font-size:20px;font-weight:800;margin:6px 0"}, "NT$" + P.equity.toLocaleString() + " ",
       h("span", {class: cls(P.pnl)}, (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + "（" + fp(P.retPct) + "）")),
     h("div", {class: "tag"}, P.trades + " 筆・勝率 " + P.winRate + "%・最大回撤 " + P.maxDD + "%"),
-    h("p", {class: "note"}, "單日總曝險上限＝當日權益 100%，超額截斷 " + (P.skippedTrades || 0) + " 筆不計；-3% 停損封頂救回 NT$" + (P.floorSaved || 0).toLocaleString() + "（訊號績效原始口徑未封頂，兩者差異在此）。漲停買進/跌停賣出仍假設成交，績效仍偏樂觀。"),
+    h("p", {class: "note"}, "單日總曝險上限＝當日權益 100%（隔日沖先佔額度、盤中訊號次、候選最後），超額截斷 " + (P.skippedTrades || 0) + " 筆不計；-3% 停損封頂救回 NT$" + (P.floorSaved || 0).toLocaleString() + "（訊號績效原始口徑未封頂，兩者差異在此）。漲停買進/跌停賣出仍假設成交，績效仍偏樂觀。"),
     h("h4", {}, "最近交易"),
     h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")), rows),
     h("h4", {}, "備註（何時加了什麼、影響績效）"),

@@ -2,8 +2,9 @@
 用每日檢討的實際結果結算，累積權益曲線。驗證訊號用，不是真錢。
 
 口徑（2026-12-23 修正，歷史全部重算）：
-- 單日總曝險上限＝當日開始權益 100%：候選先、盤中訊號依觸發時間先到先得、隔日沖依成交值排序，
-  超額整筆截斷不計（skippedTrades 揭露）。先前無上限，單日曝險曾達權益 6.7 倍灌水。
+- 單日總曝險上限＝當日開始權益 100%：優先序隔日沖（依成交值排序）先、盤中訊號
+  （竭盡缺口＋依觸發時間先到先得）次、做多/做空候選最後，超額整筆截斷不計
+  （skippedTrades 揭露；2026-12-23 使用者定優先序，原候選先）。先前無上限曾達權益 6.7 倍灌水。
 - 成本：候選依實際股數重算手續費（0.1425%×0.6 折、低消 20 元）＋當沖稅 0.15%＋滑價來回 0.1%
   ＋做空借券費假設 0.08%；盤中訊號 ret 已扣 0.35% 再扣滑價 0.1%；隔日沖成本 0.571%
   （稅 0.3＋手續費約 0.171＋滑價 0.1），歷史列依 doc costPct 補扣差額。
@@ -152,8 +153,16 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         cap = equity * EXPOSURE_CAP_PCT / 100   # 當日開始權益 100%
         used, day_net = 0, 0
         d = reviews.get(date) or {}
-        for kind in ("longs", "shorts", "gapShorts"):
-            for t in d.get(kind) or []:
+        evs = flow_by_date.get(date, [])
+        # 曝險優先序（2026-12-23 使用者定）：隔日沖依成交值先、盤中訊號次、候選最後
+        queue = [("ev", e) for e in sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))]
+        queue += [("cand", "gapShorts", t) for t in d.get("gapShorts") or []]
+        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] != "on"], key=lambda e: e.get("t", ""))]
+        for kind in ("longs", "shorts"):
+            queue += [("cand", kind, t) for t in d.get(kind) or []]
+        for item in queue:
+            if item[0] == "cand":
+                _, kind, t = item
                 if t.get("result") in ("skip", None) or t.get("net") is None:
                     continue
                 # 固定風險 1%：股數 = 風險預算 / 停損距離，單筆名目上限權益 25%
@@ -174,26 +183,23 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                "shares": shares, "entry": t.get("entry"), "exit": t.get("exit"),
                                "whyIn": "候選觸發進場價",
                                "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場"}.get(t["result"], t["result"])})
-        evs = flow_by_date.get(date, [])
-        # 盤中先到先得（依觸發時間），隔日沖收盤才進場、依成交值排序排最後
-        ordered = sorted([e for e in evs if e["type"] != "on"], key=lambda e: e.get("t", "")) + \
-                  sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))
-        for e in ordered:
-            notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
-            if used + notional > cap:
-                skipped += 1
-                continue
-            used += notional
-            ret = e["_ret"]
-            if ret < -3.0:
-                floor_saved += round(notional * (-3.0 - ret) / 100)
-            net = round(notional * max(ret, -3.0) / 100)  # 停損上限 -3%
-            day_net += net
-            trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
-                           "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
-                           "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, -3.0), 2),
-                           "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("停損上限 -3%" if ret < -3.0 else "收盤出場"),
-                           "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
+            else:
+                e = item[1]
+                notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
+                if used + notional > cap:
+                    skipped += 1
+                    continue
+                used += notional
+                ret = e["_ret"]
+                if ret < -3.0:
+                    floor_saved += round(notional * (-3.0 - ret) / 100)
+                net = round(notional * max(ret, -3.0) / 100)  # 停損上限 -3%
+                day_net += net
+                trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
+                               "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                               "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, -3.0), 2),
+                               "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("停損上限 -3%" if ret < -3.0 else "收盤出場"),
+                               "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": date, "equity": equity, "net": day_net, "exposure": round(used), "cap": round(cap)})
     trades.sort(key=lambda t: t["date"])
@@ -218,6 +224,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
          "隔日沖成本 0.4%%→0.571%%、全系統滑價來回 0.1%%、做空借券費假設 0.08%%；歷史重算，"
          "權益由舊口徑 NT$1,530,703（+53.07%%、202 筆）變為 NT$%s（%+.2f%%、%d 筆）"
          % (skipped, format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))},
+        {"date": "2026-12-23", "text": "曝險優先序改隔日沖先、盤中訊號次、候選最後（使用者定）；歷史重算，"
+         "權益由候選先 NT$1,079,607（+7.96%%、58 筆）變為 NT$%s（%+.2f%%、%d 筆），截斷 %d 筆"
+         % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades), skipped)},
     ]
     trades_by_day = {}
     for t in trades:
