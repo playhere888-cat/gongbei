@@ -4,7 +4,7 @@
 口徑（2026-12-23 修正，歷史全部重算）：
 - 單日總曝險上限＝當日開始權益 100%：優先序隔日沖（依成交值排序）先、盤中訊號
   （竭盡缺口＋依觸發時間先到先得）次、做多/做空候選最後，超額整筆截斷不計
-  （skippedTrades 揭露；2026-12-23 使用者定優先序，原候選先）。先前無上限曾達權益 6.7 倍灌水。
+  （skippedTrades 揭露；2026-12-23 使用者定優先序，原候選先）。同檔同日只進一筆，後到截斷。先前無上限曾達權益 6.7 倍灌水。
 - 成本：候選依實際股數重算手續費（0.1425%×0.6 折、低消 20 元）＋當沖稅 0.15%＋滑價來回 0.1%
   ＋做空借券費假設 0.08%；盤中訊號 ret 已扣 0.35% 再扣滑價 0.1%；隔日沖成本 0.571%
   （稅 0.3＋手續費約 0.171＋滑價 0.1），歷史列依 doc costPct 補扣差額。
@@ -138,7 +138,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra, 2),
                  "code": x.get("c"), "name": x.get("n"), "z": x.get("close"), "_val": x.get("val") or 0,
                  "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional,
-                 "close": round(x["close"] * (1 + (ret / 100 if x.get("side") != "short" else -ret / 100)), 2) if x.get("close") else None,
+                 # 出場價顯示實際隔日開/收盤價：ret 已扣成本，反推時先加回 costPct（2026-12-23）
+                 "close": round(x["close"] * (1 + ((ret + (d.get("costPct") or 0.4)) / 100 if x.get("side") != "short" else -(ret + (d.get("costPct") or 0.4)) / 100)), 2) if x.get("close") else None,
                  "_whyIn": "收盤進場（" + on_label.get(x.get("k"), "隔日沖") + "）",
                  "_whyOut": "隔日收盤出" if on_exit.get(x.get("k")) == "rc" else "隔日開盤出"})
     reviews = {}
@@ -152,6 +153,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     for date in sorted(set(reviews) | set(flow_by_date)):
         cap = equity * EXPOSURE_CAP_PCT / 100   # 當日開始權益 100%
         used, day_net = 0, 0
+        seen = set()   # 同檔同日只進一筆（優先序高者保留，2026-12-23）
         d = reviews.get(date) or {}
         evs = flow_by_date.get(date, [])
         # 曝險優先序（2026-12-23 使用者定）：隔日沖依成交值先、盤中訊號次、候選最後
@@ -165,6 +167,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 _, kind, t = item
                 if t.get("result") in ("skip", None) or t.get("net") is None:
                     continue
+                if t["symbol"] in seen:
+                    skipped += 1
+                    continue
                 # 固定風險 1%：股數 = 風險預算 / 停損距離，單筆名目上限權益 25%
                 dist = abs(t["entry"] - t["stop"]) if t.get("stop") else t["entry"] * 0.03
                 shares = int(equity * 0.01 / dist) if dist else 0
@@ -174,6 +179,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                     skipped += 1
                     continue
                 used += notional
+                seen.add(t["symbol"])
                 net = _cand_net(t, shares, short=kind != "longs")
                 day_net += net
                 trades.append({"date": date, "code": t["symbol"], "name": t.get("name", ""),
@@ -185,11 +191,16 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場"}.get(t["result"], t["result"])})
             else:
                 e = item[1]
+                if e.get("code") and e["code"] in seen:
+                    skipped += 1
+                    continue
                 notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
                 if used + notional > cap:
                     skipped += 1
                     continue
                 used += notional
+                if e.get("code"):
+                    seen.add(e["code"])
                 ret = e["_ret"]
                 if ret < -3.0:
                     floor_saved += round(notional * (-3.0 - ret) / 100)
@@ -199,7 +210,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                                "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, -3.0), 2),
                                "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("停損上限 -3%" if ret < -3.0 else "收盤出場"),
-                               "shares": int(100_000 / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
+                               "shares": int(notional / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
         equity += day_net
         curve.append({"date": date, "equity": equity, "net": day_net, "exposure": round(used), "cap": round(cap)})
     trades.sort(key=lambda t: t["date"])

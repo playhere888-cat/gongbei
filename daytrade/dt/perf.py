@@ -12,7 +12,7 @@
   有盤中 1 分 K（data/minutes/D.json.gz，約 15 秒取樣）時另外用分 K 看實際先碰哪個，記在 order；
   兩者不一致標 minuteDiff。只標示、不改檢討結果（要不要改用分 K 結算由使用者決定）。
   分 K 是取樣價，可能漏掉瞬間高低點；同一分鐘兩個都碰到記「同一分鐘」，無法判斷。
-- 勝負：扣手續費與當沖稅後淨損益 > 0 算勝（每檔 1 張，成本設定同盤後檢討）。
+- 勝負：扣手續費、當沖稅、滑價來回 0.1%（做空另加借券費 0.08%）後淨損益 > 0 算勝（每檔 1 張，成本同盤後檢討 review.py，與 signals.json 同口徑）。
 - 假設沒濾網（whatIf）：被「開盤不符」「跳空不追」擋掉的候選，假設照樣做（開盤已過進場價就開盤進場、停損目標同距離平移）
   的結果，給週檢討評估濾網值不值得留。只做參考，不併入正式績效。
 
@@ -207,7 +207,7 @@ def build(cfg=None, out_dir="docs"):
     wi = [{**r, "netPct": r["whatIf"].get("netPct"), "net": r["whatIf"].get("net")} for r in rows if r.get("whatIf")]
     out = {"schema": "perf/1", "updated": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
            "from": have[0] if have else None, "to": have[-1] if have else None, "days": len(have),
-           "cost": {k: rc[k] for k in ("fee_rate", "fee_discount", "tax_rate", "min_fee", "shares")},
+           "cost": {k: rc[k] for k in ("fee_rate", "fee_discount", "tax_rate", "min_fee", "shares", "slippage_rate", "borrow_rate")},  # 與 review/signals 同口徑：滑價 0.1%、借券 0.08%（2026-12-23）
            "summary": {"all": stats(rows), "last20": stats([r for r in rows if r["date"] in last(20)]),
                        "last5": stats([r for r in rows if r["date"] in last(5)])},
            "gapShort": stats(gap_rows),

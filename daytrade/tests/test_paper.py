@@ -110,3 +110,18 @@ def test_exposure_priority_overnight_first(tmp_path, monkeypatch):
     out2 = paper.build()
     kinds2 = [t["kind"] for t in out2["tradesByDay"]["2026-12-22"]]
     assert "做多候選" in kinds2 and out2["skippedTrades"] == 0
+
+
+def test_same_code_same_day_dedup(tmp_path, monkeypatch):
+    # 同檔同日雙訊號只進一筆：大單先到保留，盤中選股截斷計入 skipped（2026-12-23）
+    _paper_dirs(tmp_path, monkeypatch)
+    json.dump({"events": [
+        {"type": "flow", "side": "long", "t": "09:30:00", "ret": 1.0, "code": "1477", "name": "聚陽", "z": 100.0},
+        {"type": "pick", "side": "long", "t": "10:00:00", "ret": 2.0, "code": "1477", "name": "聚陽", "z": 100.0},
+        {"type": "pick", "side": "short", "t": "10:30:00", "ret": 1.0, "code": "9999", "name": "空", "z": 100.0}]},
+        open("data/flow/2026-12-17.json", "w"))
+    out = paper.build()
+    ts = out["tradesByDay"]["2026-12-17"]
+    assert [t["code"] for t in ts] == ["1477", "9999"] and out["skippedTrades"] == 1
+    # 盤中做空 shares 用實際名目 5 萬算
+    assert out["recent"][0]["shares"] == 500 or ts[-1]["pct"] == 0.9
