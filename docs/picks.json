@@ -1,52 +1,9 @@
 {
  "tradeDate": "2026-12-24",
- "generatedAt": "2026-12-23T17:42:57+08:00",
+ "generatedAt": "2026-12-23T17:58:21+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
-  {
-   "market": "TWSE",
-   "symbol": "5388",
-   "name": "中磊",
-   "tradeDate": "2026-12-24",
-   "entryPrice": 103.0,
-   "stopPrice": 99.7,
-   "targetPrice": 106.0,
-   "riskReward": 0.91,
-   "volumeRatio": 6.78,
-   "changePct": 9.44,
-   "turnoverYi": 99.34,
-   "amp5": 4.56,
-   "sector": "通信網路",
-   "tags": [
-    "族群帶頭",
-    "外資買超",
-    "投信買超",
-    "爆量",
-    "營收成長",
-    "昨日漲停"
-   ],
-   "reason": "量6.8倍、成交99.3億、5日振幅4.6%、通信網路同族群10檔發動、外資買超、投信買超、月營收年增55%、昨日漲停（隔天常跳空，開高不追）",
-   "posMax": [
-    3200,
-    6399
-   ],
-   "atr14": 4.15,
-   "atrStop": 98.8,
-   "atrShares": 2409,
-   "atrNotionalWan": 24.8,
-   "fibPos": 1.014,
-   "fibZone": "高檔",
-   "fibDays": 21,
-   "ma20Dev": 39.1,
-   "tgtHiPct": 3.41,
-   "avgVol5": 34059467,
-   "prevClose": 102.0,
-   "openMin": 102.0,
-   "openMax": 105.0,
-   "openHi": 102.5,
-   "rank": 1
-  },
   {
    "market": "TWSE",
    "symbol": "2323",
@@ -83,7 +40,7 @@
    "openMin": 11.3,
    "openMax": 11.6,
    "openHi": 11.35,
-   "rank": 2
+   "rank": 1
   },
   {
    "market": "TWSE",
@@ -121,48 +78,10 @@
    "openMin": 64.4,
    "openMax": 66.3,
    "openHi": 65.9,
-   "rank": 3
+   "rank": 2
   }
  ],
  "shorts": [
-  {
-   "side": "short",
-   "market": "TWSE",
-   "symbol": "4968",
-   "name": "立積",
-   "tradeDate": "2026-12-24",
-   "entryPrice": 85.8,
-   "stopPrice": 87.6,
-   "targetPrice": 81.6,
-   "riskReward": 2.33,
-   "volumeRatio": 8.64,
-   "changePct": -0.9,
-   "turnoverYi": 6.94,
-   "amp5": 7.1,
-   "sector": "半導體",
-   "tags": [
-    "放量不漲",
-    "族群同弱",
-    "外資賣超",
-    "爆量"
-   ],
-   "reason": "前日大漲後放量不漲（-0.9%）、量8.6倍、成交6.9億、半導體同族群6檔轉弱、外資賣超",
-   "posMax": [
-    207,
-    414
-   ],
-   "atr14": 4.56,
-   "atrStop": 90.4,
-   "atrShares": 2190,
-   "atrNotionalWan": 18.8,
-   "fibPos": 0.724,
-   "fibZone": "高檔",
-   "fibDays": 21,
-   "ma20Dev": 18.0,
-   "tgtHiPct": -13.28,
-   "avgVol5": 2357652,
-   "rank": 1
-  },
   {
    "side": "short",
    "market": "TWSE",
@@ -198,7 +117,7 @@
    "ma20Dev": 27.17,
    "tgtHiPct": -13.26,
    "avgVol5": 3032438,
-   "rank": 2
+   "rank": 1
   },
   {
    "side": "short",
@@ -235,7 +154,7 @@
    "ma20Dev": 5.09,
    "tgtHiPct": -11.64,
    "avgVol5": 2305365,
-   "rank": 3
+   "rank": 2
   },
   {
    "side": "short",
@@ -272,7 +191,7 @@
    "ma20Dev": 8.95,
    "tgtHiPct": -12.0,
    "avgVol5": 13534692,
-   "rank": 4
+   "rank": 3
   },
   {
    "side": "short",
@@ -310,6 +229,43 @@
    "ma20Dev": -23.21,
    "tgtHiPct": -41.24,
    "avgVol5": 358505,
+   "rank": 4
+  },
+  {
+   "side": "short",
+   "market": "TWSE",
+   "symbol": "2316",
+   "name": "楠梓電",
+   "tradeDate": "2026-12-24",
+   "entryPrice": 142.0,
+   "stopPrice": 145.0,
+   "targetPrice": 135.0,
+   "riskReward": 2.33,
+   "volumeRatio": 3.35,
+   "changePct": -2.05,
+   "turnoverYi": 26.92,
+   "amp5": 8.79,
+   "sector": "電子零組件",
+   "tags": [
+    "收弱",
+    "族群同弱",
+    "外資賣超"
+   ],
+   "reason": "收跌2.1%、量3.4倍、成交26.9億、電子零組件同族群7檔轉弱、外資賣超",
+   "posMax": [
+    1172,
+    2344
+   ],
+   "atr14": 11.79,
+   "atrStop": 154.0,
+   "atrShares": 848,
+   "atrNotionalWan": 12.0,
+   "fibPos": 0.788,
+   "fibZone": "高檔",
+   "fibDays": 21,
+   "ma20Dev": 12.1,
+   "tgtHiPct": -12.34,
+   "avgVol5": 8322334,
    "rank": 5
   }
  ],
@@ -328,14 +284,6 @@
    ]
   },
   "universe": [
-   {
-    "symbol": "3596",
-    "name": "智易",
-    "market": "TWSE",
-    "prevClose": 208.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
    {
     "symbol": "6140",
     "name": "訊達",
@@ -357,14 +305,6 @@
     "name": "意藍",
     "market": "TPEX",
     "prevClose": 117.5,
-    "canShort": true,
-    "prevLimitUp": true
-   },
-   {
-    "symbol": "7765",
-    "name": "中華資安",
-    "market": "TWSE",
-    "prevClose": 675.0,
     "canShort": true,
     "prevLimitUp": true
    }
