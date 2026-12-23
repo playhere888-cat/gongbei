@@ -55,11 +55,13 @@ live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TO
 若舊一般已改名 ⚡-當沖，盤前盤後訊息實際會進 ⚡-當沖 帶【📋盤前盤後】標籤；
 要完全分開，在 📋-盤前盤後 建 webhook 存成 `DISCORD_WEBHOOK_REPORT` 並在 live/dt/selfcheck 加同名 env 行。
 
-## 頻道排序（2026-12-23 使用者定版）
-公杯會 6 頻道連續排：⭐-我的追蹤 → ⚡-當沖 → 💥-大單訊號 → 📈-反彈訊號 → 🌙-隔日沖 → 📋-盤前盤後。
-彩球是另外的專案，不跟公杯會 6 分類混在一起：不改名、不刪；同分類時排在 6 個之後，
-不同分類時不跨分類搬動（log 會註記）。
+## 頻道排序（2026-12-23 12:45 使用者截圖定版）
+📋-盤前盤後 移進 ⚡-當沖 所在分類，排 🌙-隔日沖 之後，分類內連續：
+⚡-當沖 → 💥-大單訊號 → 📈-反彈訊號 → 🌙-隔日沖 → 📋-盤前盤後。
+語音頻道「一般」刪除；「語音頻道」分類變空一併刪除（分類內還有其他頻道則保留分類）。
+彩球是另外的專案、⭐-我的追蹤 在個股追蹤通知分類：兩者不動、不混排。
 
-`discord_rename.py` 已加入排序：改名/補建後重讀頻道，log 列排序前/後，
-用 PATCH channel position 只調整同分類內順序，冪等可重跑，不發測試訊息。
-使用者一步：GitHub repo → Actions → discord-rename → Run workflow，跑完截圖確認順序。
+`discord_rename.py` 已更新：改名/補建後重讀頻道，log 列調整前/後頻道樹，
+跨分類搬 📋 用 PATCH channel parent_id＋position，刪語音用 DELETE channel，
+冪等可重跑（已搬好/已刪跳過），不發測試訊息。
+使用者一步：GitHub repo → Actions → discord-rename → Run workflow，跑完截圖確認。

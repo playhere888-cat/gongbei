@@ -6,12 +6,12 @@ Token 只從環境變數 DISCORD_BOT_TOKEN 讀（GitHub Actions secret），
   追蹤* -> ⭐-我的追蹤 / 一般 -> ⚡-當沖 / 大單 -> 💥-大單訊號
   反彈 -> 📈-反彈訊號 / 隔日沖 -> 🌙-隔日沖 / 缺 📋-盤前盤後 則新建
 
-排序（2026-12-23 使用者定版）：公杯會 6 頻道連續排
-  ⭐-我的追蹤 -> ⚡-當沖 -> 💥-大單訊號 -> 📈-反彈訊號
-  -> 🌙-隔日沖 -> 📋-盤前盤後
-彩球是另外的專案：不改名、不刪；與公杯頻道同分類時排在 6 個之後，
-不同分類時不跨分類搬動，只在 log 回報。已是目標名/順序則跳過（冪等，可重跑）。
-通知推送走 webhook，本程式不發測試訊息。
+頻道調整（2026-12-23 12:45 使用者截圖定版）：
+  📋-盤前盤後 移進 ⚡-當沖 所在分類，排 🌙-隔日沖 之後：
+  ⚡-當沖 -> 💥-大單訊號 -> 📈-反彈訊號 -> 🌙-隔日沖 -> 📋-盤前盤後 連續。
+  刪除語音頻道「一般」（type=2）；其「語音頻道」分類變空則一併刪除。
+彩球是另外的專案、⭐-我的追蹤 在個股追蹤通知分類：兩者不動。
+已搬好/已刪則跳過（冪等，可重跑）。通知推送走 webhook，本程式不發測試訊息。
 """
 import json
 import os
@@ -30,9 +30,12 @@ RENAME = [
 ]
 CREATE_IF_MISSING = "📋-盤前盤後"
 TARGETS = {t for _, t in RENAME} | {CREATE_IF_MISSING}
-ORDER = ["⭐-我的追蹤", "⚡-當沖", "💥-大單訊號",
-         "📈-反彈訊號", "🌙-隔日沖", "📋-盤前盤後"]
-AFTER_KEYWORD = "彩球"  # 另外的專案：同分類排公杯 6 頻道之後，不改名不刪
+SEQUENCE = ["⚡-當沖", "💥-大單訊號", "📈-反彈訊號",
+            "🌙-隔日沖", "📋-盤前盤後"]  # ⚡ 所在分類內的連續順序
+PROTECTED = ("⭐-我的追蹤",)  # 不動；彩球（另外專案）以關鍵字判斷不動
+PROTECTED_KEYWORD = "彩球"
+DELETE_VOICE_NAME = "一般"  # 只刪 type=2 且名為「一般」的語音頻道
+DELETE_EMPTY_CATEGORY_KEYWORD = "語音頻道"
 
 
 def call(method, path, token, body=None):
@@ -94,61 +97,102 @@ def display_order(channels):
     return [c["name"] for c in texts]
 
 
-def plan_order(channels):
-    """回傳 (moves, notes)：moves=[(channel, new_position)]。純函數供測試。
+def _is_protected(c):
+    return c["name"] in PROTECTED or PROTECTED_KEYWORD in c["name"]
 
-    只調整同分類內的 position，不跨分類搬頻道：
-    - 公杯 6 頻道同分類：排成 ORDER 連續順序，彩球同分類排其後，
-      分類內其他頻道保持相對順序排在最後。
-    - 6 頻道分散不同分類：只排含最多公杯頻道的分類，其餘在 notes 回報。
-    - 彩球不同分類：不動，notes 回報（彩球是另外的專案）。
+
+def display_tree(channels):
+    """頻道樹文字：無分類頻道先，再依分類 position 列子頻道。供 log。"""
+    def label(c):
+        icon = {0: "#", 2: "🔊"}.get(c.get("type"), f"[type{c.get('type')}]")
+        return f"{icon} {c['name']}"
+    lines = []
+    loose = sorted((c for c in channels
+                    if c.get("type") != 4 and not c.get("parent_id")),
+                   key=lambda c: (_pos(c), str(c["id"])))
+    lines += [label(c) for c in loose]
+    cats = sorted((c for c in channels if c.get("type") == 4),
+                  key=lambda c: (_pos(c), str(c["id"])))
+    for cat in cats:
+        lines.append(f"[分類] {cat['name']}")
+        kids = sorted((c for c in channels
+                       if c.get("type") != 4 and c.get("parent_id") == cat["id"]),
+                      key=lambda c: (_pos(c), str(c["id"])))
+        lines += [f"  {label(c)}" for c in kids]
+    return "\n".join(lines)
+
+
+def plan_layout(channels):
+    """回傳 (moves, deletes, notes)。純函數供測試。
+
+    moves=[(channel, new_parent_id, new_position)]：把 📋-盤前盤後 跨分類
+    移進 ⚡-當沖 所在分類，分類內排 SEQUENCE 連續順序（其餘同分類頻道
+    保持相對順序排後）。只有 📋 跨分類；💥/📈/🌙 若不在該分類只回報不搬。
+    deletes=[channel,...]：語音「一般」(type=2) 先刪，其「語音頻道」分類
+    刪後變空（或本來就空）再刪分類；分類內還有其他頻道則保留分類。
+    彩球、⭐-我的追蹤 不動（不進 moves/deletes）。已完成則全空（冪等）。
     """
     notes = []
+    # --- 刪除計畫：語音「一般」＋變空的「語音頻道」分類 ---
+    voices = [c for c in channels
+              if c.get("type") == 2 and c["name"] == DELETE_VOICE_NAME]
+    delete_ids = {c["id"] for c in voices}
+    deletes = list(voices)
+    for cat in channels:
+        if cat.get("type") != 4 or DELETE_EMPTY_CATEGORY_KEYWORD not in cat["name"]:
+            continue
+        remaining = [c for c in channels
+                     if c.get("type") != 4 and c.get("parent_id") == cat["id"]
+                     and c["id"] not in delete_ids]
+        if remaining:
+            notes.append(f"分類「{cat['name']}」內還有 {[c['name'] for c in remaining]}，"
+                         "保留分類只刪語音頻道")
+        else:
+            deletes.append(cat)
+            delete_ids.add(cat["id"])
+            notes.append(f"分類「{cat['name']}」刪語音頻道後變空，一併刪除")
+    if not voices:
+        notes.append("語音頻道「一般」不存在（已刪或本來沒有），跳過")
+
+    # --- 搬移/排序計畫：📋 進 ⚡ 分類排 SEQUENCE ---
     by_name = {}
     for c in channels:
-        if c.get("type") == 0 and c["name"] in ORDER and c["name"] not in by_name:
+        if c.get("type") == 0 and c["name"] in SEQUENCE and c["name"] not in by_name:
             by_name[c["name"]] = c
-    targets = [by_name[n] for n in ORDER if n in by_name]
-    missing = [n for n in ORDER if n not in by_name]
-    if missing:
-        notes.append(f"排序略過缺失頻道：{missing}")
-    if not targets:
-        return [], notes + ["找不到公杯 6 頻道，未排序"]
+    anchor = by_name.get(SEQUENCE[0])
+    if anchor is None:
+        return [], deletes, notes + [f"找不到 {SEQUENCE[0]}，未搬移/排序"]
+    target_parent = anchor.get("parent_id")
 
-    # 主分類 = 含最多公杯頻道的 parent_id（平手取 ⭐ 所在分類）
-    counts = {}
-    for c in targets:
-        counts[c.get("parent_id")] = counts.get(c.get("parent_id"), 0) + 1
-    star_parent = by_name[ORDER[0]].get("parent_id") if ORDER[0] in by_name else None
-    main_parent = max(counts, key=lambda p: (counts[p], p == star_parent))
-    in_main = [c for c in targets if c.get("parent_id") == main_parent]
-    outside = [c["name"] for c in targets if c.get("parent_id") != main_parent]
-    if outside:
-        notes.append(f"不同分類未跨分類搬動：{outside}（只排主分類內順序）")
+    desired = []
+    for name in SEQUENCE:
+        c = by_name.get(name)
+        if c is None:
+            notes.append(f"排序略過缺失頻道：{name}")
+        elif name == CREATE_IF_MISSING or c.get("parent_id") == target_parent:
+            desired.append(c)  # 📋 可跨分類搬入，其餘須已在分類內
+        else:
+            notes.append(f"{name} 不在 ⚡ 分類，未跨分類搬動（只搬 📋）")
 
-    siblings = [c for c in channels
-                if c.get("type") != 4 and c.get("parent_id") == main_parent]
-    after = [c for c in siblings
-             if c.get("type") == 0 and AFTER_KEYWORD in c["name"]
-             and c["name"] not in ORDER]
-    after.sort(key=lambda c: (_pos(c), str(c["id"])))
-    chosen_ids = {c["id"] for c in in_main + after}
-    rest = sorted((c for c in siblings if c["id"] not in chosen_ids),
-                  key=lambda c: (_pos(c), str(c["id"])))
-    desired = in_main + after + rest
-
-    # 彩球不在主分類：不跨分類搬，只回報
-    stray = [c["name"] for c in channels
-             if c.get("type") == 0 and AFTER_KEYWORD in c["name"]
-             and c.get("parent_id") != main_parent]
-    if stray:
-        notes.append(f"彩球在不同分類，未搬動：{stray}（另外的專案，不與公杯混排）")
-    elif after:
-        notes.append(f"彩球同分類，排在公杯 6 頻道之後：{[c['name'] for c in after]}")
-
-    moves = [(c, i) for i, c in enumerate(desired) if _pos(c) != i]
-    return moves, notes
-
+    siblings = sorted((c for c in channels
+                       if c.get("type") != 4
+                       and c.get("parent_id") == target_parent
+                       and c["id"] not in delete_ids
+                       and not _is_protected(c)),
+                      key=lambda c: (_pos(c), str(c["id"])))
+    desired_ids = {c["id"] for c in desired}
+    rest = [c for c in siblings if c["id"] not in desired_ids]
+    desired_seq = desired + rest
+    if [c["id"] for c in siblings] == [c["id"] for c in desired_seq]:
+        notes.append("📋 已在 ⚡ 分類且順序正確，不需搬移")
+        return [], deletes, notes
+    moves = [(c, target_parent, i) for i, c in enumerate(desired_seq)
+             if c.get("parent_id") != target_parent or _pos(c) != i]
+    for c, parent, pos in moves:
+        if c.get("parent_id") != target_parent:
+            notes.append(f"跨分類搬移 {c['name']} -> ⚡ 所在分類 position {pos}")
+    notes.append("彩球、⭐-我的追蹤 不動")
+    return moves, deletes, notes
 
 def main():
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -189,9 +233,12 @@ def main():
         failed += s != 200
         time.sleep(1)
     if create:
-        # 新建在其他公杯頻道同一分類，排序才連續
+        # 新建在 ⚡-當沖 所在分類（或其改名前身），排序才連續；不要建進 ⭐ 分類
+        renamed_to = {c["id"]: t for c, t in renames}
         parent = next((c.get("parent_id") for c in channels
-                       if c.get("type") == 0 and c["name"] in TARGETS), None)
+                       if c.get("type") == 0
+                       and (c["name"] == "⚡-當沖" or renamed_to.get(c["id"]) == "⚡-當沖")),
+                      None)
         body = {"name": create, "type": 0}
         if parent:
             body["parent_id"] = parent
@@ -199,25 +246,33 @@ def main():
         print(f"新建 {create}：HTTP {s}")
         failed += s not in (200, 201)
 
-    # 排序：重讀頻道（改名/新建後），log 排序前 -> PATCH position -> 排序後
+    # 調整：重讀頻道（改名/新建後），log 調整前樹 -> 搬移/刪除 -> 調整後樹
     s, chans = call("GET", f"/guilds/{guild['id']}/channels", token)
     if s != 200:
-        print(f"排序前重讀頻道失敗 HTTP {s}")
+        print(f"調整前重讀頻道失敗 HTTP {s}")
         return 1
-    print("排序前：", display_order(chans))
-    moves, notes = plan_order(chans)
+    print("調整前頻道樹:\n" + display_tree(chans))
+    moves, deletes, notes = plan_layout(chans)
     for n in notes:
-        print("排序註記：", n)
-    if not moves:
-        print("順序已正確，不需調整")
-    for c, new_pos in moves:
-        s, _ = call("PATCH", f"/channels/{c['id']}", token, {"position": new_pos})
-        print(f"排序 {c['name']}：position {_pos(c)} -> {new_pos}，HTTP {s}")
+        print("調整註記：", n)
+    if not moves and not deletes:
+        print("已是目標狀態，不需調整")
+    for c, parent, new_pos in moves:
+        body = {"parent_id": parent, "position": new_pos, "lock_permissions": False}
+        s, _ = call("PATCH", f"/channels/{c['id']}", token, body)
+        print(f"搬移/排序 {c['name']}：parent {c.get('parent_id')} -> {parent}，"
+              f"position {_pos(c)} -> {new_pos}，HTTP {s}")
+        failed += s != 200
+        time.sleep(1)
+    for c in deletes:
+        kind = "分類" if c.get("type") == 4 else "語音頻道"
+        s, _ = call("DELETE", f"/channels/{c['id']}", token)
+        print(f"刪除{kind} {c['name']}：HTTP {s}")
         failed += s != 200
         time.sleep(1)
     s, chans = call("GET", f"/guilds/{guild['id']}/channels", token)
     if s == 200:
-        print("排序後：", display_order(chans))
+        print("調整後頻道樹:\n" + display_tree(chans))
     return 1 if failed else 0
 
 
