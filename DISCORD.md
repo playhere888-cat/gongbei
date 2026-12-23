@@ -54,3 +54,12 @@ live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TO
 注意：📋-盤前盤後是補建的新頻道、本身還沒有 webhook；`DISCORD_WEBHOOK_URL` 沿用舊一般頻道的 webhook，
 若舊一般已改名 ⚡-當沖，盤前盤後訊息實際會進 ⚡-當沖 帶【📋盤前盤後】標籤；
 要完全分開，在 📋-盤前盤後 建 webhook 存成 `DISCORD_WEBHOOK_REPORT` 並在 live/dt/selfcheck 加同名 env 行。
+
+## 頻道排序（2026-12-23 使用者定版）
+公杯會 6 頻道連續排：⭐-我的追蹤 → ⚡-當沖 → 💥-大單訊號 → 📈-反彈訊號 → 🌙-隔日沖 → 📋-盤前盤後。
+彩球是另外的專案，不跟公杯會 6 分類混在一起：不改名、不刪；同分類時排在 6 個之後，
+不同分類時不跨分類搬動（log 會註記）。
+
+`discord_rename.py` 已加入排序：改名/補建後重讀頻道，log 列排序前/後，
+用 PATCH channel position 只調整同分類內順序，冪等可重跑，不發測試訊息。
+使用者一步：GitHub repo → Actions → discord-rename → Run workflow，跑完截圖確認順序。
