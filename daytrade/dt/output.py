@@ -6,6 +6,7 @@ import urllib.request
 from datetime import datetime
 
 from .debug import TZ, redact  # noqa: F401
+from . import notify_filter as nf
 from . import review
 
 DISCLAIMER = "僅依公開資料與固定規則計算，不是投資建議；進場價為「昨高上方一檔」，未使用今日試撮價。"
@@ -29,7 +30,7 @@ def write_outputs(trade_date, result, reason, warnings, out_dir="docs"):
     except (OSError, ValueError):
         pass
     picks = result["picks"] if result and not reason else []
-    shorts = (result.get("shorts") or {}).get("picks", []) if result and not reason else []
+    shorts = [x for x in ((result.get("shorts") or {}).get("picks", []) if result and not reason else []) if _ok(x, "short_candidate")]
     with open(os.path.join(out_dir, "picks.json"), "w", encoding="utf-8") as f:
         json.dump({"tradeDate": trade_date, "generatedAt": datetime.now(TZ).isoformat(timespec="seconds"), "reason": reason, "warnings": warnings, "picks": picks, "shorts": shorts,
                    "gap": (result or {}).get("gap") if not reason else None,
@@ -106,14 +107,18 @@ def _marks_line(p):
     return ("\n" + "・".join(parts)) if parts else ""
 
 
-def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outlook=None):
+def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outlook=None, filt=None):
+    filt = filt if filt is not None else nf.load_filter()
+    _bias = ((outlook or {}).get("bias") or {}).get("score")
+    def _ok(p, event):
+        return nf.allow(filt, event, {**p, "biasScore": _bias})
     L = [f"**當沖候選 {_md(trade_date)}**" + (f"（資料日 {_md(result['latest_date'])}）" if result else "")]
     ol = _outlook_line(outlook)
     if ol:
         L.append(ol)
         if (outlook.get("bias") or {}).get("score", 0) <= -30 and result and result.get("picks"):
             L.append("⚠️ 大盤偏空訊號強：做多候選開盤若跌破停損就不要進場（詳見大盤預估頁）")
-    g = (result or {}).get("gap") if not reason else None
+    g = (result or {}).get("gap") if not reason and nf.allow(filt, "gap") else None
     if g and g["rules"].get("short_enabled", True):
         r = g["rules"]
         reg = g.get("regime") or {}
@@ -133,13 +138,13 @@ def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outl
             L.append(_md(reason))
     else:
         L.append("📈 **做多候選**｜新口徑績效樣本不足（進場 11 筆），請控制部位")
-        for p in result["picks"]:
+        for p in [x for x in result["picks"] if _ok(x, "candidate_entry")]:
             L.append(f"\n**{p['rank']}. {_md(p['symbol'])} {_md(p['name'])}** {_md(p['sector'])}"
                      f"\n進 {p['entryPrice']} ／ 損 {p['stopPrice']} ／ 標 {p['targetPrice']}｜風報比 {p['riskReward']}"
                      + (f"\n開盤在 {p['openMin']:g}～{p.get('openHi', p['openMax']):g} 才做（開低不做；開到進場價以上算跳空不追）" if p.get("openMin") is not None else "")
                      + _marks_line(p)
                      + f"\n{_md(p['reason'])}" + (f"\n單筆上限約 {p['posMax'][0]:,}～{p['posMax'][1]:,} 萬" if p.get("posMax") else ""))
-    shorts = (result.get("shorts") or {}).get("picks", []) if result and not reason else []
+    shorts = [x for x in ((result.get("shorts") or {}).get("picks", []) if result and not reason else []) if _ok(x, "short_candidate")]
     if shorts:
         L.append("\n**── 做空候選（先賣後買）──**\n新口徑績效樣本不足（進場 6 筆）")
         for p in shorts:

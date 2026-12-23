@@ -6,7 +6,7 @@ import os
 import sys
 from datetime import datetime, timedelta
 
-from dt import disposal, extra, live, output, overview, screen, sources as S, store, web
+from dt import disposal, extra, live, notify_filter as nf, output, overview, screen, sources as S, store, web
 from dt.debug import Run, StepError, TZ, die
 
 
@@ -225,7 +225,7 @@ def notify_overnight(cfg, td):
         web.build_web(Run("web"), cfg)   # 網站同步顯示燈號
     except Exception as ex:  # noqa: BLE001
         run.note(f"網站重建失敗：{ex!r}"[:200])
-    text = overnight.notify_text(doc) if oc.get("notify", True) else None
+    text = overnight.notify_text(doc) if oc.get("notify", True) and nf.allow(nf.load_filter(), "overnight") else None
 
     def _mark():
         with open(mark, "w", encoding="utf-8") as f:

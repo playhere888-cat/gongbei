@@ -37,6 +37,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from http.cookiejar import CookieJar
 
+from . import notify_filter as nf
 from . import output
 from .debug import TZ, Run, die, redact
 
@@ -655,6 +656,8 @@ class Monitor:
             # 2026-12-23 降噪：big 只寫事件檔供網站顯示，不推 Discord
             self._event(now_ts, type="big", code=code, name=t["name"] or q["name"], val=round(tot), buy=round(buy), sell=round(sell),
                         lean=lean, z=z, pct=round(pct, 2))
+            if nf.allow(nf.load_filter(), "big"):
+                out.append(f"💰 {label} 大額成交 {tot/1e8:.2f} 億（{lean}{rough}）現價 {z:g}（{pct:+.1f}%）")
         # 開盤區間（ORB）：前 N 分鐘用當日高低記錄。開盤時 MIS 常回「-」（沒有成交價），
         # 只在有成交價時記錄會漏掉、區間變成一個價位，所以這裡不看 est
         if t.get("side") == "long" and q.get("h") and q.get("l") and 0 <= self._mins(now_ts) < self.lc["orb_min"]:
@@ -687,6 +690,8 @@ class Monitor:
                 for price, size, val in big:
                     self._event(now_ts, type="wall", code=code, name=t["name"] or q["name"], side=side, price=price,
                                 size=size, val=round(val), z=z, pct=round(pct, 2))
+                if nf.allow(nf.load_filter(), "wall"):
+                    out.append(f"🧱 {label} {word}大單 {lst}（合計 {tot/1e8:.2f} 億）現價 {z:g}")
         return out
 
 
@@ -1427,8 +1432,17 @@ def resolve_ex(T):
     return ex + ["tse_t00.tw", "otc_o00.tw"]   # 加權＋櫃買指數：大盤判斷＋網站即時顯示
 
 
-def dc_send(text, stats, alerts=False, key=False):
-    """key=True：重點訊號（盤中選股、大單打入）另外推到精簡頻道 DISCORD_WEBHOOK_KEY（沒設就略過）。"""
+_NFILT = None
+
+
+def dc_send(text, stats, alerts=False, key=False, event=None, meta=None):
+    """key=True：重點訊號另外推精簡頻道。event/meta 給通知篩選用：不符合不推、計 filtered，記錄照常。"""
+    global _NFILT
+    if _NFILT is None:
+        _NFILT = nf.load_filter()
+    if event and not nf.allow(_NFILT, event, meta):
+        stats["filtered"] = stats.get("filtered", 0) + 1
+        return False
     if key and os.environ.get("DISCORD_WEBHOOK_KEY"):
         try:
             output.post_discord(text, username="重點訊號", url=os.environ["DISCORD_WEBHOOK_KEY"])
@@ -1780,7 +1794,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 active = active or q["v"] > 0
                 for text in texts:
                     stats["alerts"] += 1
-                    dc_send(text, stats, alerts=("到價" in text), key=text.startswith(KEY_MARKS))
+                    dc_send(text, stats, alerts=("到價" in text), key=text.startswith(KEY_MARKS), event=nf.classify_text(text))
                     print("🔔", text)
             for text in mon.rebound(ts):
                 stats["alerts"] += 1
@@ -1799,10 +1813,10 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new, late), stats, key=True)
+                    dc_send(GapWatch.text(new, late), stats, key=True, event="gap")
                 elif gw.exhaust and gw.done and not gw.announced:
                     gw.announced = True
-                    dc_send(gw.armed_text(), stats)
+                    dc_send(gw.armed_text(), stats, event="gap")
                 elif not gw.exhaust and gw.done and not gw.picked:
                     dc_send("🎯 開盤跳空做空：今天沒有開盤漲 7%～9.5% 的股票，今天不做", stats)
             if gw.exhaust and gw.armed and not gw.closed:
@@ -1813,7 +1827,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new), stats, key=True)
+                    dc_send(GapWatch.text(new), stats, key=True, event="gap")
             if gw.picked and not gw.reminded and now_fn() >= hm("13:20", today):
                 gw.reminded = True
                 rows = []
@@ -1904,14 +1918,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["flows"] = stats.get("flows", 0) + len(flows)
                     text = ("💥 大單打入（盤中選股提示，未回測，只供參考）\n" + "\n".join(f[1] for f in flows[:lc["flow_max_lines"]])
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
-                    dc_send(text, stats, key=True)
+                    dc_send(text, stats, key=True, event="flow")
                     print("🔔", text)
                 if ons:   # 一輪合併一則、依成交值列前 8 檔（2026-12-18 使用者定案，避免洗版）
                     ons.sort(key=lambda f: -f[0])
                     stats["alerts"] += 1
                     text = ("🌙 隔日沖點位進場（收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
                             + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
-                    dc_send(text, stats, key=True)
+                    dc_send(text, stats, key=True, event="overnight")
                     print("🔔", text)
                 if stks:
                     stks.sort(key=lambda f: f[0])
@@ -1919,9 +1933,10 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["streaks"] = stats.get("streaks", 0) + len(stks)
                     text = ("🔥 大單連買／連賣訊號（未回測，只供參考）\n" + "\n".join(f[1] for f in stks[:8])
                             + (f"\n…另 {len(stks) - 8} 檔見網站" if len(stks) > 8 else ""))
-                    dc_send(text, stats)
+                    dc_send(text, stats, event="streak")
                     print("🔔", text)
-                ups = [f for f in ups if f[0] == "long"]  # 2026-12-23 降噪：盤中選股空停推，只記錄結算（事件已落檔）
+                _nf = nf.load_filter()
+                ups = [f for f in ups if nf.allow(_nf, "pick_long" if f[0] == "long" else "pick_short")]  # 篩選：預設空不推、只記錄
                 if ups:
                     ups.sort(key=lambda f: f[0])
                     stats["alerts"] += 1

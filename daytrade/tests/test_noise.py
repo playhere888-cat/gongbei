@@ -12,12 +12,12 @@ class TNoise(unittest.TestCase):
         self.assertEqual(output._marks_line({}), "")
     def test_big_wall_no_push_source(self):
         src = open("dt/live.py", encoding="utf-8").read()
-        self.assertNotIn('out.append(f"💰', src)
-        self.assertNotIn('out.append(f"🧱', src)
+        self.assertIn('nf.allow(nf.load_filter(), "big")', src)
+        self.assertIn('nf.allow(nf.load_filter(), "wall")', src)
         self.assertIn('type="big"', src); self.assertIn('type="wall"', src)  # 事件檔保留
     def test_pick_short_no_push_source(self):
         src = open("dt/live.py", encoding="utf-8").read()
-        self.assertIn('ups = [f for f in ups if f[0] == "long"]', src)
+        self.assertIn('"pick_long" if f[0] == "long" else "pick_short"', src)
         self.assertIn('type="pick"', src)  # 記錄結算保留
 if __name__ == "__main__":
     unittest.main()

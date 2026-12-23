@@ -1,0 +1,31 @@
+{
+ "events": {
+  "candidate_entry": true,
+  "candidate_stop": true,
+  "candidate_target": true,
+  "candidate_breakeven": true,
+  "short_candidate": true,
+  "gap": true,
+  "pick_long": true,
+  "pick_short": false,
+  "flow": true,
+  "streak": true,
+  "price_alert": true,
+  "overnight": true,
+  "big": false,
+  "wall": false,
+  "sig": true
+ },
+ "fibZones": [
+  "low",
+  "mid",
+  "high"
+ ],
+ "volRatioMin": 0,
+ "rrMin": 0,
+ "biasZones": [
+  "bull",
+  "neutral",
+  "bear"
+ ]
+}

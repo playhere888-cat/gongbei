@@ -2208,6 +2208,44 @@ function checkAlerts(qs) {
   });
   if (changed) { try { localStorage.setItem("dt_alert_fired", JSON.stringify(fired)); } catch (e) {} }
 }
+
+var NF_EVENTS = [["candidate_entry","候選進場"],["candidate_stop","候選停損"],["candidate_target","候選目標"],["candidate_breakeven","保本/移動停利"],["short_candidate","做空候選"],["gap","竭盡缺口"],["pick_long","盤中選股多"],["pick_short","盤中選股空"],["flow","大單打入"],["streak","連買連賣"],["price_alert","到價提醒"],["overnight","隔日沖"],["big","大額成交"],["wall","掛單牆"],["sig","策略訊號"]];
+var NF_DEF = {events:{big:false,wall:false,pick_short:false},fibZones:["low","mid","high"],volRatioMin:0,rrMin:0,biasZones:["bull","neutral","bear"]};
+function drawNotifyFilter(box) {
+  var cur = null;
+  try { cur = JSON.parse(localStorage.getItem("dt_notify_filter") || "null"); } catch (e) {}
+  if (!cur) { cur = JSON.parse(JSON.stringify(NF_DEF)); NF_EVENTS.forEach(function (e) { if (cur.events[e[0]] === undefined) cur.events[e[0]] = true; }); }
+  var wrap = h("div", {class: "card"});
+  wrap.appendChild(h("div", {class: "sh"}, h("h3", {}, "通知篩選條件")));
+  wrap.appendChild(h("p", {class: "note"}, "不符合條件不推 DC（記錄照常）。改完按「同步通知篩選」貼給大拇哥寫入，盤中監控隔日生效。"));
+  NF_EVENTS.forEach(function (e) {
+    var cb = h("input", {type: "checkbox"}); cb.checked = cur.events[e[0]] !== false;
+    cb.onchange = function () { cur.events[e[0]] = cb.checked; lsSet("dt_notify_filter", cur); };
+    wrap.appendChild(h("label", {style: "display:inline-block;margin:4px 10px 4px 0"}, cb, " " + e[1]));
+  });
+  function multi(title, key, opts) {
+    wrap.appendChild(h("p", {class: "note"}, title));
+    opts.forEach(function (o) {
+      var cb = h("input", {type: "checkbox"}); cb.checked = cur[key].indexOf(o[0]) >= 0;
+      cb.onchange = function () { cur[key] = cb.checked ? cur[key].concat(o[0]) : cur[key].filter(function (x) { return x !== o[0]; }); lsSet("dt_notify_filter", cur); };
+      wrap.appendChild(h("label", {style: "display:inline-block;margin:4px 10px 4px 0"}, cb, " " + o[1]));
+    });
+  }
+  multi("斐波位置（候選）", "fibZones", [["low","低檔"],["mid","中段"],["high","高檔"]]);
+  multi("大盤偏向（候選推播）", "biasZones", [["bull","偏多"],["neutral","中性"],["bear","偏空"]]);
+  [["volRatioMin","量比下限（0=不限）"],["rrMin","風報比下限（0=不限）"]].forEach(function (f) {
+    var inp = h("input", {type: "number", step: "0.1", min: "0", value: cur[f[0]] || 0, style: "width:80px"});
+    inp.onchange = function () { cur[f[0]] = parseFloat(inp.value) || 0; lsSet("dt_notify_filter", cur); };
+    wrap.appendChild(h("label", {style: "display:block;margin:6px 0"}, f[1] + " ", inp));
+  });
+  wrap.appendChild(h("button", {class: "lnk", onclick: function () {
+    var txt = "同步通知篩選：" + JSON.stringify(cur);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { alertBanner("已複製同步指令，貼給大拇哥即可套用 DC 篩選"); }, function () { alertBanner(txt); });
+    else alertBanner(txt);
+  }}, "同步通知篩選"));
+  box.appendChild(wrap);
+}
+
 function syncAlertsDC() {
   var arr = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; }).map(function (c) { return {code: c, kind: "levels", name: BY_CODE[c].p.name}; });
   var txt = "同步到價提醒：" + JSON.stringify({alerts: arr});
@@ -2444,6 +2482,7 @@ function renderSearch() {
     results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤"), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
     if (!w.length) results.appendChild(h("p", {class: "note"}, "在個股頁按「☆ 追蹤」加入；追蹤中的股票會依關鍵價位到價通知，取消追蹤即停止。"));
     w.forEach(function (c) { results.appendChild(stockRow(BY_CODE[c])); });
+    drawNotifyFilter(results);
     var rec = lsGet("dt_recent").filter(function (c) { return BY_CODE[c]; });
     results.appendChild(h("div", {class: "sh"}, h("h3", {}, "最近查詢"), rec.length ? h("button", {class: "lnk", onclick: function () { lsSet("dt_recent", []); draw(); }}, "清除") : null));
     if (!rec.length) results.appendChild(h("p", {class: "note"}, "還沒有查詢紀錄"));
