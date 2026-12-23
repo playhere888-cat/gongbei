@@ -60,3 +60,15 @@ live/dt/night/selfcheck 四個 workflow 已補 BIG、REBOUND、OVERNIGHT、REPOR
 冪等可重跑（已搬好/已刪跳過）。最後六分類各發一則 webhook 測試訊息，
 只發 webhook、不機器人直發（避免每頻道重複兩則，2026-12-23 使用者截圖糾正）；
 改名/排序/補建/刪語音仍用 bot token。2026-12-23 已 Run 驗證：📋 就位、語音「一般」已刪、六頻道測試全通。
+
+## 客服面板權限（2026-12-23 run #8 403 修復）
+入口三頻道（📢-公告／💌-客服專區／👩‍💼-ai客服助理）唯讀設定：
+`@everyone` overwrite 可檢視＋讀歷史、deny 傳送訊息；同時給機器人
+「大拇哥」member overwrite（type 1）allow：檢視頻道、傳送訊息、
+管理訊息、嵌入連結、讀取訊息歷史、釘選訊息（PIN_MESSAGES，
+2026-02 起與管理訊息拆分）。只設 @everyone 唯讀會把機器人一起擋住
+（頻道 overwrite 蓋過身分組基本權限），發布面板全 HTTP 403；
+`discord_rename.py` 新建與既有頻道都會補機器人 overwrite，
+合併保留其他身分組/成員設定，已正確則不 PATCH（冪等）。
+機器人身分組仍需：管理頻道（建/改頻道與 overwrite）、檢視頻道；
+私密討論串另需建立私密討論串、在討論串傳送訊息、管理討論串。

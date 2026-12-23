@@ -223,9 +223,22 @@ PANEL_CHANNELS = [  # (頻道名, 優先 type, 面板種類)；公告 type 5 需
     ("👩‍💼-ai客服助理", 0, "assistant"),
 ]
 SITE_URL = "https://playhere888-cat.github.io/gongbei/"
-# @everyone：可看＋讀歷史（1024+65536），不可發言（2048），面板頻道唯讀
-READONLY_OVERWRITE_ALLOW = str(1024 + 65536)
-READONLY_OVERWRITE_DENY = str(2048)
+# Discord 權限位元（官方 Permissions 文件）
+PERM_VIEW_CHANNEL = 1 << 10        # 檢視頻道
+PERM_SEND_MESSAGES = 1 << 11       # 傳送訊息
+PERM_MANAGE_MESSAGES = 1 << 13     # 管理訊息
+PERM_EMBED_LINKS = 1 << 14         # 嵌入連結
+PERM_READ_MESSAGE_HISTORY = 1 << 16  # 讀取訊息歷史
+PERM_PIN_MESSAGES = 1 << 51        # 釘選訊息（2026-02 起與管理訊息拆分）
+# @everyone：可看＋讀歷史，不可發言，面板頻道唯讀。
+# 注意：@everyone 的 deny 也會擋住機器人自己（頻道 overwrite 蓋過
+# 身分組基本權限），必須另外給機器人 member overwrite allow，
+# 否則發布面板 POST /messages 全 HTTP 403（2026-12-23 run #8 根源）。
+READONLY_OVERWRITE_ALLOW = str(PERM_VIEW_CHANNEL | PERM_READ_MESSAGE_HISTORY)
+READONLY_OVERWRITE_DENY = str(PERM_SEND_MESSAGES)
+BOT_PANEL_OVERWRITE_ALLOW = str(
+    PERM_VIEW_CHANNEL | PERM_SEND_MESSAGES | PERM_MANAGE_MESSAGES
+    | PERM_EMBED_LINKS | PERM_READ_MESSAGE_HISTORY | PERM_PIN_MESSAGES)
 
 
 def _btn(label, custom_id, style=1, emoji=None):
@@ -320,10 +333,46 @@ def find_panel_message(pins, bot_id, title):
     return None
 
 
-def _readonly_overwrites(guild_id):
-    return [{"id": guild_id, "type": 0,
-             "allow": READONLY_OVERWRITE_ALLOW,
-             "deny": READONLY_OVERWRITE_DENY}]
+def _panel_overwrites(guild_id, bot_id, existing=None):
+    """面板頻道 permission_overwrites：@everyone 唯讀＋機器人自己可發/釘。
+
+    existing 為頻道現有 overwrites：保留其他身分組/成員的設定，只覆寫
+    @everyone（type 0、id=guild_id）與機器人（type 1 member、id=bot_id）
+    兩筆（PATCH permission_overwrites 是整組取代，不合併會洗掉別人設定）。
+    """
+    desired = {
+        (str(guild_id), 0): {"id": guild_id, "type": 0,
+                             "allow": READONLY_OVERWRITE_ALLOW,
+                             "deny": READONLY_OVERWRITE_DENY},
+    }
+    if bot_id:
+        desired[(str(bot_id), 1)] = {"id": bot_id, "type": 1,
+                                     "allow": BOT_PANEL_OVERWRITE_ALLOW,
+                                     "deny": "0"}
+    merged = []
+    seen = set()
+    for ow in existing or []:
+        key = (str(ow.get("id")), ow.get("type"))
+        if key in desired:
+            if key not in seen:
+                merged.append(desired[key])
+                seen.add(key)
+        else:
+            merged.append({"id": ow.get("id"), "type": ow.get("type"),
+                           "allow": str(ow.get("allow", "0")),
+                           "deny": str(ow.get("deny", "0"))})
+    for key, ow in desired.items():
+        if key not in seen:
+            merged.append(ow)
+    return merged
+
+
+def _overwrites_equal(a, b):
+    def norm(items):
+        return sorted((str(o.get("id")), o.get("type"),
+                       str(o.get("allow", "0")), str(o.get("deny", "0")))
+                      for o in items or [])
+    return norm(a) == norm(b)
 
 
 def publish_panels(token, guild, channels, bot_id):
@@ -348,7 +397,8 @@ def publish_panels(token, guild, channels, bot_id):
         if chan is None or chan.get("type") not in (0, 5):
             body = {"name": name, "type": want_type, "parent_id": parent_id,
                     "position": pos,
-                    "permission_overwrites": _readonly_overwrites(guild_id)}
+                    "permission_overwrites": _panel_overwrites(guild_id,
+                                                               bot_id)}
             s, chan = call("POST", f"/guilds/{guild_id}/channels", token, body)
             if s not in (200, 201) and want_type == 5:
                 # 公告頻道需社群功能，未開退回一般文字頻道
@@ -359,12 +409,22 @@ def publish_panels(token, guild, channels, bot_id):
             if s not in (200, 201):
                 failed += 1
                 continue
-        elif chan.get("parent_id") != parent_id or _pos(chan) != pos:
-            s, _ = call("PATCH", f"/channels/{chan['id']}", token,
-                        {"parent_id": parent_id, "position": pos,
-                         "lock_permissions": False})
-            print(f"面板頻道 {name} 移入入口分類 position {pos}：HTTP {s}")
-            failed += s != 200
+        else:
+            # 既有頻道也要修 overwrite（run #8 已建三頻道只設 @everyone
+            # 唯讀、機器人被自己擋住 403）：合併保留其他設定，補機器人
+            # member allow；位置/分類不對一併修。已正確則不 PATCH（冪等）。
+            overwrites = _panel_overwrites(
+                guild_id, bot_id, chan.get("permission_overwrites"))
+            if (chan.get("parent_id") != parent_id or _pos(chan) != pos
+                    or not _overwrites_equal(
+                        overwrites, chan.get("permission_overwrites"))):
+                s, _ = call("PATCH", f"/channels/{chan['id']}", token,
+                            {"parent_id": parent_id, "position": pos,
+                             "lock_permissions": False,
+                             "permission_overwrites": overwrites})
+                print(f"面板頻道 {name} 修權限/位置（@everyone 唯讀＋"
+                      f"機器人可發/釘）：HTTP {s}")
+                failed += s != 200
 
         payload = panel_payload(kind)
         title = payload["embeds"][0]["title"]
