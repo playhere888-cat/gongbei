@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """用 Discord Bot token 代改公杯伺服器頻道名＋排序（GitHub Actions 手動觸發）。
 
-分工定版（2026-12-23 使用者「幫我分工」）：機器人「大拇哥」只做頻道管理
-（改名、排序、補建、刪語音「一般」），不發推播、不發測試訊息；
-webhook 只做六分類推播與測試，一頻道一則（本檔 send_tests 只發 webhook）。
-
 Token 只從環境變數 DISCORD_BOT_TOKEN 讀（GitHub Actions secret），
 不寫入檔案、不印出。改名清單（2026-12-23 定版）：
   追蹤* -> ⭐-我的追蹤 / 一般 -> ⚡-當沖 / 大單 -> 💥-大單訊號
@@ -18,6 +14,12 @@ Token 只從環境變數 DISCORD_BOT_TOKEN 讀（GitHub Actions secret），
 已搬好/已刪則跳過（冪等，可重跑）。最後對六分類頻道各發一則 webhook
 「測試」訊息（只發 webhook 一則，不機器人直發，避免每頻道重複兩則；
 webhook 網址不印出）。改名/排序仍用 bot token。
+
+客服面板（2026-12-23 使用者「直接幫我設計」）：入口分類
+「📌-公杯會入口」建/找 📢-公告（announcement type 5，社群未開則退回
+文字頻道）/ 💌-客服專區 / 👩‍💼-ai客服助理，發 embed 面板＋按鈕並釘選；
+已發面板以釘選訊息標題辨識、原地編輯更新，不重複洗版。按鈕互動由
+worker/gongbei-discord-panel（Cloudflare Worker）接，custom_id 前綴 gongbei:。
 """
 import json
 import os
@@ -209,6 +211,188 @@ def plan_layout(channels):
     notes.append("彩球、⭐-我的追蹤 不動")
     return moves, deletes, notes
 
+# --- 客服面板（入口分類＋公告/客服/AI助理，設計見 DISCORD.md）---
+ENTRY_CATEGORY = "📌-公杯會入口"
+PANEL_CHANNELS = [  # (頻道名, 優先 type, 面板種類)；公告 type 5 需社群功能
+    ("📢-公告", 5, "announce"),
+    ("💌-客服專區", 0, "service"),
+    ("👩‍💼-ai客服助理", 0, "assistant"),
+]
+SITE_URL = "https://playhere888-cat.github.io/gongbei/"
+# @everyone：可看＋讀歷史（1024+65536），不可發言（2048），面板頻道唯讀
+READONLY_OVERWRITE_ALLOW = str(1024 + 65536)
+READONLY_OVERWRITE_DENY = str(2048)
+
+
+def _btn(label, custom_id, style=1, emoji=None):
+    b = {"type": 2, "style": style, "label": label, "custom_id": custom_id}
+    if emoji:
+        b["emoji"] = {"name": emoji}
+    return b
+
+
+def _link_btn(label, url, emoji=None):
+    b = {"type": 2, "style": 5, "label": label, "url": url}
+    if emoji:
+        b["emoji"] = {"name": emoji}
+    return b
+
+
+def panel_payload(kind):
+    """面板訊息 payload（embed＋按鈕）。純函數供測試，custom_id 對 Worker。"""
+    if kind == "announce":
+        return {
+            "embeds": [{
+                "title": "📢 公杯會公告",
+                "description": ("系統更新、規則調整與重要通知都發在這裡。\n"
+                                "內容更新公告由管理員以 webhook／機器人發 embed，"
+                                "完整數據回網站看。"),
+                "color": 0xFEE75C,
+                "footer": {"text": "僅供學習與資訊整理，不構成投資建議、不代下單"},
+            }],
+            "components": [{"type": 1, "components": [
+                _link_btn("開啟公杯會網站", SITE_URL, "🌐"),
+                _btn("常見問題", "gongbei:faq", 2, "❓"),
+            ]}],
+        }
+    if kind == "assistant":
+        return {
+            "embeds": [{
+                "title": "👩‍💼 AI 客服助理",
+                "description": ("有問題點下方按鈕，填寫後系統會開一個只有你與"
+                                "管理員看得到的私密討論串。\n"
+                                "可以問：網站使用、Discord 通知設定、訊號名詞、"
+                                "停損與風控觀念。\n"
+                                "請勿在主頻道貼密碼、token 或付款資料。"),
+                "color": 0x5865F2,
+                "footer": {"text": "主頻道只保留入口；問題與回覆都進私密討論串"},
+            }],
+            "components": [{"type": 1, "components": [
+                _btn("我有問題", "gongbei:question", 1, "💬"),
+                _btn("常見問題", "gongbei:faq", 2, "❓"),
+                _link_btn("公杯會網站", SITE_URL, "🌐"),
+            ]}],
+        }
+    return {  # service
+        "embeds": [{
+            "title": "🛎️ 公杯會客服中心",
+            "description": ("這個頻道不留對話，需要辦事情請點下面的按鈕；"
+                            "表單/建議/檢舉會開私密討論串，管理員在裡面處理。\n"
+                            "📝客服表單—最常用。通知沒收到、資料異常、帳號問題\n"
+                            "⭐查我的追蹤／⚡今日候選／📋盤前盤後—回網站看即時數據\n"
+                            "❓常見問題—私密回覆，不洗版\n"
+                            "💡建議／🚨檢舉—開私密討論串通知管理員"),
+            "color": 0x5865F2,
+            "footer": {"text": "僅供學習與資訊整理，不構成投資建議、不代下單"},
+        }],
+        "components": [
+            {"type": 1, "components": [
+                _btn("客服表單", "gongbei:ticket", 1, "📝"),
+                _btn("查我的追蹤", "gongbei:watchlist", 2, "⭐"),
+                _btn("今日候選", "gongbei:candidates", 2, "⚡"),
+            ]},
+            {"type": 1, "components": [
+                _btn("盤前盤後", "gongbei:report", 2, "📋"),
+                _btn("常見問題 FAQ", "gongbei:faq", 2, "❓"),
+                _btn("建議", "gongbei:suggest", 3, "💡"),
+            ]},
+            {"type": 1, "components": [
+                _btn("檢舉", "gongbei:report_abuse", 4, "🚨"),
+                _link_btn("公杯會網站", SITE_URL, "🌐"),
+            ]},
+        ],
+    }
+
+
+def find_panel_message(pins, bot_id, title):
+    """從釘選清單找本機器人發的同標題面板訊息 id（冪等更新用）。"""
+    items = pins.get("items") if isinstance(pins, dict) else pins
+    for item in items or []:
+        msg = item.get("message", item) if isinstance(item, dict) else {}
+        if str(msg.get("author", {}).get("id")) != str(bot_id):
+            continue
+        if any(e.get("title") == title for e in msg.get("embeds", [])):
+            return msg.get("id")
+    return None
+
+
+def _readonly_overwrites(guild_id):
+    return [{"id": guild_id, "type": 0,
+             "allow": READONLY_OVERWRITE_ALLOW,
+             "deny": READONLY_OVERWRITE_DENY}]
+
+
+def publish_panels(token, guild, channels, bot_id):
+    """建/找入口分類與三面板頻道，發/更新釘選面板。回傳失敗數。"""
+    failed = 0
+    guild_id = guild["id"]
+    by_name = {}
+    for c in channels:
+        by_name.setdefault(c["name"], c)
+
+    category = by_name.get(ENTRY_CATEGORY)
+    if category is None or category.get("type") != 4:
+        s, category = call("POST", f"/guilds/{guild_id}/channels", token,
+                           {"name": ENTRY_CATEGORY, "type": 4, "position": 0})
+        print(f"新建入口分類 {ENTRY_CATEGORY}：HTTP {s}")
+        if s not in (200, 201):
+            return 1
+    parent_id = category["id"]
+
+    for pos, (name, want_type, kind) in enumerate(PANEL_CHANNELS):
+        chan = by_name.get(name)
+        if chan is None or chan.get("type") not in (0, 5):
+            body = {"name": name, "type": want_type, "parent_id": parent_id,
+                    "position": pos,
+                    "permission_overwrites": _readonly_overwrites(guild_id)}
+            s, chan = call("POST", f"/guilds/{guild_id}/channels", token, body)
+            if s not in (200, 201) and want_type == 5:
+                # 公告頻道需社群功能，未開退回一般文字頻道
+                print(f"新建 {name} announcement 失敗 HTTP {s}，退回文字頻道")
+                body = dict(body, type=0)
+                s, chan = call("POST", f"/guilds/{guild_id}/channels", token, body)
+            print(f"新建面板頻道 {name}：HTTP {s}")
+            if s not in (200, 201):
+                failed += 1
+                continue
+        elif chan.get("parent_id") != parent_id or _pos(chan) != pos:
+            s, _ = call("PATCH", f"/channels/{chan['id']}", token,
+                        {"parent_id": parent_id, "position": pos,
+                         "lock_permissions": False})
+            print(f"面板頻道 {name} 移入入口分類 position {pos}：HTTP {s}")
+            failed += s != 200
+
+        payload = panel_payload(kind)
+        title = payload["embeds"][0]["title"]
+        s, pins = call("GET", f"/channels/{chan['id']}/messages/pins", token)
+        if s != 200:  # 舊版 pins endpoint 後備
+            s, pins = call("GET", f"/channels/{chan['id']}/pins", token)
+        msg_id = find_panel_message(pins, bot_id, title) if s == 200 else None
+        if msg_id:
+            s, _ = call("PATCH", f"/channels/{chan['id']}/messages/{msg_id}",
+                        token, payload)
+            print(f"更新面板 {name}（原地編輯不洗版）：HTTP {s}")
+            failed += s != 200
+        else:
+            s, msg = call("POST", f"/channels/{chan['id']}/messages",
+                          token, payload)
+            print(f"發布面板 {name}：HTTP {s}")
+            if s not in (200, 201):
+                failed += 1
+                continue
+            s2, _ = call("PUT",
+                         f"/channels/{chan['id']}/messages/pins/{msg['id']}",
+                         token)
+            if s2 not in (200, 204):
+                s2, _ = call("PUT", f"/channels/{chan['id']}/pins/{msg['id']}",
+                             token)
+            print(f"釘選面板 {name}：HTTP {s2}")
+            failed += s2 not in (200, 204)
+        time.sleep(1)
+    print(f"客服面板發布完成：失敗 {failed} 項")
+    return failed
+
+
 def send_tests(channels):
     """六分類頻道各發一則 webhook 測試（只發 webhook，不機器人直發，
     避免每頻道重複兩則；正式推播已定版 webhook）。回傳失敗數，網址不印出。"""
@@ -336,6 +520,7 @@ def main():
     s, chans = call("GET", f"/guilds/{guild['id']}/channels", token)
     if s == 200:
         print("調整後頻道樹:\n" + display_tree(chans))
+        failed += publish_panels(token, guild, chans, me.get("id"))
         failed += send_tests(chans)
     return 1 if failed else 0
 

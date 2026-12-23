@@ -1,0 +1,10 @@
+name = "gongbei-discord-panel"
+main = "src/index.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+
+# Secrets 在 Cloudflare 後台填（不進 repo/聊天）：
+#   DISCORD_PUBLIC_KEY / DISCORD_BOT_TOKEN / DISCORD_APPLICATION_ID
+#   選填 DISCORD_ADMIN_ROLE_ID
+[vars]
+SITE_URL = "https://playhere888-cat.github.io/gongbei/"
