@@ -116,6 +116,13 @@ def main():
     s, chans = call("GET", f"/guilds/{guild['id']}/channels", token)
     if s == 200:
         print("改後頻道：", [c["name"] for c in chans if c.get("type") == 0])
+        # 機器人直推測試：6 分類各一則，證明免 webhook 可推送
+        for c in chans:
+            if c.get("type") == 0 and c["name"] in TARGETS:
+                s2, _ = call("POST", f"/channels/{c['id']}/messages", token,
+                             {"content": f"✅ 機器人直推測試：{c['name']} 推送正常，免 webhook。"})
+                print(f"測試推送 {c['name']}：HTTP {s2}")
+                failed += s2 not in (200, 201)
     return 1 if failed else 0
 
 
