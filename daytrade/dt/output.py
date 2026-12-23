@@ -184,6 +184,59 @@ def _chunks(text, limit=1900):
     return out or [""]
 
 
+# Discord 分類（2026-12-23 使用者定版，簡化不細分）：每則只進一個頻道，不重複推。
+# 現有 3 webhook 直接沿用：KEY=當沖、ALERTS=我的追蹤、URL=盤前盤後（一般）；
+# 大單/反彈/隔日沖新頻道建好後填對應 secret 即自動分流，未填先進沿用頻道並帶分類標籤。
+DC_CATEGORIES = {
+    "daytrade": ("⚡當沖", ("DISCORD_WEBHOOK_DAYTRADE", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "watch": ("⭐我的追蹤", ("DISCORD_WEBHOOK_WATCH", "DISCORD_WEBHOOK_ALERTS", "DISCORD_WEBHOOK_URL")),
+    "big": ("💥大單訊號", ("DISCORD_WEBHOOK_BIG", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "rebound": ("📈反彈訊號", ("DISCORD_WEBHOOK_REBOUND", "DISCORD_WEBHOOK_URL")),
+    "overnight": ("🌙隔日沖", ("DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "report": ("📋盤前盤後", ("DISCORD_WEBHOOK_REPORT", "DISCORD_WEBHOOK_URL")),
+}
+_EVENT_CATEGORY = {
+    "candidate_entry": "daytrade", "candidate_stop": "daytrade", "candidate_target": "daytrade",
+    "candidate_breakeven": "daytrade", "short_candidate": "daytrade", "gap": "daytrade",
+    "pick_long": "daytrade", "pick_short": "daytrade", "sig": "daytrade",
+    "flow": "big", "streak": "big", "big": "big", "wall": "big",
+    "price_alert": "watch", "overnight": "overnight", "rebound": "rebound",
+}
+
+
+def dc_category(category=None, event=None, text=""):
+    if category in DC_CATEGORIES:
+        return category
+    if event in _EVENT_CATEGORY:
+        return _EVENT_CATEGORY[event]
+    t = text or ""
+    if "盤中反彈訊號" in t:
+        return "rebound"
+    if "隔日沖" in t or "隔夜" in t:
+        return "overnight"
+    if "大單" in t or "大額成交" in t or "🧱" in t:
+        return "big"
+    if "到價" in t or "關鍵價位" in t:
+        return "watch"
+    if any(k in t for k in ("盤前", "即時監控啟動", "即時監控結束", "即時監控：", "訊號結果", "系統自檢", "除錯")):
+        return "report"
+    return "daytrade"
+
+
+def dc_route(category=None, event=None, text=""):
+    """回 (分類, 顯示名稱, webhook url 或 None)。url None 表示連一般頻道都沒設定。"""
+    cat = dc_category(category, event, text)
+    label, envs = DC_CATEGORIES[cat]
+    url = next((os.environ[e] for e in envs if os.environ.get(e)), None)
+    return cat, label, url
+
+
+def dc_tag(text, category=None, event=None):
+    cat, label, _url = dc_route(category, event, text)
+    tag = f"【{label}】"
+    return text if str(text).startswith(tag) else tag + " " + str(text)
+
+
 def post_discord(text, username="當沖候選", url=None):
     """POST 到 DISCORD_WEBHOOK_URL（或指定 url）；成功回 True，失敗 raise。webhook 網址本身就是密鑰，錯誤訊息要經 redact。"""
     url = url or os.environ.get("DISCORD_WEBHOOK_URL", "")
@@ -194,14 +247,15 @@ def post_discord(text, username="當沖候選", url=None):
     return True
 
 
-def send_discord(run, text):
+def send_discord(run, text, category=None):
+    cat, label, url = dc_route(category, text=text)
     with run.step("discord") as st:
-        if not os.environ.get("DISCORD_WEBHOOK_URL"):
-            st.warn("沒有設定 DISCORD_WEBHOOK_URL，略過通知",
+        if not url:
+            st.warn("沒有設定 Discord webhook，略過通知",
                     "Discord 頻道設定 → 整合 → Webhook 建一個，把網址加到 repo Settings → Secrets → Actions")
             return False
         try:
-            post_discord(text)
+            post_discord(dc_tag(text, cat), username=label, url=url)
             st.info("結果", "已送出")
             return True
         except Exception as ex:  # noqa: BLE001

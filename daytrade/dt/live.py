@@ -1309,7 +1309,7 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     return _finish_run(run)
 
 
-KEY_MARKS = ("🎯", "🛑", "✅", "🚫", "🔒", "🏁", "⏸️")   # 進場／停損／目標／今天不做：也推到精簡頻道
+KEY_MARKS = ("🎯", "🛑", "✅", "🚫", "🔒", "🏁", "⏸️")   # 進場／停損／目標／今天不做（舊精簡頻道標記，2026-12-23 起改分類路由、不重複推）
 
 
 def prev_overnight(today):
@@ -1397,7 +1397,7 @@ def _hedge_send(cfg, doc, q, mon, stats, run, t0):
         return
     mon.hedge = {"date": doc["date"], "at": t0.strftime("%H:%M"), "need": plan["need"], "side": plan["side"],
                  "lots": plan["lots"], "text": plan["text"]}
-    sent = dc_send(plan["text"], stats)
+    sent = dc_send(plan["text"], stats, category="overnight")
     run.note(f"夜盤避險提示（{'已推播' if sent else '未推播'}）：" + plan["text"].replace("\n", "｜")[:300])
 
 
@@ -1444,36 +1444,34 @@ def resolve_ex(T):
 _NFILT = None
 
 
-def dc_send(text, stats, alerts=False, key=False, event=None, meta=None):
-    """key=True：重點訊號另外推精簡頻道。event/meta 給通知篩選用：不符合不推、計 filtered，記錄照常。"""
+def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, category=None):
+    """分類路由（2026-12-23）：當沖/我的追蹤/大單訊號/反彈訊號/隔日沖/盤前盤後，每則只送一個頻道。
+    alerts/key 為舊參數相容（alerts=我的追蹤；key 不再重複推精簡頻道）。
+    event/meta 給通知篩選用：不符合不推、計 filtered，記錄照常。"""
     global _NFILT
     if _NFILT is None:
         _NFILT = nf.load_filter()
     if event and not nf.allow(_NFILT, event, meta):
         stats["filtered"] = stats.get("filtered", 0) + 1
         return False
-    if key and os.environ.get("DISCORD_WEBHOOK_KEY"):
-        try:
-            output.post_discord(text, username="重點訊號", url=os.environ["DISCORD_WEBHOOK_KEY"])
-            stats["key_sent"] = stats.get("key_sent", 0) + 1
-        except Exception as ex:  # noqa: BLE001
-            stats["dc_fail"] += 1
-            stats["last_dc_error"] = redact(repr(ex))[:200]
-    _url = os.environ.get("DISCORD_WEBHOOK_ALERTS") if alerts else None
-    if not _url and not os.environ.get("DISCORD_WEBHOOK_URL"):
+    cat, label, url = output.dc_route(category or ("watch" if alerts else None), event=event, text=text)
+    if not url:
         stats["dc_skipped"] += 1
         return False
     try:
-        output.post_discord(text, username="到價提醒" if alerts else "當沖即時監控", url=_url)
+        output.post_discord(output.dc_tag(text, cat), username=label, url=url)
         stats["sent"] += 1
+        stats.setdefault("sent_by_category", {})[cat] = stats.get("sent_by_category", {}).get(cat, 0) + 1
         return True
     except Exception as ex:  # noqa: BLE001
         stats["dc_fail"] += 1
         stats["last_dc_error"] = redact(repr(ex))[:200]
-        if _url and os.environ.get("DISCORD_WEBHOOK_URL"):
-            # 到價頻道 webhook 失效（被刪/網址錯）時改送一般頻道，不要讓到價通知直接消失
+        general = os.environ.get("DISCORD_WEBHOOK_URL")
+        if general and url != general:
+            # 分類頻道 webhook 失效（被刪/網址錯）時改送一般頻道，不要讓通知直接消失
             try:
-                output.post_discord(text + "\n⚠️ 到價頻道送失敗，改送一般頻道", username="到價提醒", url=None)
+                output.post_discord(output.dc_tag(text, cat) + f"\n⚠️ {label}頻道送失敗，改送一般頻道",
+                                    username=label, url=general)
                 stats["sent"] += 1
                 stats["alerts_fallback"] = stats.get("alerts_fallback", 0) + 1
                 return True
@@ -1481,7 +1479,6 @@ def dc_send(text, stats, alerts=False, key=False, event=None, meta=None):
                 stats["dc_fail"] += 1
                 stats["last_dc_error"] = redact(repr(ex2))[:200]
         return False
-
 
 def hm(s, base):
     h, m = map(int, s.split(":"))
@@ -1721,7 +1718,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 except Exception:  # noqa: BLE001 試撮抓不到就寫查不到
                     trial = None
                 mon.preopen = {"date": today.strftime("%Y-%m-%d"), "text": preopen_report(_mk, picks, trial)}
-                dc_send(mon.preopen["text"], stats)
+                dc_send(mon.preopen["text"], stats, category="report")
                 write_events(mon, today.strftime("%Y-%m-%d"), now_fn().timestamp())
             if now_fn() >= fut_open:
                 q = fetch_fut_quote(cfg, "day")
@@ -1803,11 +1800,11 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 active = active or q["v"] > 0
                 for text in texts:
                     stats["alerts"] += 1
-                    dc_send(text, stats, alerts=("到價" in text), key=text.startswith(KEY_MARKS), event=nf.classify_text(text))
+                    dc_send(text, stats, alerts=("到價" in text or "關鍵價位" in text), event=nf.classify_text(text))
                     print("🔔", text)
             for text in mon.rebound(ts):
                 stats["alerts"] += 1
-                dc_send(text, stats)
+                dc_send(text, stats, category="rebound", event="rebound")
                 print("🔔", text)
             quiet_polls = 0 if active else quiet_polls + 1
             if quiet_polls * lc["poll_sec"] > 900 and now_fn() > opening + timedelta(minutes=15):
@@ -1822,7 +1819,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new, late), stats, key=True, event="gap")
+                    dc_send(GapWatch.text(new, late), stats, event="gap")
                 elif gw.exhaust and gw.done and not gw.announced:
                     gw.announced = True
                     dc_send(gw.armed_text(), stats, event="gap")
@@ -1836,7 +1833,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 if new:
                     exch = resolve_ex(T)
                     stats["alerts"] += 1
-                    dc_send(GapWatch.text(new), stats, key=True, event="gap")
+                    dc_send(GapWatch.text(new), stats, event="gap")
             if gw.picked and not gw.reminded and now_fn() >= hm("13:20", today):
                 gw.reminded = True
                 rows = []
@@ -1845,19 +1842,20 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     e = p.get("entry") or p["open"]
                     r = ((z / e - 1) * 100 if p["side"] == "long" else (e / z - 1) * 100) if z else None
                     rows.append(f"{'空' if p['side'] == 'short' else '買'} {p['symbol']} {p['name']} 進 {e:g} → 現 {z if z else '—'}" + (f"（{r:+.2f}%）" if r is not None else ""))
-                dc_send("⏰ " + ("竭盡缺口" if gw.exhaust else "開盤跳空") + "做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats, key=True)
+                dc_send("⏰ " + ("竭盡缺口" if gw.exhaust else "開盤跳空") + "做空部位：13:25～13:30 收盤集合競價買回\n" + "\n".join(rows), stats, category="daytrade")
             if not ex_sent.get("on_ro") and on_prev and now_fn() >= opening + timedelta(seconds=180):   # 隔日沖：開盤後約 3 分鐘（全市場報價輪完一輪）發開盤出場
                 ex_sent["on_ro"] = True
                 text = overnight_exit_text(on_prev, mon.quotes, "ro")
                 if text:
                     stats["alerts"] += 1
-                    dc_send(text, stats, key=True)
+                    dc_send(text, stats, category="overnight")
             if not ex_sent.get("close") and now_fn() >= hm("13:20", today):   # 13:20 收盤出場提醒：當沖部位＋急跌翻紅隔日沖
                 ex_sent["close"] = True
-                for text in (daytrade_exit_text(mon), overnight_exit_text(on_prev, mon.quotes, "rc") if on_prev else None):
+                for text, _cat in ((daytrade_exit_text(mon), "daytrade"),
+                                   (overnight_exit_text(on_prev, mon.quotes, "rc") if on_prev else None, "overnight")):
                     if text:
                         stats["alerts"] += 1
-                        dc_send(text, stats, key=True)
+                        dc_send(text, stats, category=_cat)
             if stats["polls"] % 2 == 1:   # 台指期約每 30 秒抓一次（網站即時圖用）
                 mon.feed_fut(fetch_fut_quote(cfg), ts)
             if stats["polls"] % 4 == 3:   # 到價提醒清單約每分鐘同步一次（盤中新增即生效）
@@ -1927,14 +1925,14 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     stats["flows"] = stats.get("flows", 0) + len(flows)
                     text = ("💥 大單打入（盤中選股提示，未回測，只供參考）\n" + "\n".join(f[1] for f in flows[:lc["flow_max_lines"]])
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
-                    dc_send(text, stats, key=True, event="flow")
+                    dc_send(text, stats, event="flow")
                     print("🔔", text)
                 if ons:   # 一輪合併一則、依成交值列前 8 檔（2026-12-18 使用者定案，避免洗版）
                     ons.sort(key=lambda f: -f[0])
                     stats["alerts"] += 1
                     text = ("🌙 隔日沖點位進場（收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons[:8])
                             + (f"\n…另 {len(ons) - 8} 檔見網站" if len(ons) > 8 else ""))
-                    dc_send(text, stats, key=True, event="overnight")
+                    dc_send(text, stats, event="overnight")
                     print("🔔", text)
                 if stks:
                     stks.sort(key=lambda f: f[0])
@@ -1953,7 +1951,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     n = lc["pick_max_lines"]
                     text = ("📈 盤中選股訊號（剛創新高／破新低＋量比 ≥ 3＋主動買賣一面倒，未回測，只供參考）\n" + "\n".join(f[1] for f in ups[:n])
                             + (f"\n…另 {len(ups) - n} 檔見網站" if len(ups) > n else ""))
-                    dc_send(text, stats, key=True)
+                    dc_send(text, stats, category="daytrade")
                     print("🔔", text)
             write_events(mon, today.strftime("%Y-%m-%d"), ts)   # 每輪更新即時指數檔，網站輪詢讀取
         if (now_fn() - last_report).total_seconds() > lc["report_every_min"] * 60:

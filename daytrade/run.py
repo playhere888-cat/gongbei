@@ -20,9 +20,9 @@ def keep_n(cfg):
     return max(cfg.get("keep_snapshots", 15), cfg.get("web", {}).get("history_days", 130) + 5)
 
 
-def finish(run, notify_text=None, on_sent=None):
+def finish(run, notify_text=None, on_sent=None, category="report"):
     """寫除錯報告；必要時推播；有關鍵步驟失敗就以非 0 結束（讓 Actions 變紅、寄信）。"""
-    if notify_text and output.send_discord(run, notify_text) and on_sent:
+    if notify_text and output.send_discord(run, notify_text, category=category) and on_sent:
         on_sent()
     run.write()
     print(f"\n=== {run.name}: {run.summary()} ===")
@@ -230,7 +230,7 @@ def notify_overnight(cfg, td):
     def _mark():
         with open(mark, "w", encoding="utf-8") as f:
             json.dump({"date": td}, f)
-    finish(run, text, on_sent=_mark)
+    finish(run, text, on_sent=_mark, category="overnight")
 
 
 def _read_json(path, default):
@@ -348,7 +348,7 @@ def cmd_screen(cfg, args):
     text = output.notify_text(trade_date, result, reason, warnings, run, outlook=outlook_data)
     if output.pages_url():
         text = text.replace("\n僅依公開資料", f'\n[大盤預估]({output.pages_url()}#outlook)　[條件查詢]({output.pages_url()}#query)　[處置／注意]({output.pages_url()}#disp)\n僅依公開資料', 1)
-    code = finish(run, None if args.no_notify else text, on_sent=lambda: mark_notified(trade_date))
+    code = finish(run, None if args.no_notify else text, on_sent=lambda: mark_notified(trade_date), category="daytrade")
     return code or (1 if reason else 0)  # 資料不足也讓 Actions 變紅，會收到 GitHub 通知信
 
 
@@ -456,12 +456,12 @@ def cmd_diagnose(cfg, args):
             st.warn("未設定 DISCORD_WEBHOOK_ALERTS")
         else:
             try:
-                output.post_discord("🔔 到價提醒頻道測試：分流正常，之後到價通知會發到這個頻道。", username="到價提醒", url=_u)
+                output.post_discord("【⭐我的追蹤】🔔 到價提醒頻道測試：分流正常，之後到價通知會發到這個頻道。", username="⭐我的追蹤", url=_u)
                 st.info("alerts webhook", "已送出測試訊息")
             except Exception as ex:  # noqa: BLE001
                 st.warn(f"alerts webhook 失敗：{ex}"[:160])
     text = f"🔧 診斷完成 {run.summary()}\n" + "\n".join(f"{s.status}: {s.name}" for s in run.problems()[:10])
-    return finish(run, text if args.notify else None)
+    return finish(run, text if args.notify else None, category="report")
 
 
 # ---------- backfill ----------

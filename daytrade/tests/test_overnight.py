@@ -161,7 +161,7 @@ def test_notify_overnight_flow(tmp_path, monkeypatch):
     monkeypatch.setattr(overnight, "fetch_us_live", lambda cfg=None: _live(-1.0, -0.6, 24))
     monkeypatch.setattr(R.web, "build_web", lambda run, cfg: None)
     sent = []
-    monkeypatch.setattr(R.output, "send_discord", lambda run, text: sent.append(text) or True)
+    monkeypatch.setattr(R.output, "send_discord", lambda run, text, category=None: sent.append(text) or True)
     R.notify_overnight({}, "2026-12-16")
     with open(os.path.join(overnight.DIR, "2026-12-16.json"), encoding="utf-8") as f:
         doc = json.load(f)

@@ -258,7 +258,7 @@ def format_alert(slot, now, problems, actions_done):
 
 def post_discord(text, url):
     for i in range(0, len(text), 1900):
-        data = json.dumps({"content": text[i:i + 1900], "username": "系統自檢"}, ensure_ascii=False).encode("utf-8")
+        data = json.dumps({"content": text[i:i + 1900], "username": "📋盤前盤後"}, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
                                                               "User-Agent": "daytrade-selfcheck"})
         urllib.request.urlopen(req, timeout=20)
@@ -297,12 +297,12 @@ def main(argv=None):
             f.write(text.replace("\n", "  \n") + "\n")
     if not problems or a.dry_run:
         return 0
-    url = os.environ.get("DISCORD_WEBHOOK_URL", "")
+    url = os.environ.get("DISCORD_WEBHOOK_REPORT") or os.environ.get("DISCORD_WEBHOOK_URL", "")
     if not url:
         print("::error::沒有設定 DISCORD_WEBHOOK_URL，告警推不出去")
         return 1
     try:
-        post_discord(text, url)
+        post_discord("【📋盤前盤後】 " + text, url)
     except Exception as ex:  # noqa: BLE001
         print(f"::error::Discord 推播失敗：{type(ex).__name__}")   # 不印網址（webhook 網址就是密鑰）
         return 1
