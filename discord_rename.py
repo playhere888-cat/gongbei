@@ -210,34 +210,53 @@ def send_tests(channels, token):
     failed = 0
     by_name = {c["name"]: c for c in channels if c.get("type") == 0}
     for name, env in WEBHOOK_ENV.items():
-        c = by_name.get(name)
-        if c is None:
-            print(f"測試 {name}：頻道不存在，跳過")
-            failed += 1
-            continue
-        s, _ = call("POST", f"/channels/{c['id']}/messages", token,
-                    {"content": f"🧪 測試：公杯會分類推播測試（{name}）"})
-        print(f"測試 {name} 機器人直發：HTTP {s}")
-        failed += s not in (200, 201)
-        url = os.environ.get(env, "").strip()
-        if url:
-            req = urllib.request.Request(
-                url, method="POST",
-                data=json.dumps(
-                    {"content": f"🧪 測試：公杯會 webhook 推播測試（{name}）"}
-                ).encode(),
-                headers={"Content-Type": "application/json",
-                         "User-Agent": "gongbei-discord-bot (rename, 1.1)"})
-            try:
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    print(f"測試 {name} webhook（{env}）：HTTP {r.status}")
-                    failed += r.status not in (200, 204)
-            except urllib.error.HTTPError as e:
-                print(f"測試 {name} webhook（{env}）：HTTP {e.code}")
+        # 每頻道獨立容錯：單一頻道/webhook 出錯只標記該頻道失敗，
+        # 不中斷後面頻道（曾因 BIG webhook 值無效丟 ValueError 整支崩潰）。
+        try:
+            c = by_name.get(name)
+            if c is None:
+                print(f"測試 {name}：頻道不存在，跳過")
                 failed += 1
-        else:
-            print(f"測試 {name} webhook（{env}）：env 未帶入，略過")
+                continue
+            try:
+                s, _ = call("POST", f"/channels/{c['id']}/messages", token,
+                            {"content": f"🧪 測試：公杯會分類推播測試（{name}）"})
+                print(f"測試 {name} 機器人直發：HTTP {s}")
+                failed += s not in (200, 201)
+            except Exception as e:  # 連線層錯誤等，不中斷
+                print(f"測試 {name} 機器人直發：失敗（{type(e).__name__}）")
+                failed += 1
+            url = os.environ.get(env, "").strip()
+            if not url:
+                print(f"測試 {name} webhook（{env}）：env 未帶入，略過")
+            elif not url.startswith(("https://discord.com/api/webhooks/",
+                                     "https://discordapp.com/api/webhooks/")):
+                # 值無效（貼錯/截斷/非 webhook 網址）：標記失敗，不送、不崩潰、不印值
+                print(f"測試 {name} webhook（{env}）：值無效（非 Discord webhook 網址），標記失敗")
+                failed += 1
+            else:
+                try:
+                    req = urllib.request.Request(
+                        url, method="POST",
+                        data=json.dumps(
+                            {"content": f"🧪 測試：公杯會 webhook 推播測試（{name}）"}
+                        ).encode(),
+                        headers={"Content-Type": "application/json",
+                                 "User-Agent": "gongbei-discord-bot (rename, 1.1)"})
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        print(f"測試 {name} webhook（{env}）：HTTP {r.status}")
+                        failed += r.status not in (200, 204)
+                except urllib.error.HTTPError as e:
+                    print(f"測試 {name} webhook（{env}）：HTTP {e.code}")
+                    failed += 1
+                except Exception as e:  # URLError/ValueError/Timeout 等
+                    print(f"測試 {name} webhook（{env}）：失敗（{type(e).__name__}）")
+                    failed += 1
+        except Exception as e:  # 最外層保險，確保六頻道都測到
+            print(f"測試 {name}：未預期錯誤（{type(e).__name__}），標記失敗續測")
+            failed += 1
         time.sleep(1)
+    print(f"六分類測試完成：失敗 {failed} 項")
     return failed
 
 
