@@ -88,3 +88,20 @@ def test_route_labels():
     assert [output.DC_CATEGORIES[c][0] for c in
             ("daytrade", "watch", "big", "rebound", "overnight", "report")] == \
         ["⚡當沖", "⭐我的追蹤", "💥大單訊號", "📈反彈訊號", "🌙隔日沖", "📋盤前盤後"]
+
+
+def test_bot_direct_push(monkeypatch):
+    """有 bot token 時依頻道名直推，免 webhook；bot 失敗退 webhook。"""
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "tok")
+    monkeypatch.setattr(output, "_bot_channels", None)
+    calls = []
+    def fake_call(method, path, token, body=None):
+        calls.append((method, path, body))
+        if path == "/users/@me/guilds":
+            return [{"id": "g1"}]
+        if path == "/guilds/g1/channels":
+            return [{"id": "c-big", "name": "💥-大單訊號", "type": 0}]
+        return {}
+    monkeypatch.setattr(output, "_bot_call", fake_call)
+    assert output.post_discord("hi", url="https://main", category="big") is True
+    assert calls[-1] == ("POST", "/channels/c-big/messages", {"content": "hi"})

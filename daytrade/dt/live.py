@@ -1455,11 +1455,11 @@ def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, categor
         stats["filtered"] = stats.get("filtered", 0) + 1
         return False
     cat, label, url = output.dc_route(category or ("watch" if alerts else None), event=event, text=text)
-    if not url:
+    if not url and not os.environ.get("DISCORD_BOT_TOKEN"):
         stats["dc_skipped"] += 1
         return False
     try:
-        output.post_discord(output.dc_tag(text, cat), username=label, url=url)
+        output.post_discord(output.dc_tag(text, cat), username=label, url=url, category=cat)
         stats["sent"] += 1
         stats.setdefault("sent_by_category", {})[cat] = stats.get("sent_by_category", {}).get(cat, 0) + 1
         return True

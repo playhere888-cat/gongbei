@@ -237,8 +237,64 @@ def dc_tag(text, category=None, event=None):
     return text if str(text).startswith(tag) else tag + " " + str(text)
 
 
-def post_discord(text, username="當沖候選", url=None):
-    """POST 到 DISCORD_WEBHOOK_URL（或指定 url）；成功回 True，失敗 raise。webhook 網址本身就是密鑰，錯誤訊息要經 redact。"""
+# 機器人直推（2026-12-23）：有 DISCORD_BOT_TOKEN 就依頻道名直接發，免建 webhook；
+# bot 失敗才退回 webhook。頻道名與 discord_rename.py 改名清單一致。
+DC_CHANNEL_NAMES = {
+    "daytrade": "⚡-當沖", "watch": "⭐-我的追蹤", "big": "💥-大單訊號",
+    "rebound": "📈-反彈訊號", "overnight": "🌙-隔日沖", "report": "📋-盤前盤後",
+}
+_bot_channels = None
+
+
+def _bot_token():
+    t = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    return t[4:].strip() if t.lower().startswith("bot ") else t
+
+
+def _bot_call(method, path, token, body=None):
+    req = urllib.request.Request(
+        "https://discord.com/api/v10" + path, method=method,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None,
+        headers={"Authorization": f"Bot {token}", "Content-Type": "application/json",
+                 "User-Agent": "gongbei-discord-bot (push, 1.0)"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        raw = r.read()
+        return json.loads(raw) if raw else {}
+
+
+def bot_channel_id(category):
+    """依頻道名找 id（快取）；找不到回 None。"""
+    global _bot_channels
+    token = _bot_token()
+    if not token or category not in DC_CHANNEL_NAMES:
+        return None
+    if _bot_channels is None:
+        _bot_channels = {}
+        for g in _bot_call("GET", "/users/@me/guilds", token):
+            for c in _bot_call("GET", f"/guilds/{g['id']}/channels", token):
+                if c.get("type") == 0:
+                    _bot_channels.setdefault(c["name"], c["id"])
+    return _bot_channels.get(DC_CHANNEL_NAMES[category])
+
+
+def post_bot_discord(text, category):
+    token = _bot_token()
+    cid = bot_channel_id(category)
+    if not token or not cid:
+        raise RuntimeError("bot 頻道找不到或缺 token")
+    for chunk in _chunks(text):
+        _bot_call("POST", f"/channels/{cid}/messages", token, {"content": chunk})
+    return True
+
+
+def post_discord(text, username="當沖候選", url=None, category=None):
+    """有 bot token+分類先機器人直推，失敗退 webhook；成功回 True，失敗 raise。"""
+    if category and _bot_token():
+        try:
+            return post_bot_discord(text, category)
+        except Exception:
+            if not (url or os.environ.get("DISCORD_WEBHOOK_URL")):
+                raise
     url = url or os.environ.get("DISCORD_WEBHOOK_URL", "")
     for chunk in _chunks(text):
         data = json.dumps({"content": chunk, "username": username}, ensure_ascii=False).encode("utf-8")
@@ -250,12 +306,12 @@ def post_discord(text, username="當沖候選", url=None):
 def send_discord(run, text, category=None):
     cat, label, url = dc_route(category, text=text)
     with run.step("discord") as st:
-        if not url:
+        if not url and not _bot_token():
             st.warn("沒有設定 Discord webhook，略過通知",
                     "Discord 頻道設定 → 整合 → Webhook 建一個，把網址加到 repo Settings → Secrets → Actions")
             return False
         try:
-            post_discord(dc_tag(text, cat), username=label, url=url)
+            post_discord(dc_tag(text, cat), username=label, url=url, category=cat)
             st.info("結果", "已送出")
             return True
         except Exception as ex:  # noqa: BLE001
