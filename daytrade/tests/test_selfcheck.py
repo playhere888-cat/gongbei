@@ -106,3 +106,15 @@ def test_holiday_skips(monkeypatch, capsys):
     monkeypatch.setattr(S, "fetch_runs", lambda *a: (_ for _ in ()).throw(AssertionError("不該查")))
     assert S.main(["--now", "2026-12-25T08:47"]) == 0
     assert "休市" in capsys.readouterr().out
+
+
+def test_cancelled_runs_not_reported():
+    # concurrency 被新 run 取代（live dt-live 輪替）是正常，不進自檢告警；真失敗仍報
+    state = {"picks": {"tradeDate": "2026-12-21"}, "notified": {"date": "2026-12-21"}}
+    runs = {"dt.yml": [run("2026-12-21 06:44")],
+            "live.yml": [run("2026-12-21 08:30", status="in_progress", conclusion=None),
+                         run("2026-12-21 08:59", conclusion="cancelled", rid=11),
+                         run("2026-12-21 10:22", conclusion="cancelled", rid=12)],
+            "night.yml": []}
+    P, _ = S.evaluate("morning", t("2026-12-21 08:55"), CFG, state, runs)
+    assert P == []

@@ -30,7 +30,7 @@ def write_outputs(trade_date, result, reason, warnings, out_dir="docs"):
     except (OSError, ValueError):
         pass
     picks = result["picks"] if result and not reason else []
-    shorts = [x for x in ((result.get("shorts") or {}).get("picks", []) if result and not reason else []) if _ok(x, "short_candidate")]
+    shorts = list((result.get("shorts") or {}).get("picks", [])) if result and not reason else []  # 網站/picks.json 不套通知篩選（篩選只管推播，見 notify_text）
     with open(os.path.join(out_dir, "picks.json"), "w", encoding="utf-8") as f:
         json.dump({"tradeDate": trade_date, "generatedAt": datetime.now(TZ).isoformat(timespec="seconds"), "reason": reason, "warnings": warnings, "picks": picks, "shorts": shorts,
                    "gap": (result or {}).get("gap") if not reason else None,

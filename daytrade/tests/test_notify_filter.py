@@ -3,6 +3,7 @@ import tempfile
 import unittest
 
 from dt import notify_filter as nf
+from dt import output
 
 
 class TNotifyFilter(unittest.TestCase):
@@ -46,3 +47,18 @@ class TNotifyFilter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TWriteOutputsShorts(unittest.TestCase):
+    def test_write_outputs_with_shorts(self):
+        # 2026-12-23 回歸：write_outputs 誤用 notify_text 內的 _ok，做空候選非空時 NameError 讓盤後更新失敗
+        import json as _json
+        pick = {"rank": 1, "symbol": "2330", "name": "台積電", "market": "TWSE", "sector": "半導體",
+                "volumeRatio": 2.0, "entryPrice": 100, "stopPrice": 95, "targetPrice": 110,
+                "riskReward": 2.0, "reason": "測試"}
+        result = {"latest_date": "2026-12-23", "picks": [], "shorts": {"picks": [pick]}, "gap": None}
+        with tempfile.TemporaryDirectory() as d:
+            output.write_outputs("2026-12-24", result, None, [], out_dir=d)
+            doc = _json.load(open(os.path.join(d, "picks.json"), encoding="utf-8"))
+        self.assertEqual(doc["tradeDate"], "2026-12-24")
+        self.assertEqual([x["symbol"] for x in doc["shorts"]], ["2330"])

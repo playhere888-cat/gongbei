@@ -1979,8 +1979,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                for k, v in ev.items() if v["n"])
                 run.note(f"{lab}訊號到收盤（扣成本約 {lc['flow_cost_pct']}%）：{msg}")
                 dc_send(f"📊 今日{lab}訊號結果（訊號價→收盤，扣成本約 {lc['flow_cost_pct']}%）：{msg}", stats)
-        if any(ev[k]["n"] for ev in (fe, pe, se, oe) for k in ("long", "short")):
-            save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe)
+        save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe)  # 無訊號日也存零筆結算，自檢才分得清「無訊號」與「沒結算」
     except Exception as ex:  # noqa: BLE001
         run.note(f"大單訊號結算失敗：{ex!r}"[:200])
     if mon.pstat:

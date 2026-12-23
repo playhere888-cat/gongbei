@@ -9,7 +9,7 @@
       指數是否到收盤、13:40 暫定快照、大單打入收盤結算（data/flow/今天.json）。
 晚上：16:40／17:10 盤後更新是否成功、快照是否今天且為正式版、是否已選好下一交易日候選、夜盤監控是否啟動、
       日盤資料是否還在（live_events quotes 不為空）。
-每次：上一個檢查時段以來 dt／live／night 失敗或被取消的 run。
+每次：上一個檢查時段以來 dt／live／night 失敗的 run（cancelled 是 concurrency 取代，不報）。
 """
 import argparse
 import gzip
@@ -242,9 +242,9 @@ def evaluate(slot, now, cfg, state, runs):
     start = window_start(slot, today, cfg)
     for wf, rs in runs.items():
         for r in _since(rs, start):
-            if r["status"] == "completed" and r["conclusion"] in ("failure", "cancelled", "timed_out", "startup_failure"):
-                word = "被取消" if r["conclusion"] == "cancelled" else "失敗"
-                P.append(("❌", f"{WORKFLOWS.get(wf, wf)} {_hm(r)} 的 run {word}：{r['url']}"))
+            # cancelled 多為 concurrency 被新 run 取代（live dt-live 正常輪替），不報；只報真失敗
+            if r["status"] == "completed" and r["conclusion"] in ("failure", "timed_out", "startup_failure"):
+                P.append(("❌", f"{WORKFLOWS.get(wf, wf)} {_hm(r)} 的 run 失敗：{r['url']}"))
     return P, A
 
 
