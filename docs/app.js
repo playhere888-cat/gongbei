@@ -2532,9 +2532,10 @@ function renderPicks() {
               x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null,
               x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
               (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag", style: "white-space:normal", title: "時光機模擬一萬次"}, "⌛ 模擬：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
-              x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null)),
+              x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null,
+              x.fibZone ? h("div", {class: "tag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null)),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
-          h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {}, f2(x.riskReward)), h("td", {}, f2(x.volumeRatio))));
+          h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {class: x.riskReward != null && x.riskReward < 1.2 ? "warn" : ""}, f2(x.riskReward) + (x.riskReward != null && x.riskReward < 1.2 ? "⚠️" : "")), h("td", {}, f2(x.volumeRatio))));
       });
       return h("div", {class: "wrap"}, t);
     };
@@ -2549,7 +2550,8 @@ function renderPicks() {
       h("div", {class: "row1"}, h("b", {}, x.rank + ". " + x.symbol + " " + x.name, dispBadge(BY_CODE[x.symbol] && BY_CODE[x.symbol].m)), h("span", {class: "tag"}, (x.sector || "") + " " + mktName(x.market)), lqSpan(x.symbol)),
       h("div", {class: "nums"},
         h("span", {}, (side === "short" ? "空進 " : "進場 "), h("b", {class: "en"}, f2(x.entryPrice))), h("span", {}, "停損 ", h("b", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice))),
-        h("span", {}, "目標 ", h("b", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice))), h("span", {}, "風報比 ", h("b", {}, f2(x.riskReward)))),
+        h("span", {}, "目標 ", h("b", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice))), h("span", {}, "風報比 ", h("b", {class: x.riskReward != null && x.riskReward < 1.2 ? "warn" : ""}, f2(x.riskReward) + (x.riskReward != null && x.riskReward < 1.2 ? " ⚠️<1.2" : "")))),
+      x.fibZone ? h("div", {class: "sub"}, "🧭 斐波" + x.fibZone + "（位置 " + f2(x.fibPos) + "）・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距60日高 " + fp(x.tgtHiPct) : "") + "・量比 " + f2(x.volumeRatio) + "（標記觀察，不計分）") : null,
       h("div", {class: "sub"}, x.reason),
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
@@ -2701,7 +2703,7 @@ function sigBox(open) {
 
 
 // ---------- 選股績效（做多候選逐筆觸價與累積勝率、盈虧比；資料 data/perf.json） ----------
-var PF_RES = {target: "✅ 停利", stop: "🛑 停損", close: "⏹ 收盤出", miss: "⏭ 未觸發", gap: "⤴ 跳空不追", openskip: "🚫 開盤不符", nodata: "— 無資料"};
+var PF_RES = {target: "✅ 停利", stop: "🛑 停損", breakeven: "🔒 保本出", trail: "🎯 移動停損", close: "⏹ 收盤出", miss: "⏭ 未觸發", gap: "⤴ 跳空不追", openskip: "🚫 開盤不符", nodata: "— 無資料"};
 function pfNum(x) { return x == null ? "—" : String(+(+x).toFixed(2)); }
 function pfPct(n, d) { return d ? Math.round(n / d * 100) + "%" : "—"; }
 function pfCurve(daily) {
@@ -2767,7 +2769,7 @@ function perfBox() {
   box.appendChild(h("div", {class: "rvsum"}, [["進場價", T.entry], ["目標價", T.target], ["停損價", T.stop]].map(function (x) {
     return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {style: "font-size:18px"}, pfPct(x[1], T.n)), h("div", {class: "tag"}, x[1] + " 檔"));
   })));
-  box.appendChild(h("p", {class: "small"}, "照計畫操作的結果：" + ["target", "stop", "close", "miss", "gap", "openskip", "nodata"].filter(function (k) { return R[k]; })
+  box.appendChild(h("p", {class: "small"}, "照計畫操作的結果：" + ["target", "stop", "breakeven", "trail", "close", "miss", "gap", "openskip", "nodata"].filter(function (k) { return R[k]; })
     .map(function (k) { return PF_RES[k] + " " + R[k]; }).join("・")));
   var cv = pfCurve(P.daily); if (cv) box.appendChild(cv);
   var dt = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "進場/候選"), h("th", {}, "勝"), h("th", {}, "當日"), h("th", {}, "累積")),
@@ -2796,6 +2798,13 @@ function perfBox() {
   box.appendChild(h("div", {class: "wrap"}, pt));
   if (!state.pfAll && P.picks.length > lim) box.appendChild(h("button", {class: "chip btn", onclick: function () { state.pfAll = true; render(); }}, "顯示全部 " + P.picks.length + " 筆"));
   box.appendChild(h("p", {class: "note"}, "「進✓ 標✓ 損✗」是當天最高／最低有沒有碰到進場價、目標價、停損價（不管先後、也不管有沒有進場）；「高／低」是當天最高、最低離進場價幾 %。"));
+  if (P.exitCompare && P.exitCompare.old && P.exitCompare.old.trades) box.appendChild(h("p", {class: "small"},
+    "🔀 離場雙軌：新（保本70%＋達標移動）平均 " + fp(P.exitCompare.new.avg) + "・PF " + f2(P.exitCompare.new.pf) +
+    "；舊（固定停利）平均 " + fp(P.exitCompare.old.avg) + "・PF " + f2(P.exitCompare.old.pf) + "（" + P.exitCompare.old.trades + " 筆，20 筆後比較）"));
+  box.appendChild(pfGroupTable("依斐波位置（標記觀察）", P.byFib, "進場價在60日高低區間位置：低<0.382／中0.382~0.618／高>0.618。只觀察不計分。"));
+  box.appendChild(pfGroupTable("依MA20乖離（標記觀察）", P.byMaDev));
+  box.appendChild(pfGroupTable("依量比（標記觀察）", P.byVol));
+  box.appendChild(pfGroupTable("依風報比（標記觀察）", P.byRr, "rr<1.2 先警示不擋進場，累積證據再決定是否設下限。"));
   box.appendChild(pfGroupTable("依排名", P.byRank));
   box.appendChild(pfGroupTable("依標籤（一檔可能有多個標籤）", P.byTag));
   box.appendChild(pfGroupTable("上市／上櫃", P.byMarket));
@@ -2804,7 +2813,7 @@ function perfBox() {
   if (G && G.trades) box.appendChild(h("p", {class: "small"}, "🎯 竭盡缺口做空（另計）：" + G.trades + " 筆、勝率 " + G.winRate + "%、平均 " + fp(G.avg) + "、盈虧比 " + f2(G.payoff)));
   var M = P.minute || {};
   box.appendChild(h("p", {class: "note"},
-    "判斷規則：開盤不在開盤區間不做；開盤已到進場價視為跳空不追；盤中碰到進場價才進場，之後先碰停損停損、先碰目標停利，都沒碰到收盤出場。" +
+    "判斷規則：開盤不在開盤區間不做；開盤已到進場價視為跳空不追；盤中碰到進場價才進場，之後先碰停損停損；漲幅達目標距離70%停損移進場價（保本），達標後移動停損（自最高點回落目標距離50%出場），都沒碰到收盤出場（2026-12-23 起，舊口徑雙軌對照）。" +
     "同一天停損、目標都碰到（標＊）時，先後用日 K 推估：開盤靠近低點視為先低後高，反之先高後低。" +
     "有盤中 1 分 K 時另外核對實際先碰哪個" + (M.checked ? "（已核對 " + M.checked + " 筆，不一致 " + (M.diff || 0) + " 筆，標 ⚠️）" : "") + "，只標示、不改結果。" +
     "勝負以扣成本後淨損益判斷。盈虧比＝平均賺 ÷ 平均賠；獲利因子＝總賺 ÷ 總賠。僅供檢討，不代表實際成交。"));
@@ -2812,7 +2821,7 @@ function perfBox() {
 }
 
 // ---------- 盤後檢討 ----------
-var RV_LABEL = {target: ["✅", "停利"], stop: ["🛑", "停損"], both: ["🛑", "停損*"], close: ["⏹", "收盤出場"],
+var RV_LABEL = {target: ["✅", "停利"], stop: ["🛑", "停損"], both: ["🛑", "停損*"], breakeven: ["🔒", "保本出場"], trail: ["🎯", "移動停損"], close: ["⏹", "收盤出場"],
                 miss: ["⏭", "未觸發"], gap: ["⤴", "跳空未追"], openskip: ["🚫", "開盤不符"], nodata: ["—", "無資料"]};
 function money(v) { return (v > 0 ? "+" : "") + Math.round(v).toLocaleString(); }
 function rvCls(v) { return v > 0 ? "up" : v < 0 ? "down" : ""; }

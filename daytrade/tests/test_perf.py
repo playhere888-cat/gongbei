@@ -67,7 +67,7 @@ def test_build(tmp_path, monkeypatch):
     assert out["days"] == 1 and out["pending"] == ["2026-12-22"]
     by = {r["code"]: r for r in out["picks"]}
     a = by["1111"]
-    assert a["result"] == "target" and a["amb"] and a["touch"] == {"entry": True, "stop": True, "target": True}
+    assert a["result"] == "trail" and a["oldResult"] == "target" and a["amb"] and a["touch"] == {"entry": True, "stop": True, "target": True}
     assert a["order"]["first"] == "stop" and a["minuteDiff"] and a["mfe"] == 5.0 and a["mae"] == -3.0
     b = by["2222"]
     assert b["result"] == "openskip" and "netPct" not in b and b["whatIf"]["result"] in ("target", "close")

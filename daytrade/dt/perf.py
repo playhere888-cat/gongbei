@@ -7,7 +7,10 @@
 每筆的判斷（做多候選）：
 - 觸價：當天最高 ≥ 進場價＝碰到進場；最低 ≤ 停損＝碰到停損；最高 ≥ 目標＝碰到目標（只看當天有沒有碰到，不管先後、也不管有沒有進場）。
 - 結果：照盤後檢討——開盤不在開盤區間＝不做（openskip）；開盤已 ≥ 進場價＝跳空不追（gap）；盤中碰到進場價才進場，
-  進場後先碰停損就停損、先碰目標就停利，都沒碰到收盤出場（close）；沒碰到進場價＝未觸發（miss）。
+  進場後先碰停損就停損；漲幅達目標距離 70% 保本（breakeven）、達標後移動停損（trail，2026-12-23 起）；
+  都沒碰到收盤出場（close）；沒碰到進場價＝未觸發（miss）。舊口徑（固定停利）另列 exitCompare 雙軌對照。
+- 標記觀察（2026-12-23）：斐波位置/MA20 乖離/目標距前高/量比/rr 分組累積（byFib/byMaDev/byVol/byRr），
+  只顯示不計分；觸發量能 trigVolRatio＝進場觸發分鐘累計量 ÷（近5日均量×已過交易時間比例），1 分 K 取樣估計。
 - 同一天停損、目標都碰到時誰先：盤後檢討用日 K 推估（開盤靠近低點＝先低後高，反之先高後低）。
   有盤中 1 分 K（data/minutes/D.json.gz，約 15 秒取樣）時另外用分 K 看實際先碰哪個，記在 order；
   兩者不一致標 minuteDiff。只標示、不改檢討結果（要不要改用分 K 結算由使用者決定）。
@@ -31,13 +34,14 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from . import review
+from . import review, store
+from .marks import cand_marks, fib_zone
 
 TZ = timezone(timedelta(hours=8))
 PICK_DIR = review.PICK_DIR
 REVIEW_DIR = review.REVIEW_DIR
 MIN_DIR = os.path.join("data", "minutes")
-TRADED = ("target", "stop", "close")
+TRADED = ("target", "stop", "close", "breakeven", "trail")
 
 
 def _load(path):
@@ -117,7 +121,23 @@ def _whatif(p, r, rc):
             **({"entry": s["entry"], "exit": s.get("exit")} if s.get("exit") is not None else {})}
 
 
-def _row(d, p, r, bars, rc):
+def _trig_vol(bars, entry, avg_vol5):
+    """觸發量能落檔：第一根碰到進場價的 1 分 K，累計量 vs 近5日均量（按已過交易時間 09:00~13:30 比例調整）。
+    bars 取樣可能稀疏，屬估計；無 bars/均量回 None。"""
+    if not bars or not entry or not avg_vol5:
+        return None
+    for b in bars:
+        if not b or str(b[0]) < "0900" or len(b) < 6:
+            continue
+        if isinstance(b[2], (int, float)) and b[2] >= entry and isinstance(b[5], (int, float)):
+            hh, mm = int(str(b[0])[:2]), int(str(b[0])[2:4])
+            frac = max((hh * 60 + mm - 540) / 270, 1 / 270)
+            return {"trigTime": str(b[0]), "trigCumVol": b[5],
+                    "trigVolRatio": round(b[5] * 1000 / (avg_vol5 * frac), 2)}   # 分K累計量單位張，快照均量單位股
+    return None
+
+
+def _row(d, p, r, bars, rc, hist=None):
     en0, sp0, tp0 = p["entryPrice"], p["stopPrice"], p["targetPrice"]
     o, hi, lo, c = r.get("open"), r.get("high"), r.get("low"), r.get("close")
     ok = all(isinstance(x, (int, float)) and x > 0 for x in (o, hi, lo, c))
@@ -130,15 +150,27 @@ def _row(d, p, r, bars, rc):
         row["mfe"] = round((hi / en0 - 1) * 100, 2)     # 當天最高離進場價 %
         row["mae"] = round((lo / en0 - 1) * 100, 2)     # 當天最低離進場價 %
         row["closePct"] = round((c / en0 - 1) * 100, 2)
+    mk = {k: p[k] for k in ("fibPos", "fibZone", "ma20Dev", "tgtHiPct", "avgVol5") if p.get(k) is not None}
+    if not mk and hist:
+        mk = cand_marks(hist, en0, tp0)
+    if mk:
+        row.update(mk)
+    row["volRatio"] = p.get("volumeRatio")
     if r.get("result") in TRADED:
         row.update(exitPrice=r.get("exit"), netPct=r.get("netPct"), pct=r.get("pct"), net=r.get("net"), amb=bool(r.get("amb")))
+        if r.get("oldNetPct") is not None:
+            row.update(oldResult=r.get("oldResult"), oldNetPct=r.get("oldNetPct"), oldNet=r.get("oldNet"))
+        tv = _trig_vol(bars, r.get("entry") or en0, (mk or {}).get("avgVol5"))
+        if tv:
+            row.update(tv)
         if r.get("gapEntry"):
             row.update(gapEntry=True, tradeEntry=r.get("entry"), tradeStop=r.get("stop"), tradeTarget=r.get("target"))
         mo = minute_order(bars, r.get("entry"), r.get("stop"), r.get("target"), from_open=bool(r.get("gapEntry"))) if bars else None
         if mo:
             row["order"] = {"by": "1分K", **mo}
             fr = mo.get("first")
-            if fr in ("stop", "target") and r["result"] in ("stop", "target") and fr != r["result"]:
+            if (fr == "stop" and r["result"] in ("target", "trail", "breakeven", "close")) or \
+               (fr == "target" and r["result"] == "stop"):   # 分K先碰停損但日K結算獲利出場＝不一致
                 row["minuteDiff"] = True
         elif r.get("amb"):
             row["order"] = {"by": "日K推估", "first": r["result"]}
@@ -153,6 +185,19 @@ def collect(cfg=None, days=None):
     days = days or rc["keep_days"]
     pick_days = sorted(f[:-5] for f in (os.listdir(PICK_DIR) if os.path.isdir(PICK_DIR) else []) if f.endswith(".json"))
     rows, gap_rows, pending, have = [], [], [], []
+    snap_dates = store.dates()
+    snap_cache = {}
+
+    def hist_for(d, code):
+        prev = [x for x in snap_dates if x < d][-60:]
+        out = []
+        for x in prev:
+            if x not in snap_cache:
+                snap_cache[x] = store.load(x) or {}
+            q = (snap_cache[x].get("quotes") or {}).get(code)
+            if q:
+                out.append(q)
+        return out
     for d in pick_days[-days:]:
         doc = _load(os.path.join(PICK_DIR, d + ".json")) or {}
         rv = _load(os.path.join(REVIEW_DIR, d + ".json"))
@@ -166,7 +211,7 @@ def collect(cfg=None, days=None):
         for p in doc.get("picks") or []:
             r = by_sym.get(p["symbol"])
             if r:
-                rows.append(_row(d, p, r, bars.get(p["symbol"]), rc))
+                rows.append(_row(d, p, r, bars.get(p["symbol"]), rc, hist_for(d, p["symbol"])))
         if rv.get("gapMode") == "exhaust":
             for x in rv.get("gapShorts") or []:
                 gap_rows.append({"date": d, "code": x["symbol"], "name": x.get("name", ""), "result": x.get("result"),
@@ -218,6 +263,22 @@ def build(cfg=None, out_dir="docs"):
            "byRank": _groups(rows, _rank_label, ["第 1 名", "第 2～3 名", "第 4 名以後", "無排名"]),
            "byTag": _groups(rows, lambda r: r["tags"] or ["無標籤"]),
            "byMarket": _groups(rows, lambda r: [{"TWSE": "上市", "TPEX": "上櫃"}.get((r.get("mkt") or "").upper(), "其他")]),
+           "byFib": _groups(rows, lambda r: ["斐波" + r["fibZone"]] if r.get("fibZone") else [],
+                            ["斐波低檔", "斐波中段", "斐波高檔"]),
+           "byMaDev": _groups(rows, lambda r: ["乖離<5%"] if r.get("ma20Dev") is not None and r["ma20Dev"] < 5 else
+                              ["乖離5~15%"] if r.get("ma20Dev") is not None and r["ma20Dev"] <= 15 else
+                              ["乖離>15%"] if r.get("ma20Dev") is not None else [],
+                              ["乖離<5%", "乖離5~15%", "乖離>15%"]),
+           "byVol": _groups(rows, lambda r: ["量比>2.5"] if (r.get("volRatio") or 0) > 2.5 else
+                            ["量比1.5~2.5"] if (r.get("volRatio") or 0) >= 1.5 else
+                            ["量比<1.5"] if r.get("volRatio") is not None else [],
+                            ["量比>2.5", "量比1.5~2.5", "量比<1.5"]),
+           "byRr": _groups(rows, lambda r: ["rr<1.2⚠️"] if r.get("rr") is not None and r["rr"] < 1.2 else
+                           ["rr≥1.2"] if r.get("rr") is not None else [], ["rr<1.2⚠️", "rr≥1.2"]),
+           "exitCompare": {"new": stats(rows),
+                           "old": stats([{**r, "netPct": r.get("oldNetPct"), "net": r.get("oldNet")}
+                                         for r in rows if r.get("oldNetPct") is not None]),
+                           "note": "新＝保本70%＋達標移動停損（2026-12-23 起，歷史重算）；舊＝固定停利/停損。20 筆進場後週檢討比較。"},
            "whatIf": _groups(wi, lambda r: [{"openskip": "開盤不符（濾網擋掉）", "gap": "跳空開高（不追）"}[r["result"]]]),
            "daily": daily, "curve": curve, "pending": pending,
            "picks": sorted(rows, key=lambda r: (r["date"], -(r.get("rank") or 99)), reverse=True)}

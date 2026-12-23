@@ -2,6 +2,8 @@
 import math
 from collections import Counter
 
+from .marks import cand_marks
+
 CHECK_ORDER = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可現股當沖", "昨日未跌停", "昨日收強", "昨日收在高檔",
                "三條價格可計算", "進場離漲停夠遠", "風報比", "停損距離"]
 LIMIT_GAP = 0.02   # 進場價至少離隔天漲停（做空：跌停）2%，避免貼著漲跌停追價
@@ -279,7 +281,8 @@ def run_screen_short(cfg, snaps, excl, sectors, trade_date, ext=None):
                       "turnoverYi": round(m["value"] / 1e8, 2), "amp5": round(m["amp5"], 2),
                       "sector": sec, "tags": tags, "reason": reason,
                       "posMax": pos_cap(q, [s["quotes"][code] for s in snaps[-(c["avg_days"] + 1):-1] if code in s["quotes"]]),
-                      **atr_plan(m["entry"], atr14([s["quotes"][code] for s in snaps if code in s["quotes"]]), "short")})
+                      **atr_plan(m["entry"], atr14([s["quotes"][code] for s in snaps if code in s["quotes"]]), "short"),
+                      **cand_marks([s["quotes"][code] for s in snaps if code in s["quotes"]], m["entry"], m["target"])})
     picks.sort(key=lambda x: -x["score"])
     picks = picks[:sc["max_picks"]]
     for n, pk in enumerate(picks, 1):
@@ -347,6 +350,7 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
                       "sector": sec, "tags": tags, "reason": reason,
                       "posMax": pos_cap(q, [s["quotes"][code] for s in hist_snaps if code in s["quotes"]]),
                       **atr_plan(m["entry"], atr14([s["quotes"][code] for s in snaps if code in s["quotes"]]), "long"),
+                      **cand_marks([s["quotes"][code] for s in snaps if code in s["quotes"]], m["entry"], m["target"]),
                       **open_range(q["close"], cfg)})
         if "openMax" in picks[-1]:   # 開盤 ≥ 進場價屬跳空不追，所以實際能做的開盤上限是進場價下一檔
             picks[-1]["openHi"] = min(picks[-1]["openMax"], round(m["entry"] - tick(m["entry"] * 0.9999), 2))

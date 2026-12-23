@@ -188,7 +188,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                "pct": round(net / notional * 100, 2) if notional else t.get("netPct"),
                                "shares": shares, "entry": t.get("entry"), "exit": t.get("exit"),
                                "whyIn": "候選觸發進場價",
-                               "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場"}.get(t["result"], t["result"])})
+                               "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場",
+                                          "breakeven": "保本出場（達目標70%後回進場價）",
+                                          "trail": "移動停損（達標後回落目標距離50%）"}.get(t["result"], t["result"])})
             else:
                 e = item[1]
                 if e.get("code") and e["code"] in seen:
@@ -238,6 +240,10 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         {"date": "2026-12-23", "text": "曝險優先序改隔日沖先、盤中訊號次、候選最後（使用者定）；歷史重算，"
          "權益由候選先 NT$1,079,607（+7.96%%、58 筆）變為 NT$%s（%+.2f%%、%d 筆），截斷 %d 筆"
          % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades), skipped)},
+        {"date": "2026-12-23", "text": "候選離場改保本＋移動停損（使用者拍板）：漲幅達目標距離 70%% 停損移進場價、"
+         "達標後自最高點回落目標距離 50%% 出場（做空鏡像；竭盡缺口無目標距離維持收盤出）；舊口徑雙軌對照見選股績效頁。"
+         "歷史重算後權益 NT$%s（%+.2f%%、%d 筆）"
+         % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))},
     ]
     trades_by_day = {}
     for t in trades:

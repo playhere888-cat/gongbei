@@ -3,7 +3,10 @@
 假設（網頁上也會寫）：
 - 做多：開盤不在候選的開盤區間（openMin～openMax）→ 不做；開盤已 ≥ 進場價 → 跳空開高不追（不算交易）；否則盤中最高 ≥ 進場價才算進場。
   盤中先後用日 K 推估：開盤靠近低點 → 開→低→高→收，否則 開→高→低→收；沿路徑先碰進場價才進場，
-  進場後先碰停損就停損、先碰目標就停利，都沒碰到 → 收盤價出場（當沖不留倉）。
+  進場後先碰停損就停損；漲幅達目標距離 70% 停損上移到進場價（保本，2026-12-23 使用者拍板）；
+  達目標後改移動停損（自最高點回落目標距離 50% 出場）取代固定停利；都沒碰到 → 收盤價出場（當沖不留倉）。
+  舊口徑（固定停利/停損）同步算一份 whatIf 雙軌對照（oldResult/oldNet/oldNetPct），20 筆後週檢討比較。
+  同一段路徑先後不明時採保守假設：下跌段先看停損（含保本/移動線），上漲段才更新保本/最高點。
 - 做空：鏡像（開盤 ≤ 空進價不追；最低 ≤ 空進價才進場；最高 ≥ 停損停損；最低 ≤ 目標停利）。
 - 成本：手續費 0.1425% × 折扣（買賣各一次）＋ 當沖證交稅 0.15%（賣出時）＋ 滑價來回 0.1%
   （2026-12-23 口徑修正新增）；做空另加借券／融券費假設 0.08%（賣出金額）。每檔 1 張（1000 股）。
@@ -87,6 +90,45 @@ def _walk_from_open(pts, sp, tp):
     return "close", pts[-1]
 
 
+BE_AT = 0.7        # 漲幅達目標距離 70% → 停損移進場價（保本）
+TRAIL_FRAC = 0.5   # 達標後移動停損：自最高點回落目標距離 50% 出場
+
+
+def _walk_exit(pts, en, sp, tp, from_open=False):
+    """做多方向新離場（2026-12-23）：保本＋移動停損，沿日 K 推估路徑逐段走。
+    回傳 (結果, 出場價, meta)；結果 stop/breakeven/trail/close/miss。
+    保守假設：下跌段先判停損線，上漲段才更新保本與最高點（同段先後不明不占便宜）。"""
+    dist = tp - en
+    if dist <= 0:
+        res, ex = (_walk_from_open(pts, sp, tp) if from_open else _walk(pts, en, sp, tp))
+        return res, ex, {}
+    entered, cur = from_open, pts[0] if from_open else None
+    stop, peak, be, trail = sp, en, False, False
+    for a, b in zip(pts, pts[1:]):
+        if not entered:
+            if a < en <= b:
+                entered, cur = True, en
+            else:
+                continue
+        if b < cur:      # 下跌段：先判停損線（原停損／保本／移動，取最高者）
+            line = max(stop, en if be else sp, peak - TRAIL_FRAC * dist if trail else sp)
+            if b <= line:
+                res = "trail" if trail and line == peak - TRAIL_FRAC * dist and line > en else \
+                      "breakeven" if be and line == en else "stop"
+                return res, round(line, 2), {"be": be, "trail": trail, "peak": round(peak, 2)}
+            cur = b
+        else:            # 上漲段：更新最高點、保本、移動啟動
+            peak = max(peak, b)
+            if b >= en + BE_AT * dist:
+                be = True
+            if b >= tp:
+                trail = True
+            cur = b
+    if not entered:
+        return "miss", None, {}
+    return "close", pts[-1], {"be": be, "trail": trail, "peak": round(peak, 2)}
+
+
 def simulate(p, q, rc, short=False):
     """單檔模擬。q = 快照的當日行情（open/high/low/close）。"""
     en, sp, tp = p["entryPrice"], p["stopPrice"], p["targetPrice"]
@@ -106,11 +148,14 @@ def simulate(p, q, rc, short=False):
         en, sp, tp = o, round(sp + d, 2), round(min(tp + d, cap), 2)
         base.update(entry=en, stop=sp, target=tp, gapEntry=True)
     pts = _path(o, hi, lo, c)
-    if short:   # 價格取負號，做空就變成做多同一套走法
-        res, ex = _walk([-x for x in pts], -en, -sp, -tp)
+    if short:   # 價格取負號，做空就變成做多同一套走法（保本/移動鏡像）
+        res, ex, meta = _walk_exit([-x for x in pts], -en, -sp, -tp)
         ex = None if ex is None else -ex
+        ores, oex = _walk([-x for x in pts], -en, -sp, -tp)
+        oex = None if oex is None else -oex
     else:
-        res, ex = _walk_from_open(pts, sp, tp) if gapped else _walk(pts, en, sp, tp)
+        res, ex, meta = _walk_exit(pts, en, sp, tp, from_open=gapped)
+        ores, oex = _walk_from_open(pts, sp, tp) if gapped else _walk(pts, en, sp, tp)
     if res == "miss":
         return {**base, "result": "miss"}
     amb = (hi >= sp and lo <= tp) if short else (lo <= sp and hi >= tp)   # 停損、目標當天都碰到：先後是推估的
@@ -118,8 +163,15 @@ def simulate(p, q, rc, short=False):
     buy, sell = (ex * n, en * n) if short else (en * n, ex * n)
     gross = round(sell - buy)
     net = gross - _cost(buy, sell, rc, short=short)
-    return {**base, "result": res, "amb": amb, "exit": ex, "gross": gross, "net": net,
-            "pct": round((ex / en - 1) * 100 * (-1 if short else 1), 2), "netPct": round(net / (en * n) * 100, 2)}
+    out = {**base, "result": res, "amb": amb, "exit": ex, "gross": gross, "net": net,
+           "pct": round((ex / en - 1) * 100 * (-1 if short else 1), 2), "netPct": round(net / (en * n) * 100, 2),
+           "exitRule": "be_trail_v1", **({"be": True} if meta.get("be") else {}),
+           **({"trail": True} if meta.get("trail") else {})}
+    if oex is not None:   # 舊口徑雙軌對照（固定停利/停損）
+        obuy, osell = (oex * n, en * n) if short else (en * n, oex * n)
+        onet = round(osell - obuy) - _cost(obuy, osell, rc, short=short)
+        out.update(oldResult=ores, oldExit=oex, oldNet=onet, oldNetPct=round(onet / (en * n) * 100, 2))
+    return out
 
 
 def _sum(rows):
@@ -127,6 +179,7 @@ def _sum(rows):
     win = [r for r in tr if r["net"] > 0]
     return {"n": len(rows), "trades": len(tr), "win": len(win),
             "target": sum(r["result"] == "target" for r in tr), "stop": sum(r["result"] == "stop" for r in tr),
+            "breakeven": sum(r["result"] == "breakeven" for r in tr), "trail": sum(r["result"] == "trail" for r in tr),
             "close": sum(r["result"] == "close" for r in tr), "skip": len(rows) - len(tr),
             "net": sum(r["net"] for r in tr), "gross": sum(r["gross"] for r in tr),
             "winRate": round(len(win) / len(tr) * 100) if tr else None}
@@ -144,8 +197,11 @@ def simulate_gap(p, q, rc):
     buy, sell = (e * n, c * n) if p["side"] == "long" else (c * n, e * n)
     gross = round(sell - buy)
     net = gross - _cost(buy, sell, rc, short=p["side"] != "long")
+    # 竭盡缺口無停損/目標距離定義，保本/移動無從套用（需使用者另定距離），維持收盤出場；雙軌同值
     return {**base, "result": "close", "entry": e, "exit": c, "gross": gross, "net": net,
-            "pct": round(((c / e) if p["side"] == "long" else (e / c)) * 100 - 100, 2), "netPct": round(net / (e * n) * 100, 2)}
+            "pct": round(((c / e) if p["side"] == "long" else (e / c)) * 100 - 100, 2), "netPct": round(net / (e * n) * 100, 2),
+            "exitRule": "close_only", "oldResult": "close", "oldExit": c, "oldNet": net,
+            "oldNetPct": round(net / (e * n) * 100, 2)}
 
 
 def review_day(doc, snap, rc, gap_rules=None):

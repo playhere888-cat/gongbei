@@ -11,16 +11,16 @@ def q(o, h, l, c):
 def test_long_paths():
     assert review.simulate(P, q(101, 105, 100, 103), RC)["result"] == "gap"
     assert review.simulate(P, q(99, 99.5, 97, 98), RC)["result"] == "miss"
-    t = review.simulate(P, q(99, 105, 99, 103), RC)
-    assert t["result"] == "target" and t["exit"] == 104.0 and t["gross"] == 4000
-    assert 0 < t["net"] < 4000
+    t = review.simulate(P, q(99, 105, 99, 103), RC)   # 達標後移動停損：高105回落2→103出場（舊口徑停利104）
+    assert t["result"] == "trail" and t["exit"] == 103.0 and t["gross"] == 3000
+    assert t["oldResult"] == "target" and t["oldExit"] == 104.0 and 0 < t["net"] < t["oldNet"]
     s = review.simulate(P, q(99.5, 101, 97.5, 97.8), RC)      # 開→高(進場)→低(停損)
     assert s["result"] == "stop" and s["exit"] == 98.0 and s["net"] < -2000
     # 開盤靠近低點：先走低（還沒進場，不算停損）→ 再拉上去進場、到目標
     w = review.simulate(P, q(99, 105, 97, 100), RC)
-    assert w["result"] == "target" and w["amb"]
+    assert w["result"] == "trail" and w["exit"] == 103.0 and w["amb"]
     # 開盤靠近高點：先上去進場 → 再殺到停損
-    assert review.simulate(P, q(99.8, 104.5, 97, 100), RC)["result"] == "target"
+    assert review.simulate(P, q(99.8, 104.5, 97, 100), RC)["result"] == "trail"   # 先贏後輸：移動停損102.5保住獲利
     assert review.simulate(P, q(99.8, 100.5, 97, 99), RC)["result"] == "stop"
     c = review.simulate(P, q(99, 102, 99, 101.5), RC)
     assert c["result"] == "close" and c["exit"] == 101.5 and c["pct"] == 1.5
@@ -29,8 +29,8 @@ def test_long_paths():
 def test_short_paths():
     S = {"symbol": "2", "name": "空", "entryPrice": 50.0, "stopPrice": 51.0, "targetPrice": 48.0}
     assert review.simulate(S, q(49.5, 50, 47, 48), RC, short=True)["result"] == "gap"
-    t = review.simulate(S, q(50.5, 50.8, 47.5, 48.2), RC, short=True)
-    assert t["result"] == "target" and t["gross"] == 2000 and t["pct"] == 4.0
+    t = review.simulate(S, q(50.5, 50.8, 47.5, 48.2), RC, short=True)   # 達標後移動線48.5未碰，收盤出
+    assert t["result"] == "close" and t["exit"] == 48.2 and t["gross"] == 1800 and t["oldResult"] == "target"
     assert review.simulate(S, q(50.5, 51.2, 49.8, 50), RC, short=True)["result"] == "stop"
     assert review.simulate(S, None, RC, short=True)["result"] == "nodata"
 
@@ -38,15 +38,16 @@ def test_short_paths():
 def test_open_filter():
     p = {**P, "openMin": 99.0, "openMax": 101.0}
     assert review.simulate(p, q(98.5, 105, 98, 104), RC)["result"] == "openskip"
-    assert review.simulate(p, q(99.5, 105, 99, 104), RC)["result"] == "target"
+    assert review.simulate(p, q(99.5, 105, 99, 104), RC)["result"] == "close"   # 移動線103未碰，收盤104出
     assert review.simulate(p, q(100.5, 105, 100, 104), RC)["result"] == "gap"   # 預設：跳空不追
 
 
 def test_gap_entry_open_variant():
     rc = {**RC, "gap_entry": "open"}
     p = {**P, "openMin": 99.0, "openMax": 101.0, "prevClose": 99.0}
-    r = review.simulate(p, q(100.5, 105, 100, 104), rc)      # 開盤進場，停損目標平移 +0.5
-    assert r["result"] == "target" and r["gapEntry"] and r["entry"] == 100.5 and r["exit"] == 104.5
+    r = review.simulate(p, q(100.5, 105, 100, 104), rc)      # 開盤進場，停損目標平移 +0.5；移動線103未碰收盤出
+    assert r["result"] == "close" and r["gapEntry"] and r["entry"] == 100.5 and r["exit"] == 104
+    assert r["oldResult"] == "target" and r["oldExit"] == 104.5
     s = review.simulate(p, q(100.5, 101, 98.2, 99), rc)       # 開→高→低：碰平移後停損 98.5
     assert s["result"] == "stop" and s["exit"] == 98.5
     assert review.simulate(p, q(101.5, 105, 100, 104), rc)["result"] == "openskip"
@@ -135,7 +136,7 @@ def test_gap_universe_picks_and_review():
     z = {"symbol": "A", "name": "空測", "entryPrice": 91.0, "stopPrice": 94.0, "targetPrice": 88.5}
     d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "shorts": [z], "gap": g},
                           {"quotes": {"A": {"open": 92, "high": 93, "low": 88, "close": 89}, "B": q["B"]}}, RC)
-    assert d["mode"] == 3 and d["sumShort"]["trades"] == 1 and d["shorts"][0]["result"] == "target" and "gapLongs" not in d   # 做空候選接回結算（2026-12-23）
+    assert d["mode"] == 3 and d["sumShort"]["trades"] == 1 and d["shorts"][0]["result"] == "close" and d["shorts"][0]["oldResult"] == "target" and "gapLongs" not in d   # 做空候選接回結算（2026-12-23）
     # 開盤漲 7%～9.5% 做空（主要），開在漲停的不做；主要合計＝做多候選＋跳空做空
     q2 = {"A": {"open": 108.0, "high": 109, "low": 104, "close": 105.0}, "B": {"open": 110.0, "high": 110, "low": 110, "close": 110.0}}
     gl, gs = screen.gap_picks(g, q2)
@@ -168,3 +169,42 @@ def test_exhaust_gap_short():
     d = review.review_day({"tradeDate": "2026-12-14", "picks": [], "gap": g}, {"quotes": q}, RC)
     assert d["gapShorts"] == [] and d["gapPaused"]
 
+
+
+def test_breakeven_and_trail_boundaries():
+    # 保本剛好70%：目標距離4，漲到102.8（70%）後回落到進場價100 → 保本出場（舊口徑停損98）
+    b = review.simulate(P, q(99.5, 102.8, 99.5, 99.8), RC)
+    assert b["result"] == "breakeven" and b["exit"] == 100.0 and b["oldResult"] == "close"
+    # 差一點沒到70%（102.7）→ 不保本，跌破停損照停損
+    n = review.simulate(P, q(99.8, 102.7, 97.5, 98), RC)
+    assert n["result"] == "stop" and n["exit"] == 98.0
+    # 6690型態：先漲到目標75%再殺到停損 → 保本出場，不再大賠
+    big = {"symbol": "6690", "name": "安碁型", "entryPrice": 347.5, "stopPrice": 322.0, "targetPrice": 372.5}
+    g = review.simulate(big, q(347, 366.3, 316, 333), RC)   # 高點=進場+75%目標距離
+    assert g["result"] == "breakeven" and g["exit"] == 347.5 and g["oldResult"] == "stop" and g["net"] > g["oldNet"]
+    # 移動回落剛好50%：高106（達標104），回落2（目標距離50%）到104 → 移動停損104
+    t = review.simulate(P, q(99, 106, 99, 103.9), RC)
+    assert t["result"] == "trail" and t["exit"] == 104.0
+    # 達標後續漲不回落 → 收盤出，吃滿
+    c = review.simulate(P, q(99, 108, 99, 107.5), RC)
+    assert c["result"] == "close" and c["exit"] == 107.5 and c["net"] > c["oldNet"]
+
+
+def test_short_breakeven_mirror():
+    S = {"symbol": "2", "name": "空", "entryPrice": 50.0, "stopPrice": 51.0, "targetPrice": 48.0}
+    # 跌到48.6（目標距離70%）後彈回進場價50 → 保本出場
+    b = review.simulate(S, q(50.5, 50.8, 48.6, 50.2), RC, short=True)
+    assert b["result"] == "breakeven" and b["exit"] == 50.0
+    # 達標後移動：低47，彈回1（距離50%）到48 → 移動停損48
+    t = review.simulate(S, q(50.5, 50.8, 47.0, 48.1), RC, short=True)
+    assert t["result"] == "trail" and t["exit"] == 48.0
+
+
+def test_marks_fib_groups():
+    from dt.marks import cand_marks, fib_zone
+    hist = [{"high": 110, "low": 90, "close": 100, "volume": 1000}] * 60
+    m = cand_marks(hist, 95, 108)
+    assert m["fibPos"] == 0.25 and m["fibZone"] == "低檔" and m["ma20Dev"] == -5.0
+    assert m["tgtHiPct"] == round((108 / 110 - 1) * 100, 2) and m["avgVol5"] == 1000
+    assert fib_zone(0.382) == "中段" and fib_zone(0.618) == "中段" and fib_zone(0.619) == "高檔"
+    assert cand_marks(hist[:10], 95, 108) == {}   # 資料不足不硬算

@@ -56,11 +56,11 @@ def collect(days=60):
         for x in r.get("longs") or []:
             if x.get("netPct") is not None:
                 rows.append({"date": d, "kind": "long", "side": "long", "t": "", "ret": x["netPct"],
-                             "code": x.get("symbol"), "name": x.get("name")})
+                             "oldRet": x.get("oldNetPct"), "code": x.get("symbol"), "name": x.get("name")})
         for x in r.get("shorts") or []:
             if x.get("netPct") is not None:
                 rows.append({"date": d, "kind": "short", "side": "short", "t": "", "ret": x["netPct"],
-                             "code": x.get("symbol"), "name": x.get("name")})
+                             "oldRet": x.get("oldNetPct"), "code": x.get("symbol"), "name": x.get("name")})
         if r.get("gapMode") == "exhaust":   # 舊的開盤跳空做空不併進竭盡缺口的統計
             for x in r.get("gapShorts") or []:
                 if x.get("netPct") is not None:
@@ -89,6 +89,9 @@ def build(out_dir="docs", days=60, recent=20):
                 continue
             g = {"kind": kind, "label": LABEL[kind], "side": side, "all": stats([r["ret"] for r in rs]),
                  "recent": stats([r["ret"] for r in rs if r["date"] >= cut])}
+            olds = [r["oldRet"] for r in rs if r.get("oldRet") is not None]
+            if olds:   # 舊離場口徑雙軌（固定停利/停損；2026-12-23 保本+移動上線）
+                g["oldExit"] = stats(olds)
             cum, pts = 0.0, []
             for r in sorted(rs, key=lambda x: (x["date"], x["t"])):
                 cum += r["ret"]; pts.append([r["date"], round(cum, 2)])
