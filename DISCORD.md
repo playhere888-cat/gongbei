@@ -52,5 +52,7 @@ live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TO
 
 `discord_rename.py` 已更新：改名/補建後重讀頻道，log 列調整前/後頻道樹，
 跨分類搬 📋 用 PATCH channel parent_id＋position，刪語音用 DELETE channel，
-冪等可重跑（已搬好/已刪跳過），不發測試訊息。
+冪等可重跑（已搬好/已刪跳過）。最後六分類各發一則 webhook 測試訊息，
+只發 webhook、不機器人直發（避免每頻道重複兩則，2026-12-23 使用者截圖糾正）；
+改名/排序仍用 bot token。
 使用者一步：GitHub repo → Actions → discord-rename → Run workflow，跑完截圖確認。
