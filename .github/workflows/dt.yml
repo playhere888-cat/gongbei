@@ -33,6 +33,10 @@ jobs:
     env:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       DISCORD_WEBHOOK_ALERTS: ${{ secrets.DISCORD_WEBHOOK_ALERTS }}
+      DISCORD_WEBHOOK_BIG: ${{ secrets.DISCORD_WEBHOOK_BIG }}
+      DISCORD_WEBHOOK_REBOUND: ${{ secrets.DISCORD_WEBHOOK_REBOUND }}
+      DISCORD_WEBHOOK_OVERNIGHT: ${{ secrets.DISCORD_WEBHOOK_OVERNIGHT }}
+      DISCORD_WEBHOOK_REPORT: ${{ secrets.DISCORD_WEBHOOK_REPORT }}
       DEBUG: ${{ inputs.debug && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
