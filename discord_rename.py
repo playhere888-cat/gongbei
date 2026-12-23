@@ -11,7 +11,8 @@ Token 只從環境變數 DISCORD_BOT_TOKEN 讀（GitHub Actions secret），
   ⚡-當沖 -> 💥-大單訊號 -> 📈-反彈訊號 -> 🌙-隔日沖 -> 📋-盤前盤後 連續。
   刪除語音頻道「一般」（type=2）；其「語音頻道」分類變空則一併刪除。
 彩球是另外的專案、⭐-我的追蹤 在個股追蹤通知分類：兩者不動。
-已搬好/已刪則跳過（冪等，可重跑）。通知推送走 webhook，本程式不發測試訊息。
+已搬好/已刪則跳過（冪等，可重跑）。最後對六分類頻道各發一則「測試」訊息
+（機器人直發；webhook env 有設定時一併測 webhook，不印出網址）。
 """
 import json
 import os
@@ -36,6 +37,15 @@ PROTECTED = ("⭐-我的追蹤",)  # 不動；彩球（另外專案）以關鍵�
 PROTECTED_KEYWORD = "彩球"
 DELETE_VOICE_NAME = "一般"  # 只刪 type=2 且名為「一般」的語音頻道
 DELETE_EMPTY_CATEGORY_KEYWORD = "語音頻道"
+# 六分類頻道 -> webhook env（workflow 有帶才測 webhook；沒帶只測機器人直發）
+WEBHOOK_ENV = {
+    "⭐-我的追蹤": "DISCORD_WEBHOOK_ALERTS",
+    "⚡-當沖": "DISCORD_WEBHOOK_URL",
+    "💥-大單訊號": "DISCORD_WEBHOOK_BIG",
+    "📈-反彈訊號": "DISCORD_WEBHOOK_REBOUND",
+    "🌙-隔日沖": "DISCORD_WEBHOOK_OVERNIGHT",
+    "📋-盤前盤後": "DISCORD_WEBHOOK_REPORT",
+}
 
 
 def call(method, path, token, body=None):
@@ -194,6 +204,43 @@ def plan_layout(channels):
     notes.append("彩球、⭐-我的追蹤 不動")
     return moves, deletes, notes
 
+def send_tests(channels, token):
+    """六分類頻道各發一則測試：機器人直發必測，webhook env 有值再測 webhook。
+    回傳失敗數。webhook 網址不印出。"""
+    failed = 0
+    by_name = {c["name"]: c for c in channels if c.get("type") == 0}
+    for name, env in WEBHOOK_ENV.items():
+        c = by_name.get(name)
+        if c is None:
+            print(f"測試 {name}：頻道不存在，跳過")
+            failed += 1
+            continue
+        s, _ = call("POST", f"/channels/{c['id']}/messages", token,
+                    {"content": f"🧪 測試：公杯會分類推播測試（{name}）"})
+        print(f"測試 {name} 機器人直發：HTTP {s}")
+        failed += s not in (200, 201)
+        url = os.environ.get(env, "").strip()
+        if url:
+            req = urllib.request.Request(
+                url, method="POST",
+                data=json.dumps(
+                    {"content": f"🧪 測試：公杯會 webhook 推播測試（{name}）"}
+                ).encode(),
+                headers={"Content-Type": "application/json",
+                         "User-Agent": "gongbei-discord-bot (rename, 1.1)"})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    print(f"測試 {name} webhook（{env}）：HTTP {r.status}")
+                    failed += r.status not in (200, 204)
+            except urllib.error.HTTPError as e:
+                print(f"測試 {name} webhook（{env}）：HTTP {e.code}")
+                failed += 1
+        else:
+            print(f"測試 {name} webhook（{env}）：env 未帶入，略過")
+        time.sleep(1)
+    return failed
+
+
 def main():
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     if token.lower().startswith("bot "):
@@ -273,6 +320,7 @@ def main():
     s, chans = call("GET", f"/guilds/{guild['id']}/channels", token)
     if s == 200:
         print("調整後頻道樹:\n" + display_tree(chans))
+        failed += send_tests(chans, token)
     return 1 if failed else 0
 
 
