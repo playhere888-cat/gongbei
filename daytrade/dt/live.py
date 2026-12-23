@@ -1468,9 +1468,9 @@ def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, categor
         stats["last_dc_error"] = redact(repr(ex))[:200]
         general = os.environ.get("DISCORD_WEBHOOK_URL")
         if general and url != general:
-            # 分類頻道 webhook 失效（被刪/網址錯）時改送一般頻道，不要讓通知直接消失
+            # 分類頻道 webhook 失效（被刪/網址錯）時改送 ⚡當沖（URL 維持），不要讓通知直接消失
             try:
-                output.post_discord(output.dc_tag(text, cat) + f"\n⚠️ {label}頻道送失敗，改送一般頻道",
+                output.post_discord(output.dc_tag(text, cat) + f"\n⚠️ {label}頻道送失敗，改送⚡當沖頻道",
                                     username=label, url=general)
                 stats["sent"] += 1
                 stats["alerts_fallback"] = stats.get("alerts_fallback", 0) + 1

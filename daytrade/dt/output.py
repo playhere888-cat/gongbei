@@ -185,15 +185,17 @@ def _chunks(text, limit=1900):
 
 
 # Discord 分類（2026-12-23 使用者定版，簡化不細分）：每則只進一個頻道，不重複推。
-# 現有 3 webhook 直接沿用：KEY=當沖、ALERTS=我的追蹤、URL=盤前盤後（一般）；
-# 大單/反彈/隔日沖新頻道建好後填對應 secret 即自動分流，未填先進沿用頻道並帶分類標籤。
+# 不折騰定版（2026-12-23 使用者）：⚡當沖維持現有 DISCORD_WEBHOOK_URL
+# （原舊一般 webhook 就綁在現 ⚡-當沖 頻道，不建 KEY、不換 URL；KEY 若有可優先但不要求）；
+# 📋盤前盤後是新頻道，用新的 DISCORD_WEBHOOK_REPORT，沒設先備援 URL（⚡）帶標籤不漏。
+# ⭐ALERTS、💥BIG、📈REBOUND、🌙OVERNIGHT 各用對應 secret，未填先進 ⚡（URL）帶分類標籤。
 DC_CATEGORIES = {
-    "daytrade": ("⚡當沖", ("DISCORD_WEBHOOK_DAYTRADE", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
+    "daytrade": ("⚡當沖", ("DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),  # KEY 可選優先；沒 KEY 就用維持的 URL
     "watch": ("⭐我的追蹤", ("DISCORD_WEBHOOK_WATCH", "DISCORD_WEBHOOK_ALERTS", "DISCORD_WEBHOOK_URL")),
     "big": ("💥大單訊號", ("DISCORD_WEBHOOK_BIG", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
     "rebound": ("📈反彈訊號", ("DISCORD_WEBHOOK_REBOUND", "DISCORD_WEBHOOK_URL")),
     "overnight": ("🌙隔日沖", ("DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL")),
-    "report": ("📋盤前盤後", ("DISCORD_WEBHOOK_REPORT", "DISCORD_WEBHOOK_URL")),
+    "report": ("📋盤前盤後", ("DISCORD_WEBHOOK_REPORT", "DISCORD_WEBHOOK_URL")),  # REPORT 新建；沒設備援 ⚡(URL) 帶標籤
 }
 _EVENT_CATEGORY = {
     "candidate_entry": "daytrade", "candidate_stop": "daytrade", "candidate_target": "daytrade",
@@ -224,7 +226,7 @@ def dc_category(category=None, event=None, text=""):
 
 
 def dc_route(category=None, event=None, text=""):
-    """回 (分類, 顯示名稱, webhook url 或 None)。url None 表示連一般頻道都沒設定。"""
+    """回 (分類, 顯示名稱, webhook url 或 None)。url None 表示連 ⚡當沖(URL) 都沒設定。"""
     cat = dc_category(category, event, text)
     label, envs = DC_CATEGORIES[cat]
     url = next((os.environ[e] for e in envs if os.environ.get(e)), None)

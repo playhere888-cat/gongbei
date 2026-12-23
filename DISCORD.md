@@ -13,47 +13,36 @@
 
 不另開：波段、籌碼、新聞、每檔股票頻道——都進網站看，避免複雜。
 
-## 現有頻道沿用（不用重建）
-- 舊「到價提醒」頻道 → 改名 ⭐-我的追蹤（webhook 不變）
-- 舊「重點訊號」頻道 → 改名 ⚡-當沖（webhook 不變）
-- 舊一般頻道 → 改名 📋-盤前盤後（webhook 不變）
+## 不折騰定版（2026-12-23 12:51 使用者）
+⚡-當沖 維持現有 `DISCORD_WEBHOOK_URL`（原舊一般 webhook 就綁在現 ⚡ 頻道），
+**不建 KEY、不換 URL**（程式 KEY 若有可優先，但不要求、沒 KEY 不算缺）。
+📋-盤前盤後 是新頻道，用新的 `DISCORD_WEBHOOK_REPORT`；沒設 REPORT 前備援 URL（⚡）帶【📋盤前盤後】標籤不漏。
 
-## 新增 3 個頻道（使用者一步）
-在 Discord 各建頻道 → 頻道設定 → 整合 → Webhook → 複製網址，
-到 GitHub repo Settings → Secrets and variables → Actions 新增：
-- 💥-大單訊號 → `DISCORD_WEBHOOK_BIG`
-- 📈-反彈訊號 → `DISCORD_WEBHOOK_REBOUND`
-- 🌙-隔日沖 → `DISCORD_WEBHOOK_OVERNIGHT`
+| Secret | 頻道 | 狀態 |
+|---|---|---|
+| `DISCORD_WEBHOOK_ALERTS` | ⭐-我的追蹤 | 已有 |
+| `DISCORD_WEBHOOK_URL` | ⚡-當沖（維持不換） | 已有 |
+| `DISCORD_WEBHOOK_BIG` | 💥-大單訊號 | 已建（2026-12-23） |
+| `DISCORD_WEBHOOK_REBOUND` | 📈-反彈訊號 | 已建（2026-12-23） |
+| `DISCORD_WEBHOOK_OVERNIGHT` | 🌙-隔日沖 | 已建（2026-12-23） |
+| `DISCORD_WEBHOOK_REPORT` | 📋-盤前盤後（新建） | 只差這個 |
 
-未建之前：大單/隔日沖先進 ⚡-當沖、反彈先進 📋-盤前盤後，都帶分類標籤，不會漏。
-填好 secret 後下一輪排程自動分流，不用改程式。webhook 網址不要貼聊天。
+使用者只剩一步：Discord 在 📋-盤前盤後 建 webhook（頻道設定 → 整合 → Webhook → 新增 → 複製網址，不要貼聊天），
+到 GitHub repo Settings → Secrets and variables → Actions 新增 `DISCORD_WEBHOOK_REPORT` 貼網址。
 
 ## 改回 webhook 推送（2026-12-23 使用者定版）
 通知一律走各分類 webhook，程式不讀 `DISCORD_BOT_TOKEN`、不機器人直推。
-bot token 只保留給 `discord-rename.py`（改頻道名/測試，workflow `discord-rename`）。
+bot token 只保留給 `discord_rename.py`（改頻道名/排序，workflow `discord-rename`）。
 live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TOKEN` env。
 
-### 使用者步驟（一次做完）
-1. Discord 在 💥-大單訊號、📈-反彈訊號、🌙-隔日沖 各建 webhook：
-   頻道設定 → 整合 → Webhook → 新增 Webhook → 複製網址（不要貼聊天）。
-2. GitHub repo → Settings → Secrets and variables → Actions → New repository secret，依序新增：
-   - `DISCORD_WEBHOOK_BIG` = 💥-大單訊號 webhook 網址
-   - `DISCORD_WEBHOOK_REBOUND` = 📈-反彈訊號 webhook 網址
-   - `DISCORD_WEBHOOK_OVERNIGHT` = 🌙-隔日沖 webhook 網址
-   順便確認清單裡有 `DISCORD_WEBHOOK_URL`、`DISCORD_WEBHOOK_ALERTS`、`DISCORD_WEBHOOK_KEY`；
-   若沒有 `DISCORD_WEBHOOK_KEY`，在 ⚡-當沖 頻道建 webhook 補上（沒有它當沖先進一般頻道帶標籤）。
-3. workflow 補 env 行（平台擋程式代推 workflow 檔，需在 GitHub 網頁編輯、commit 到 main）：
-   - `.github/workflows/live.yml`（現有 URL/ALERTS/KEY）：加 BIG、REBOUND、OVERNIGHT 三行
-   - `.github/workflows/dt.yml`（現有 URL/ALERTS）：加 KEY、BIG、REBOUND、OVERNIGHT 四行
-   - `.github/workflows/night.yml`（現有 URL）：加 OVERNIGHT 一行
-   - `.github/workflows/selfcheck.yml`：不用改（自檢走 URL=📋盤前盤後）
-   每行格式：`DISCORD_WEBHOOK_BIG: ${{ secrets.DISCORD_WEBHOOK_BIG }}`（其餘類推，縮排跟同區塊一致）。
-4. 改完告訴大拇哥讀回驗證；下一輪排程起 6 分類各進各頻道。
+### workflow 補 env 行（平台擋程式代推 workflow 檔，需在 GitHub 網頁編輯、commit 到 main）
+每行格式：`DISCORD_WEBHOOK_BIG: ${{ secrets.DISCORD_WEBHOOK_BIG }}`（其餘類推，縮排跟同區塊一致）。
+- `.github/workflows/live.yml`（現有 URL/ALERTS/KEY）：加 BIG、REBOUND、OVERNIGHT、REPORT 四行（KEY 行留著無妨，secret 不存在就是空值）
+- `.github/workflows/dt.yml`（現有 URL/ALERTS）：加 BIG、REBOUND、OVERNIGHT、REPORT 四行（不用加 KEY）
+- `.github/workflows/night.yml`（現有 URL）：加 OVERNIGHT 一行（夜盤避險走 🌙）
+- `.github/workflows/selfcheck.yml`（現有 URL）：加 REPORT 一行（系統自檢走 📋，沒加先備援 URL=⚡ 帶標籤）
 
-未建 webhook/未補 env 前不漏：大單/隔日沖先進 ⚡-當沖、反彈先進 📋-盤前盤後，都帶分類標籤。
-注意：📋-盤前盤後是補建的新頻道、本身還沒有 webhook；`DISCORD_WEBHOOK_URL` 沿用舊一般頻道的 webhook，
-若舊一般已改名 ⚡-當沖，盤前盤後訊息實際會進 ⚡-當沖 帶【📋盤前盤後】標籤；
-要完全分開，在 📋-盤前盤後 建 webhook 存成 `DISCORD_WEBHOOK_REPORT` 並在 live/dt/selfcheck 加同名 env 行。
+補齊前不漏：未補 env 的分類先進 ⚡-當沖（URL）帶分類標籤；補好下一輪排程自動分流，不用改程式。
 
 ## 頻道排序（2026-12-23 12:45 使用者截圖定版）
 📋-盤前盤後 移進 ⚡-當沖 所在分類，排 🌙-隔日沖 之後，分類內連續：

@@ -1,6 +1,6 @@
 """排程自檢（2026-12-21）：取代 Claude 的「當沖系統排程健康檢查」，由 GitHub Actions 自己跑。
 
-平日 08:47／13:47／19:47（台北）各檢查一次；正常不推播，有問題才推 Discord（DISCORD_WEBHOOK_URL，名稱「系統自檢」）。
+平日 08:47／13:47／19:47（台北）各檢查一次；正常不推播，有問題才推 Discord 📋盤前盤後（DISCORD_WEBHOOK_REPORT，沒設備援 DISCORD_WEBHOOK_URL=⚡當沖，名稱「系統自檢」）。
 休市日（週末、config.json 的 skip_dates）直接跳過。只用標準函式庫，不必安裝套件。
 
 早上：今天候選（picks.json tradeDate）、今天是否已推播（notified.json）、盤中監控（live.yml）是否啟動；
@@ -299,7 +299,7 @@ def main(argv=None):
         return 0
     url = os.environ.get("DISCORD_WEBHOOK_REPORT") or os.environ.get("DISCORD_WEBHOOK_URL", "")
     if not url:
-        print("::error::沒有設定 DISCORD_WEBHOOK_URL，告警推不出去")
+        print("::error::沒有設定 DISCORD_WEBHOOK_REPORT / DISCORD_WEBHOOK_URL，告警推不出去")
         return 1
     try:
         post_discord("【📋盤前盤後】 " + text, url)

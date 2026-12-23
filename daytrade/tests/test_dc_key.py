@@ -1,4 +1,4 @@
-"""Discord 分類路由（2026-12-23）：6 類、每則只送一個頻道、未建新頻道先沿用舊 webhook。"""
+"""Discord 分類路由（2026-12-23 不折騰定版）：⚡當沖維持 URL、📋盤前盤後新建 REPORT、不用 KEY。"""
 from dt import live, output
 
 
@@ -20,15 +20,16 @@ def _capture(monkeypatch):
 
 def test_six_categories_route_once(monkeypatch):
     sent = _capture(monkeypatch)
-    for env, cat in [("DISCORD_WEBHOOK_DAYTRADE", "daytrade"), ("DISCORD_WEBHOOK_ALERTS", "watch"),
+    for env, cat in [("DISCORD_WEBHOOK_ALERTS", "watch"),
                      ("DISCORD_WEBHOOK_BIG", "big"), ("DISCORD_WEBHOOK_REBOUND", "rebound"),
                      ("DISCORD_WEBHOOK_OVERNIGHT", "overnight"), ("DISCORD_WEBHOOK_REPORT", "report")]:
         monkeypatch.setenv(env, f"https://{cat}")
+    # ⚡當沖不建 KEY：維持現有 DISCORD_WEBHOOK_URL（_capture 已設 https://main）
     st = _stats()
     for cat in ("daytrade", "watch", "big", "rebound", "overnight", "report"):
         assert live.dc_send("訊息", st, category=cat)
-    assert [u for _t, _n, u in sent] == [f"https://{c}" for c in
-                                         ("daytrade", "watch", "big", "rebound", "overnight", "report")]
+    assert [u for _t, _n, u in sent] == ["https://main"] + [f"https://{c}" for c in
+                                         ("watch", "big", "rebound", "overnight", "report")]
     assert len(sent) == 6 and st["sent"] == 6  # 不重複推
     assert sent[0][0].startswith("【⚡當沖】") and sent[1][1] == "⭐我的追蹤"
 
@@ -40,14 +41,14 @@ def test_event_inference(monkeypatch):
     st = _stats()
     live.dc_send("💥 大單打入", st, event="flow")
     live.dc_send("🌙 隔日沖點位進場", st, event="overnight")
-    live.dc_send("📈 盤中反彈訊號（初步反彈）", st)          # 未建反彈頻道 → 一般頻道帶標籤
+    live.dc_send("📈 盤中反彈訊號（初步反彈）", st)          # 未建反彈 secret → ⚡當沖(URL) 帶標籤
     live.dc_send("📡 即時監控啟動：10 檔", st)
     assert [u for _t, _n, u in sent] == ["https://big", "https://on", "https://main", "https://main"]
     assert sent[2][0].startswith("【📈反彈訊號】") and sent[3][0].startswith("【📋盤前盤後】")
 
 
 def test_legacy_webhooks_reused(monkeypatch):
-    """新 secret 未填：當沖/大單/隔日沖沿用舊重點頻道、我的追蹤沿用到價頻道、其餘一般頻道。"""
+    """KEY 若有可優先（不要求建）：當沖/大單/隔日沖先進 KEY、我的追蹤進 ALERTS。"""
     sent = _capture(monkeypatch)
     monkeypatch.setenv("DISCORD_WEBHOOK_KEY", "https://key")
     monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
@@ -72,7 +73,7 @@ def test_category_channel_fallback(monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
     st = _stats()
     assert live.dc_send("🔔 2454 到價", st, alerts=True) is True
-    assert len(sent) == 1 and sent[0][2] == "https://main" and "改送一般頻道" in sent[0][0]
+    assert len(sent) == 1 and sent[0][2] == "https://main" and "改送⚡當沖頻道" in sent[0][0]
     assert st["alerts_fallback"] == 1 and st["sent"] == 1
 
 
@@ -115,3 +116,17 @@ def test_no_webhook_no_bot_fallback(monkeypatch):
         raise AssertionError("should raise")
     except RuntimeError:
         pass
+
+
+def test_daytrade_url_maintained_report_new_no_key(monkeypatch):
+    """不折騰定版：沒 KEY 時 ⚡當沖用維持的 URL；📋盤前盤後用新建 REPORT，沒 REPORT 備援 URL 帶標籤。"""
+    sent = _capture(monkeypatch)  # URL=https://main（⚡當沖），無 KEY/REPORT
+    st = _stats()
+    live.dc_send("🎯 進場", st, category="daytrade")
+    live.dc_send("📋 盤前報告", st, category="report")
+    assert [u for _t, _n, u in sent] == ["https://main", "https://main"]
+    assert sent[1][0].startswith("【📋盤前盤後】")
+    monkeypatch.setenv("DISCORD_WEBHOOK_REPORT", "https://report")
+    live.dc_send("📋 盤前報告", st, category="report")
+    live.dc_send("🎯 進場", st, category="daytrade")
+    assert [u for _t, _n, u in sent[2:]] == ["https://report", "https://main"]
