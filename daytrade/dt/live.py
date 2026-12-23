@@ -1455,7 +1455,7 @@ def dc_send(text, stats, alerts=False, key=False, event=None, meta=None, categor
         stats["filtered"] = stats.get("filtered", 0) + 1
         return False
     cat, label, url = output.dc_route(category or ("watch" if alerts else None), event=event, text=text)
-    if not url and not os.environ.get("DISCORD_BOT_TOKEN"):
+    if not url:
         stats["dc_skipped"] += 1
         return False
     try:

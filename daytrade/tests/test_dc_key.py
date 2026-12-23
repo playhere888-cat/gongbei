@@ -9,7 +9,7 @@ def _stats():
 def _capture(monkeypatch):
     sent = []
     monkeypatch.setattr(live.output, "post_discord",
-                        lambda text, username=None, url=None: sent.append((text, username, url)) or True)
+                        lambda text, username=None, url=None, category=None: sent.append((text, username, url)) or True)
     for e in ("DISCORD_WEBHOOK_DAYTRADE", "DISCORD_WEBHOOK_WATCH", "DISCORD_WEBHOOK_BIG",
               "DISCORD_WEBHOOK_REBOUND", "DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_REPORT",
               "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_ALERTS"):
@@ -90,18 +90,28 @@ def test_route_labels():
         ["⚡當沖", "⭐我的追蹤", "💥大單訊號", "📈反彈訊號", "🌙隔日沖", "📋盤前盤後"]
 
 
-def test_bot_direct_push(monkeypatch):
-    """有 bot token 時依頻道名直推，免 webhook；bot 失敗退 webhook。"""
+def test_webhook_only_even_with_bot_token(monkeypatch):
+    """改回 webhook 推送（2026-12-23）：就算有 bot token 也不機器人直推，一律走 webhook url。"""
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "tok")
-    monkeypatch.setattr(output, "_bot_channels", None)
-    calls = []
-    def fake_call(method, path, token, body=None):
-        calls.append((method, path, body))
-        if path == "/users/@me/guilds":
-            return [{"id": "g1"}]
-        if path == "/guilds/g1/channels":
-            return [{"id": "c-big", "name": "💥-大單訊號", "type": 0}]
-        return {}
-    monkeypatch.setattr(output, "_bot_call", fake_call)
-    assert output.post_discord("hi", url="https://main", category="big") is True
-    assert calls[-1] == ("POST", "/channels/c-big/messages", {"content": "hi"})
+    seen = []
+    class _Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def fake_urlopen(req, timeout=None):
+        seen.append(req.full_url)
+        return _Resp()
+    monkeypatch.setattr(output.urllib.request, "urlopen", fake_urlopen)
+    assert output.post_discord("hi", url="https://big-hook", category="big") is True
+    assert seen == ["https://big-hook"]
+
+
+def test_no_webhook_no_bot_fallback(monkeypatch):
+    """沒 webhook 就不送（bot token 不當備援）；send_discord 回 False。"""
+    monkeypatch.setenv("DISCORD_BOT_TOKEN", "tok")
+    for e in ("DISCORD_WEBHOOK_BIG", "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_URL"):
+        monkeypatch.delenv(e, raising=False)
+    try:
+        output.post_discord("hi", category="big")
+        raise AssertionError("should raise")
+    except RuntimeError:
+        pass
