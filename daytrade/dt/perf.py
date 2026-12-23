@@ -35,7 +35,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 from . import review, store
-from .marks import cand_marks, fib_zone
+from .marks import cand_marks
 
 TZ = timezone(timedelta(hours=8))
 PICK_DIR = review.PICK_DIR
@@ -44,12 +44,7 @@ MIN_DIR = os.path.join("data", "minutes")
 TRADED = ("target", "stop", "close", "breakeven", "trail")
 
 
-def _load(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+_load = store.load_json
 
 
 def _minutes(d):

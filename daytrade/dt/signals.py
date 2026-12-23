@@ -8,6 +8,7 @@
 import json
 import os
 
+from . import store
 from .overnight import EXIT
 
 FLOW_DIR = os.path.join("data", "flow")
@@ -21,12 +22,7 @@ SLIP_PCT = 0.1        # 滑價來回 0.1%（2026-12-23 口徑修正，盤中訊�
 ON_COST_PCT = 0.571   # 隔日沖成本口徑（稅 0.3＋手續費約 0.171＋滑價 0.1）   # 大單打入評估停損下限 -3%（2026-12-19 核准，比照模擬帳戶結算；live.py flow_stop_pct 同步）
 
 
-def _load(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+_load = store.load_json
 
 
 def stats(rets):

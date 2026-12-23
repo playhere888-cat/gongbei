@@ -233,12 +233,7 @@ def notify_overnight(cfg, td):
     finish(run, text, on_sent=_mark, category="overnight")
 
 
-def _read_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+_read_json = store.load_json
 
 
 def notify_gate_wait_sec(now):
@@ -395,11 +390,7 @@ def cmd_screen(cfg, args):
 
 def load_ext():
     """data/extra.json 的個股附加資料 {代號: {...}}；沒有就是 {}。"""
-    try:
-        with open("data/extra.json", encoding="utf-8") as f:
-            return json.load(f).get("stocks") or {}
-    except (OSError, ValueError):
-        return {}
+    return store.load_json("data/extra.json", {}).get("stocks") or {}
 
 
 def tag_risk(result, disp):

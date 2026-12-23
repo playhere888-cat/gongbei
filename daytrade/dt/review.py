@@ -286,9 +286,4 @@ def provisional(cfg, doc, quotes, out_dir="docs"):
     return day
 
 
-def _load(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+_load = store.load_json

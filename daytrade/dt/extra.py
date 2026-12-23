@@ -10,6 +10,7 @@ import os
 import re
 from datetime import datetime
 
+from . import store
 from .debug import TZ, StepError, die
 from .sources import fetch_first, http_get, num, resolve, roc_date
 
@@ -40,12 +41,7 @@ SOURCES = {
 }
 
 
-def _load(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+_load = store.load_json
 
 
 def _rows(run, cfg, key, aliases, **fmt):

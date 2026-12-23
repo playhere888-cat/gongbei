@@ -2,15 +2,13 @@
 import json
 import os
 
+from . import store
+
 PATH = os.path.join("data", "swing_hist.json")
 
 
 def _load():
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    return store.load_json(PATH, {})
 
 
 def record(sw):

@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+from . import store
 from .debug import TZ
 from .sources import get_json, norm_ticks, num
 
@@ -23,11 +24,7 @@ INST_DAYS = 5    # 三大法人近幾天
 
 
 def load():
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    return store.load_json(PATH, {})
 
 
 def _d8(d):

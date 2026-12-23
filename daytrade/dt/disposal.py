@@ -220,11 +220,7 @@ def build(run, cfg, trade_date, td, trading_days, current=None):
 
 
 def load():
-    try:
-        with open(PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    return store.load_json(PATH, {})
 
 
 __all__ = ["build", "load", "parse_period", "match_minutes", "notice_stats", "norm_disposal", "extract_rows", "StepError", "RULES", "notice_watch"]

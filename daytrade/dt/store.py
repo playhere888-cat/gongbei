@@ -31,6 +31,15 @@ def _existing(d):
     return None
 
 
+def load_json(path, default=None):
+    """讀 JSON 檔，失敗回 default（全專案共用，取代各模組重複的 _load）。"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
 def dates():
     if not os.path.isdir(SNAP_DIR):
         return []
