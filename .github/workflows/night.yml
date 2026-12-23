@@ -24,6 +24,10 @@ jobs:
         working-directory: daytrade
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}   # 只用來推夜盤避險提示（美股開盤後一次）
+          DISCORD_WEBHOOK_BIG: ${{ secrets.DISCORD_WEBHOOK_BIG }}
+          DISCORD_WEBHOOK_REBOUND: ${{ secrets.DISCORD_WEBHOOK_REBOUND }}
+          DISCORD_WEBHOOK_OVERNIGHT: ${{ secrets.DISCORD_WEBHOOK_OVERNIGHT }}
+          DISCORD_WEBHOOK_REPORT: ${{ secrets.DISCORD_WEBHOOK_REPORT }}
         # 每 2 分鐘把即時檔（live_events.json，含台指期夜盤分K）推上去，網站夜盤即時更新
         run: |
           set +e   # 推送失敗只跳警告，不能中止整段夜盤監控（12/16 曾因推送撞車讓監控提早結束）
