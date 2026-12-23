@@ -1,1 +1,1 @@
-{"alerts": [{"code": "2454", "kind": "levels", "name": "聯發科"}, {"code": "2308", "kind": "levels", "name": "台達電"}]}
+{"alerts": [{"code": "2454", "kind": "levels", "name": "聯發科"}, {"code": "3661", "kind": "levels", "name": "世芯-KY"}, {"code": "3711", "kind": "levels", "name": "日月光投控"}, {"code": "2383", "kind": "levels", "name": "台光電"}, {"code": "4958", "kind": "levels", "name": "臻鼎-KY"}, {"code": "2408", "kind": "levels", "name": "南亞科"}, {"code": "6239", "kind": "levels", "name": "力成"}]}

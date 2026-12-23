@@ -76,7 +76,7 @@ class TLive(unittest.TestCase):
         self.assertEqual(mon.thr("CCC", "big"), 5e7)
 
     def test_bid_wall_alert_once(self):
-        T = {"AAA": {"name": "A", "side": None, "ex": "tse", "avgVal": 2e8}}
+        T = {"AAA": {"name": "A", "side": "long", "entry": 200, "stop": 190, "target": 210, "ex": "tse", "avgVal": 2e8}}
         mon = live.Monitor(T, LC)
         m = dict(msg("AAA", "100", 10), b="99.5_99_", g="300_5_", a="100.5_", f="3_")   # 300 張 × 99.5 ≈ 2985 萬 ≥ 2000 萬
         out = mon.feed(live.parse_msg(m), 1000)
@@ -296,7 +296,7 @@ class OpenAuctionAndGap(unittest.TestCase):
         return live.parse_msg(d)
 
     def test_opening_auction_not_big_trade(self):
-        m = live.Monitor({"AAA": {"name": "A", "side": None, "ex": "tse"}}, LC)
+        m = live.Monitor({"AAA": {"name": "A", "side": "long", "entry": 200, "stop": 190, "target": 210, "ex": "tse"}}, LC)
         m.feed(self._q(100, 0), 1000)                 # 試撮：還沒有成交量
         out = m.feed(self._q(100, 50000, o=100), 1015)  # 09:00 集合競價 5 萬張
         self.assertFalse(any("近60秒成交" in x for x in out), out)
@@ -328,7 +328,7 @@ class InnerOuter(unittest.TestCase):
 
 class WallMerge(unittest.TestCase):
     def test_walls_merged_and_escalate(self):
-        T = {"AAA": {"name": "A", "side": None, "ex": "tse", "avgVal": 2e8}}
+        T = {"AAA": {"name": "A", "side": "long", "entry": 200, "stop": 190, "target": 210, "ex": "tse", "avgVal": 2e8}}
         mon = live.Monitor(T, LC)
         m = dict(msg("AAA", "100", 10), b="99.5_", g="5_", a="100.5_101_101.5_", f="300_250_5_")
         out = mon.feed(live.parse_msg(m), 1000)

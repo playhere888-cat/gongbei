@@ -591,6 +591,14 @@ table.tbl,table.irk{font-size:15.5px}
 .num{font-weight:700;color:var(--accent)}.num.up{color:var(--up)}.num.down{color:var(--down)}
 
 .lvrow{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:6px 0;background:var(--bg);border-radius:10px;font-size:16px}.lvrow.scen{font-size:15px}.lvlab{font-weight:700}.lvnum{font-size:19px}
+
+/* 2026-12-23 版面精簡：字級下限12.5、觸控≥40、標籤分級 */
+.badge,.pill,.src,.lq,.disclaimer,.tbl.picks .tag,.tbl.picks details.more summary{font-size:12.5px}
+.badge{padding:2px 8px}.keytag{font-weight:700;color:var(--fg)}
+.chip.btn{min-height:40px;padding:9px 14px;display:inline-flex;align-items:center}
+.subnav button{min-height:40px}
+.tbl.picks td{padding:6px 4px}
+button.lnk{min-height:40px;padding:6px 10px}
 </style>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
@@ -2776,9 +2784,19 @@ function lsGet(k) { try { var v = JSON.parse(localStorage.getItem(k) || "[]"); r
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function addRecent(code) { lsSet("dt_recent", [code].concat(lsGet("dt_recent").filter(function (c) { return c !== code; })).slice(0, 12)); }
 function isWatched(code) { return lsGet("dt_watch").indexOf(code) >= 0; }
+var WATCHLIST_API = "";   // 追蹤同步 Worker 部署後填 URL；空=未啟用，走同步指令 fallback
+function syncWatchlist() {
+  var el = document.getElementById("watch-sync-status");
+  if (!WATCHLIST_API) { if (el) el.textContent = "（未同步伺服器）"; return; }
+  var arr = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; }).map(function (c) { return {code: c, kind: "levels", name: BY_CODE[c].p.name}; });
+  fetch(WATCHLIST_API + "/watchlist", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({alerts: arr})})
+    .then(function (r) { if (!r.ok) throw 0; if (el) el.textContent = "（已同步）"; })
+    .catch(function () { if (el) el.textContent = "（同步失敗）"; alertBanner("追蹤同步失敗，請按同步 DC 貼給大拇哥"); });
+}
 function toggleWatch(code) {
   var w = lsGet("dt_watch");
   lsSet("dt_watch", w.indexOf(code) >= 0 ? w.filter(function (c) { return c !== code; }) : w.concat([code]));
+  syncWatchlist();
 }
 function levelsJS(s) {
   var p = s && s.p; if (!p || !p.c || p.c.length < 6) return [];
@@ -3089,7 +3107,7 @@ function renderSearch() {
       return;
     }
     var w = lsGet("dt_watch").filter(function (c) { return BY_CODE[c]; });
-    results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤"), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
+    results.appendChild(h("div", {class: "sh"}, h("h3", {}, "你的追蹤", h("span", {id: "watch-sync-status", class: "tag"}, WATCHLIST_API ? "" : "（未同步伺服器）")), w.length ? h("button", {class: "lnk", onclick: syncAlertsDC}, "同步 DC") : null));
     if (!w.length) results.appendChild(h("p", {class: "note"}, "在個股頁按「☆ 追蹤」加入；追蹤中的股票會依關鍵價位到價通知，取消追蹤即停止。"));
     w.forEach(function (c) { results.appendChild(stockRow(BY_CODE[c])); });
     drawNotifyFilter(results);
@@ -3182,7 +3200,7 @@ function renderPicks() {
               x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
               (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag", style: "white-space:normal", title: "時光機模擬一萬次"}, "⌛ 模擬：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
               x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null,
-              x.fibZone ? h("div", {class: "tag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null)),
+              x.fibZone ? h("div", {class: "tag keytag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null)),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
           h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {class: x.riskReward != null && x.riskReward < 1.2 ? "warn" : ""}, f2(x.riskReward) + (x.riskReward != null && x.riskReward < 1.2 ? "⚠️" : "")), h("td", {}, f2(x.volumeRatio))));
       });

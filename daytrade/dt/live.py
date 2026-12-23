@@ -644,7 +644,8 @@ class Monitor:
         while w and now_ts - w[0][0] > self.lc["big_window_sec"]:
             w.popleft()
         tot = sum(x[1] for x in w)
-        if tot >= self.thr(code, "big") and now_ts - st["last_big"] >= self.lc["big_cooldown_sec"]:
+        is_cand = t.get("side") in ("long", "short", "gap")   # 當沖即時監控=當日候選；追蹤股只走到價
+        if is_cand and tot >= self.thr(code, "big") and now_ts - st["last_big"] >= self.lc["big_cooldown_sec"]:
             st["last_big"] = now_ts
             buy = sum(x[1] for x in w if x[2] > 0)
             sell = sum(x[1] for x in w if x[2] < 0)
@@ -670,7 +671,7 @@ class Monitor:
             out += self._short_signals(q, t, st, label, z, pct, now_ts, tot, prev_z)
         # 4) 委買／委賣大單（最佳五檔裡單一價位的掛單金額）：同一檔同一邊合併成一則；
         #    冷卻期內只有出現比上次最大掛單大一倍以上的才再通知（避免同一批掛單每個價位各發一則）
-        if not est:
+        if not est and is_cand:
             walls = st.setdefault("walls", {})
             wthr = self.thr(code, "wall")
             for side, word in (("bid", "委買"), ("ask", "委賣")):
@@ -990,9 +991,17 @@ ALERTS_URL = "https://playhere888-cat.github.io/gongbei/data/alerts.json"
 
 
 def fetch_alerts():
-    """到價提醒清單（網站 data/alerts.json，盤中可即時增刪）；抓不到回 None。"""
+    """到價提醒清單：先讀追蹤同步 Worker（env WATCHLIST_URL），失敗 fallback 網站 data/alerts.json。"""
+    for url in [u for u in [os.environ.get("WATCHLIST_URL"), ALERTS_URL] if u]:
+        got = _fetch_alerts_url(url)
+        if got is not None:
+            return got
+    return None
+
+
+def _fetch_alerts_url(url):
     try:
-        req = urllib.request.Request(ALERTS_URL, headers=UA)
+        req = urllib.request.Request(url, headers=UA)
         with urllib.request.urlopen(req, timeout=10) as r:
             d = json.loads(r.read().decode("utf-8", "replace"))
         out = []

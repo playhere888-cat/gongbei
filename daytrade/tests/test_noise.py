@@ -21,3 +21,13 @@ class TNoise(unittest.TestCase):
         self.assertIn('type="pick"', src)  # 記錄結算保留
 if __name__ == "__main__":
     unittest.main()
+
+class TCandidateOnly(unittest.TestCase):
+    def test_big_wall_candidate_only(self):
+        src = open("dt/live.py", encoding="utf-8").read()
+        self.assertIn('is_cand = t.get("side") in ("long", "short", "gap")', src)
+        self.assertIn('if is_cand and tot >= self.thr(code, "big")', src)
+        self.assertIn('if not est and is_cand:', src)
+    def test_watchlist_fallback(self):
+        src = open("dt/live.py", encoding="utf-8").read()
+        self.assertIn('os.environ.get("WATCHLIST_URL")', src)
