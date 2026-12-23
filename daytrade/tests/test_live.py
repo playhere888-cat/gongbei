@@ -63,7 +63,8 @@ class TLive(unittest.TestCase):
         out = mon.feed(live.parse_msg(msg("AAA", "101", 10 + 1000)), 600)
         self.assertFalse(any("💰" in t for t in out))
         out = mon.feed(live.parse_msg(msg("AAA", "101.5", 10 + 1000 + 600)), 615)  # 15 秒 600 張×101.5 ≈ 6 千萬
-        self.assertTrue(any("💰" in t for t in out))
+        self.assertFalse(any("💰" in t for t in out))  # 2026-12-23 降噪：big 不推 DC
+        self.assertTrue(any(e["type"] == "big" for e in mon.events))  # 事件檔保留供網站顯示
 
     def test_threshold_scales_with_average_value(self):
         T = {"AAA": {"name": "A", "side": None, "ex": "tse", "avgVal": 2e8},      # 均量 2 億 → 下限 3000 萬
@@ -79,8 +80,11 @@ class TLive(unittest.TestCase):
         mon = live.Monitor(T, LC)
         m = dict(msg("AAA", "100", 10), b="99.5_99_", g="300_5_", a="100.5_", f="3_")   # 300 張 × 99.5 ≈ 2985 萬 ≥ 2000 萬
         out = mon.feed(live.parse_msg(m), 1000)
-        self.assertTrue(any("委買大單" in x for x in out))
-        self.assertFalse(any("委買大單" in x for x in mon.feed(live.parse_msg(m), 1015)))   # 同價位 10 分鐘內不重複
+        self.assertFalse(any("委買大單" in x for x in out))  # 2026-12-23 降噪：wall 不推 DC
+        self.assertTrue(any(e["type"] == "wall" for e in mon.events))
+        n = len([e for e in mon.events if e["type"] == "wall"])
+        mon.feed(live.parse_msg(m), 1015)
+        self.assertEqual(len([e for e in mon.events if e["type"] == "wall"]), n)  # 同價位 10 分鐘內不重複記錄
         self.assertEqual(mon.events[-1]["type"], "wall")
 
     # ---- 盤中策略 ----
@@ -297,7 +301,8 @@ class OpenAuctionAndGap(unittest.TestCase):
         out = m.feed(self._q(100, 50000, o=100), 1015)  # 09:00 集合競價 5 萬張
         self.assertFalse(any("近60秒成交" in x for x in out), out)
         out = m.feed(self._q(100.5, 80000, o=100), 1030)  # 開盤後真的大量成交
-        self.assertTrue(any("近60秒成交" in x for x in out), out)
+        self.assertFalse(any("近60秒成交" in x for x in out), out)  # 降噪不推 DC
+        self.assertTrue(any(e["type"] == "big" for e in m.events), m.events)
 
     def test_gap_open_marks_reference_only(self):
         T = {"AAA": {"name": "A", "side": "long", "entry": 101.0, "stop": 98.0, "target": 104.0, "ex": "tse"}}
@@ -326,13 +331,16 @@ class WallMerge(unittest.TestCase):
         T = {"AAA": {"name": "A", "side": None, "ex": "tse", "avgVal": 2e8}}
         mon = live.Monitor(T, LC)
         m = dict(msg("AAA", "100", 10), b="99.5_", g="5_", a="100.5_101_101.5_", f="300_250_5_")
-        out = [x for x in mon.feed(live.parse_msg(m), 1000) if "委賣大單" in x]
-        self.assertEqual(len(out), 1)
-        self.assertIn("100.5×300張", out[0]); self.assertIn("101×250張", out[0])
-        m2 = dict(m, a="101_101.5_", f="320_5_")          # 冷卻中、沒有明顯更大 → 不再發
-        self.assertFalse(any("委賣大單" in x for x in mon.feed(live.parse_msg(m2), 1100)))
-        m3 = dict(m, a="102_", f="900_")                  # 比上次最大大一倍以上 → 再發
-        self.assertTrue(any("委賣大單" in x for x in mon.feed(live.parse_msg(m3), 1200)))
+        out = mon.feed(live.parse_msg(m), 1000)
+        self.assertFalse(any("委賣大單" in x for x in out))  # 2026-12-23 降噪：wall 不推 DC
+        walls = [e for e in mon.events if e["type"] == "wall"]
+        self.assertEqual({e["price"] for e in walls}, {100.5, 101})  # 事件檔逐價位保留
+        m2 = dict(m, a="101_101.5_", f="320_5_")          # 冷卻中、沒有明顯更大 → 不再記錄
+        mon.feed(live.parse_msg(m2), 1100)
+        self.assertEqual(len([e for e in mon.events if e["type"] == "wall"]), len(walls))
+        m3 = dict(m, a="102_", f="900_")                  # 比上次最大大一倍以上 → 再記錄
+        mon.feed(live.parse_msg(m3), 1200)
+        self.assertGreater(len([e for e in mon.events if e["type"] == "wall"]), len(walls))
 
 
 class LastTradePrice(unittest.TestCase):

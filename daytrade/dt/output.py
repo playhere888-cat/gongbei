@@ -91,6 +91,21 @@ def _outlook_line(outlook):
     return f"{icon} 大盤預估：{b.get('label', '')}（{b.get('score', 0):+.0f}）" + (f"｜{'、'.join(parts)}" if parts else "")
 
 
+def _marks_line(p):
+    """候選標記（斐波/乖離/量比/rr警示），標記觀察不計分。"""
+    parts = []
+    if p.get("fibZone"):
+        parts.append(f"🧭 斐波{p['fibZone']}" + (f" {p['fibPos']:.2f}" if p.get("fibPos") is not None else ""))
+    if p.get("ma20Dev") is not None:
+        parts.append(f"MA20乖離 {p['ma20Dev']:+.1f}%")
+    if p.get("volumeRatio") is not None:
+        parts.append(f"量比 {p['volumeRatio']:.2f}")
+    rr = p.get("riskReward")
+    if rr is not None and rr < 1.2:
+        parts.append("⚠️ 風報比<1.2")
+    return ("\n" + "・".join(parts)) if parts else ""
+
+
 def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outlook=None):
     L = [f"**當沖候選 {_md(trade_date)}**" + (f"（資料日 {_md(result['latest_date'])}）" if result else "")]
     ol = _outlook_line(outlook)
@@ -108,28 +123,29 @@ def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outl
             else:
                 L.append(f"🎯 **竭盡缺口做空**｜昨漲停、開高 {r['short_min']:g}%～{r['short_max']:g}%，盤中跌回昨收就推播放空、收盤買回"
                          f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；大盤{reg.get('label', '—')}；"
-                         f"3 年回測非多頭行情每筆約 +1.1%、勝率 61%）")
+                         f"新口徑績效樣本不足、觀察中）")
         else:
             L.append(f"🎯 **開盤跳空做空**｜09:00 開盤後推播：開盤漲 {r['short_min']:g}%～{r['short_max']:g}% → 開盤賣、收盤買回"
-                     f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；3 年回測每筆約 −0.6%）")
+                     f"（最多 {r['max_per_side']} 檔、每檔 1 張，候選池 {len(g['universe'])} 檔；樣本不足、觀察中）")
     if reason or not (result and result["picks"]):
         L.append("今天資料不足、暫不出候選。" if reason else "今天沒有任何一檔通過全部條件。")
         if reason:
             L.append(_md(reason))
     else:
-        L.append("📈 **做多候選**｜⚠️ 3 年回測每筆平均淨虧約 0.6%，請控制部位")
+        L.append("📈 **做多候選**｜新口徑績效樣本不足（進場 11 筆），請控制部位")
         for p in result["picks"]:
             L.append(f"\n**{p['rank']}. {_md(p['symbol'])} {_md(p['name'])}** {_md(p['sector'])}"
                      f"\n進 {p['entryPrice']} ／ 損 {p['stopPrice']} ／ 標 {p['targetPrice']}｜風報比 {p['riskReward']}"
                      + (f"\n開盤在 {p['openMin']:g}～{p.get('openHi', p['openMax']):g} 才做（開低不做；開到進場價以上算跳空不追）" if p.get("openMin") is not None else "")
+                     + _marks_line(p)
                      + f"\n{_md(p['reason'])}" + (f"\n單筆上限約 {p['posMax'][0]:,}～{p['posMax'][1]:,} 萬" if p.get("posMax") else ""))
     shorts = (result.get("shorts") or {}).get("picks", []) if result and not reason else []
     if shorts:
-        L.append("\n**── 做空候選（先賣後買）──**\n⚠️ 3 年回測每筆平均淨虧約 0.7%")
+        L.append("\n**── 做空候選（先賣後買）──**\n新口徑績效樣本不足（進場 6 筆）")
         for p in shorts:
             L.append(f"\n**{p['rank']}. {_md(p['symbol'])} {_md(p['name'])}** {_md(p['sector'])}"
                      f"\n空 {p['entryPrice']} ／ 損 {p['stopPrice']} ／ 標 {p['targetPrice']}｜風報比 {p['riskReward']}"
-                     f"\n{_md(p['reason'])}")
+                     + _marks_line(p) + f"\n{_md(p['reason'])}")
         L.append("⚠️ 已排除不可當沖、暫停先賣後買的股票；平盤以下能否放空、借券請自行確認。")
     if warnings:
         L.append("\n⚠️ " + "\n⚠️ ".join(_md(w) for w in warnings))

@@ -652,8 +652,7 @@ class Monitor:
             if lean == "內盤為主":
                 st["bigSellTs"] = now_ts
             rough = "，取樣少僅粗估" if len(w) < 3 else ""
-            out.append(f"💰 {label} 近{self.lc['big_window_sec']}秒成交 {tot / 1e8:.2f} 億（{lean}：外盤 {buy / 1e8:.2f}／內盤 {sell / 1e8:.2f}"
-                       + (f"／不明 {mid / 1e8:.2f}" if mid > 0 else "") + f"{rough}），現價 {z:g}（{pct:+.1f}%）")
+            # 2026-12-23 降噪：big 只寫事件檔供網站顯示，不推 Discord
             self._event(now_ts, type="big", code=code, name=t["name"] or q["name"], val=round(tot), buy=round(buy), sell=round(sell),
                         lean=lean, z=z, pct=round(pct, 2))
         # 開盤區間（ORB）：前 N 分鐘用當日高低記錄。開盤時 MIS 常回「-」（沒有成交價），
@@ -684,7 +683,7 @@ class Monitor:
                 big.sort(key=lambda x: x[0], reverse=(side == "bid"))   # 由最接近成交價的開始列
                 lst = "、".join(f"{price:g}×{size:,.0f}張" for price, size, _ in big)
                 tot = sum(v for _, _, v in big)
-                out.append(f"🧱 {label} {word}大單 {lst}（共約 {tot / 1e8:.2f} 億），現價 {z:g}（{pct:+.1f}%）")
+                # 2026-12-23 降噪：wall 只寫事件檔供網站顯示，不推 Discord
                 for price, size, val in big:
                     self._event(now_ts, type="wall", code=code, name=t["name"] or q["name"], side=side, price=price,
                                 size=size, val=round(val), z=z, pct=round(pct, 2))
@@ -1555,11 +1554,11 @@ class GapWatch:
         if picks and picks[0].get("entry") is not None:   # 竭盡缺口觸發
             rows = [f"🟩 {p['symbol']} {p['name']} 跌回昨收 {p['prevClose']:g}（開盤 {p['gap']:+.2f}%，現價 {p.get('px') or '—'}）" for p in picks]
             return ("🎯 竭盡缺口做空觸發：在昨收附近放空、13:25～13:30 收盤買回（每檔 1 張）\n" + "\n".join(rows)
-                    + "\n3 年回測（非多頭行情）每筆約 +1.1%、勝率 61%；單筆仍可能虧，請控制部位")
+                    + "\n新口徑績效樣本不足、觀察中；單筆仍可能虧，請控制部位")
         row = lambda p: f"{p['symbol']} {p['name']} 開 {p['open']:g}（{p['gap']:+.2f}%，昨收 {p['prevClose']:g}）"
         return ("🎯 開盤跳空做空" + ("（補充：較晚開出）" if late else "") + "：開盤漲 7%～9.5% → 開盤賣、收盤買回（每檔 1 張，13:25～13:30 收盤集合競價出場）\n"
                 + "\n".join("🟩 " + row(p) for p in picks)
-                + "\n⚠️ 3 年回測每筆約 −0.6%（收盤常鎖漲停買不回），請控制部位")
+                + "\n⚠️ 樣本不足、觀察中（收盤常鎖漲停買不回），請控制部位")
 
 
 
@@ -1922,6 +1921,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             + (f"\n…另 {len(stks) - 8} 檔見網站" if len(stks) > 8 else ""))
                     dc_send(text, stats)
                     print("🔔", text)
+                ups = [f for f in ups if f[0] == "long"]  # 2026-12-23 降噪：盤中選股空停推，只記錄結算（事件已落檔）
                 if ups:
                     ups.sort(key=lambda f: f[0])
                     stats["alerts"] += 1
