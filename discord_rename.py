@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """用 Discord Bot token 代改公杯伺服器頻道名＋排序（GitHub Actions 手動觸發）。
 
+分工定版（2026-12-23 使用者「幫我分工」）：機器人「大拇哥」只做頻道管理
+（改名、排序、補建、刪語音「一般」），不發推播、不發測試訊息；
+webhook 只做六分類推播與測試，一頻道一則（本檔 send_tests 只發 webhook）。
+
 Token 只從環境變數 DISCORD_BOT_TOKEN 讀（GitHub Actions secret），
 不寫入檔案、不印出。改名清單（2026-12-23 定版）：
   追蹤* -> ⭐-我的追蹤 / 一般 -> ⚡-當沖 / 大單 -> 💥-大單訊號

@@ -1,5 +1,16 @@
 # Discord 台股通知分類（2026-12-23 定版）
 
+## 分工定版（2026-12-23 使用者「幫我分工」）
+
+| 角色 | 只做 | 不做 | 程式 / workflow |
+|---|---|---|---|
+| 機器人「大拇哥」（`DISCORD_BOT_TOKEN`） | 頻道管理：改名、排序、補建 📋-盤前盤後、刪語音頻道「一般」 | 不發推播、不發測試訊息 | `discord_rename.py`（改名/排序/補建/刪除部分）、workflow `discord-rename` |
+| Webhook（旺財等各頻道 webhook） | 六分類正式推播與測試，一頻道一則 | 不改頻道、不排序 | `daytrade/dt/output.py` `post_discord`/`send_discord`、`daytrade/dt/live.py` `dc_send`、`daytrade/run.py`、`daytrade/selfcheck.py`、`discord_rename.py` `send_tests`（測試） |
+
+規則：正式推播程式不讀 `DISCORD_BOT_TOKEN`，live/dt/night/selfcheck 四個 workflow 不帶 bot token env；
+只有 `discord-rename` workflow 帶 bot token（管理）＋六分類 webhook env（測試）。
+測試每頻道只發 webhook 一則，不再機器人＋webhook 各一則重複。
+
 只分 6 類，不再細分。每則只進一個頻道（舊「重點頻道重複推」已取消），訊息開頭帶分類標籤。
 
 | 頻道（建議名） | 放什麼 | 通知建議 |
@@ -25,24 +36,18 @@
 | `DISCORD_WEBHOOK_BIG` | 💥-大單訊號 | 已建（2026-12-23） |
 | `DISCORD_WEBHOOK_REBOUND` | 📈-反彈訊號 | 已建（2026-12-23） |
 | `DISCORD_WEBHOOK_OVERNIGHT` | 🌙-隔日沖 | 已建（2026-12-23） |
-| `DISCORD_WEBHOOK_REPORT` | 📋-盤前盤後（新建） | 只差這個 |
+| `DISCORD_WEBHOOK_REPORT` | 📋-盤前盤後（新建） | 已建（2026-12-23） |
 
-使用者只剩一步：Discord 在 📋-盤前盤後 建 webhook（頻道設定 → 整合 → Webhook → 新增 → 複製網址，不要貼聊天），
-到 GitHub repo Settings → Secrets and variables → Actions 新增 `DISCORD_WEBHOOK_REPORT` 貼網址。
+六分類 webhook 已建齊並於 2026-12-23 14:04 實測全通（各頻道 HTTP 204，失敗 0 項）。
 
 ## 改回 webhook 推送（2026-12-23 使用者定版）
 通知一律走各分類 webhook，程式不讀 `DISCORD_BOT_TOKEN`、不機器人直推。
-bot token 只保留給 `discord_rename.py`（改頻道名/排序，workflow `discord-rename`）。
-live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TOKEN` env。
+bot token 只保留給 `discord_rename.py` 頻道管理（改名/排序/補建/刪語音，workflow `discord-rename`），
+測試訊息也走 webhook。live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TOKEN` env。
 
-### workflow 補 env 行（平台擋程式代推 workflow 檔，需在 GitHub 網頁編輯、commit 到 main）
-每行格式：`DISCORD_WEBHOOK_BIG: ${{ secrets.DISCORD_WEBHOOK_BIG }}`（其餘類推，縮排跟同區塊一致）。
-- `.github/workflows/live.yml`（現有 URL/ALERTS/KEY）：加 BIG、REBOUND、OVERNIGHT、REPORT 四行（KEY 行留著無妨，secret 不存在就是空值）
-- `.github/workflows/dt.yml`（現有 URL/ALERTS）：加 BIG、REBOUND、OVERNIGHT、REPORT 四行（不用加 KEY）
-- `.github/workflows/night.yml`（現有 URL）：加 OVERNIGHT 一行（夜盤避險走 🌙）
-- `.github/workflows/selfcheck.yml`（現有 URL）：加 REPORT 一行（系統自檢走 📋，沒加先備援 URL=⚡ 帶標籤）
-
-補齊前不漏：未補 env 的分類先進 ⚡-當沖（URL）帶分類標籤；補好下一輪排程自動分流，不用改程式。
+### workflow env（2026-12-23 已補齊並讀回驗證）
+live/dt/night/selfcheck 四個 workflow 已補 BIG、REBOUND、OVERNIGHT、REPORT env 行；
+`discord-rename` 帶 bot token＋六分類 webhook env（管理＋測試）。
 
 ## 頻道排序（2026-12-23 12:45 使用者截圖定版）
 📋-盤前盤後 移進 ⚡-當沖 所在分類，排 🌙-隔日沖 之後，分類內連續：
@@ -54,5 +59,4 @@ live/dt/night/selfcheck 四個 workflow 不需要、也不要加 `DISCORD_BOT_TO
 跨分類搬 📋 用 PATCH channel parent_id＋position，刪語音用 DELETE channel，
 冪等可重跑（已搬好/已刪跳過）。最後六分類各發一則 webhook 測試訊息，
 只發 webhook、不機器人直發（避免每頻道重複兩則，2026-12-23 使用者截圖糾正）；
-改名/排序仍用 bot token。
-使用者一步：GitHub repo → Actions → discord-rename → Run workflow，跑完截圖確認。
+改名/排序/補建/刪語音仍用 bot token。2026-12-23 已 Run 驗證：📋 就位、語音「一般」已刪、六頻道測試全通。

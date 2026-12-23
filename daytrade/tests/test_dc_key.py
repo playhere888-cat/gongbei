@@ -130,3 +130,19 @@ def test_daytrade_url_maintained_report_new_no_key(monkeypatch):
     live.dc_send("📋 盤前報告", st, category="report")
     live.dc_send("🎯 進場", st, category="daytrade")
     assert [u for _t, _n, u in sent[2:]] == ["https://report", "https://main"]
+
+
+def test_division_bot_management_webhook_push_only():
+    """分工定版防回歸：bot token 只在 discord_rename 管理，推播程式不讀 token、不機器人發訊息。"""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    push_files = ["daytrade/dt/output.py", "daytrade/dt/live.py",
+                  "daytrade/run.py", "daytrade/selfcheck.py"]
+    for rel in push_files:
+        src = (root / rel).read_text(encoding="utf-8")
+        assert 'environ.get("DISCORD_BOT_TOKEN"' not in src and 'environ["DISCORD_BOT_TOKEN"]' not in src, rel
+        assert "/messages" not in src or "webhook" in src.lower(), rel
+    rename_src = (root / "discord_rename.py").read_text(encoding="utf-8")
+    assert "DISCORD_BOT_TOKEN" in rename_src
+    assert "/messages" not in rename_src  # 機器人不發訊息，測試走 webhook
+    assert "api/webhooks/" in rename_src  # send_tests 只發 webhook

@@ -239,8 +239,9 @@ def dc_tag(text, category=None, event=None):
     return text if str(text).startswith(tag) else tag + " " + str(text)
 
 
-# webhook 推送（2026-12-23 使用者定版改回）：通知一律走各分類 DISCORD_WEBHOOK_*，
-# bot token 只給 discord_rename.py 改名/測試，通知程式不讀 DISCORD_BOT_TOKEN、不機器人直推。
+# 分工定版（2026-12-23 使用者「幫我分工」）：webhook 只做六分類推播與測試（一頻道一則）；
+# 機器人（DISCORD_BOT_TOKEN）只做頻道管理（改名/排序/補建/刪語音），不發推播、不發測試。
+# 通知程式不讀 DISCORD_BOT_TOKEN、不機器人直推；bot token 只在 discord_rename.py 管理部分。
 def post_discord(text, username="當沖候選", url=None, category=None):
     """webhook 推送；category 只供呼叫端標示分類，路由由 dc_route 決定 url。成功回 True，失敗 raise。"""
     url = url or os.environ.get("DISCORD_WEBHOOK_URL", "")
