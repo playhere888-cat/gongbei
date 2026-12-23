@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>公杯會｜股票酷東西整理・訊號與模擬績效</title>
+<meta name="description" content="盤勢狀態、今日候選重點、大單／反彈／隔日沖訊號說明、紙上模擬績效與統計參考依據。非投資建議。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="公杯會｜股票酷東西整理">
+<meta property="og:description" content="盤勢、今日候選、訊號說明、模擬績效與回測統計，一頁看懂。非投資建議，紙上模擬。">
+<meta property="og:url" content="https://playhere888-cat.github.io/gongbei/client.html">
+<meta property="og:image" content="https://playhere888-cat.github.io/gongbei/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="公杯會｜股票酷東西整理">
+<meta name="twitter:description" content="盤勢、今日候選、訊號說明、模擬績效與回測統計，一頁看懂。非投資建議。">
+<meta name="twitter:image" content="https://playhere888-cat.github.io/gongbei/og-image.png">
+<meta name="theme-color" content="#c81e23">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#f6f7f9;color:#1c2430;line-height:1.55}
+header{background:linear-gradient(135deg,#c81e23,#8f1218);color:#fff;padding:28px 18px 22px}
+header h1{margin:0 0 6px;font-size:28px}header p{margin:0;opacity:.92;font-size:15px}
+main{max-width:860px;margin:0 auto;padding:16px 14px 40px}
+section{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+h2{margin:0 0 12px;font-size:20px}h3{margin:14px 0 6px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:#f8f9fb;border:1px solid #e8ebf0;border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:22px}.kpi span{font-size:13px;color:#5b6572}
+.up{color:#c81e23}.down{color:#0a7d42}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid #eceef2;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+.wrap{overflow-x:auto}
+.tag{display:inline-block;background:#fff1f1;color:#a31319;border:1px solid #f3c2c4;border-radius:999px;padding:1px 8px;font-size:12px;margin-right:4px}
+.card{border:1px solid #e8ebf0;border-radius:10px;padding:12px;margin:10px 0}
+.card b{font-size:17px}.muted{color:#5b6572;font-size:13px}
+.note{background:#fff8e6;border:1px solid #f0dfae;border-radius:10px;padding:12px;font-size:14px}
+a.btn{display:inline-block;background:#c81e23;color:#fff;text-decoration:none;border-radius:999px;padding:10px 18px;font-weight:600;min-height:44px}
+footer{color:#5b6572;font-size:13px;padding:0 4px}
+@media(max-width:560px){header h1{font-size:24px}th,td{font-size:13px;padding:7px 4px}}
+</style>
+</head>
+<body>
+<header>
+<h1>🏆 公杯會・股票酷東西整理</h1>
+<p>盤勢、候選、訊號、模擬績效，一頁看懂。指標分析、量價關係，不情緒下單。</p>
+<p class="muted" id="updated" style="color:#ffd9db">資料載入中…</p>
+</header>
+<main>
+<section><h2>📊 盤勢狀態</h2><div class="kpis" id="market"><p class="muted">載入中…</p></div>
+<p class="muted" id="biasNotes"></p></section>
+
+<section><h2>🎯 今日候選重點</h2><div id="picks"><p class="muted">載入中…</p></div>
+<p class="muted">候選由量價、振幅、族群與法人動向篩選，附進場／停損／目標參考價。風報比低於 1.2 會標警示；不對不進，該走要走、該停要停。</p></section>
+
+<section><h2>🔔 訊號說明</h2>
+<div class="card"><b>💥 大單訊號</b><p>盤中大額成交連續同方向打入，代表主力資金進出。看量價是否跟上，單一筆大單不算訊號，連續累計達門檻才通知。</p></div>
+<div class="card"><b>📈 反彈訊號</b><p>大盤盤中跌深後（低點跌幅達門檻）反彈回收跌幅的比例分三級：初步／強勢／接近翻紅。找好的反彈點，不追高。</p></div>
+<div class="card"><b>🌙 隔日沖</b><p>尾盤篩選強勢漲停、急跌翻紅等型態，隔日開盤結算。初篩名單與嚴格結算名單分開標註，漲停假設成交屬樂觀假設（見績效口徑）。</p></div>
+<div class="card"><b>⚡ 策略訊號（sig）</b><p>五檔賣壓、爆量不漲等盤中型態訊號，先顯示觀察、累積樣本，證據不足不調參。</p></div>
+</section>
+
+<section><h2>🧪 紙上模擬績效</h2><div class="kpis" id="paper"><p class="muted">載入中…</p></div>
+<div class="note"><b>口徑揭露（先講清楚再看數字）：</b>虛擬本金 NT$1,000,000，單日總曝險上限＝當日權益 100%，含手續費、證交稅、來回滑價 0.1%、做空借券費假設 0.08%、隔日沖成本 0.571%。仍有樂觀假設：漲停假設必成交、停損假設 -3% 必成交，實際下單可能買不到或滑價更大。樣本期間短，過去績效不代表未來。</div>
+</section>
+
+<section><h2>📐 統計參考依據</h2><div class="wrap"><table id="stats">
+<thead><tr><th>訊號</th><th>樣本 n</th><th>勝率</th><th>平均</th><th>PF</th></tr></thead>
+<tbody><tr><td colspan="5" class="muted">載入中…</td></tr></tbody></table></div>
+<p class="muted">n &lt; 20 標「證據不足」，只觀察不下結論。原則：不過度回測——重大事件會扭曲回測判斷；以訊號、量價與投信／外資動向為主，每週檢討。</p></section>
+
+<section><h2>🧭 怎麼用這一頁</h2>
+<p>先看盤勢偏向，再看候選與風報比，訊號出現時對照統計表看樣本數。完整即時監控、圖表與個股頁在主站：</p>
+<p><a class="btn" href="./?v=client">開啟公杯會主站</a></p></section>
+
+<footer>
+<p><b>免責聲明：</b>本頁為個人研究整理與紙上模擬紀錄，非投資建議、非證券投資顧問服務，不保證獲利。候選與訊號僅供參考，買賣決策與盈虧由使用者自行負責。資料來源：臺灣證券交易所、櫃買中心等公開資料，更新時間見頁首。</p>
+<p>© 公杯會</p>
+</footer>
+</main>
+<script>
+var v="?v="+Date.now();
+function j(u){return fetch(u+v).then(function(r){if(!r.ok)throw new Error(u);return r.json()})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function num(x,d){return x==null||isNaN(x)?"—":Number(x).toLocaleString("zh-TW",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function pct(x){if(x==null||isNaN(x))return"—";var c=x>0?"up":x<0?"down":"";return '<span class="'+c+'">'+(x>0?"+":"")+num(x,2)+"%</span>"}
+Promise.allSettled([j("picks.json"),j("data/market.json"),j("data/signals.json")]).then(function(rs){
+ var picks=rs[0].status==="fulfilled"?rs[0].value:null,
+     mkt=rs[1].status==="fulfilled"?rs[1].value:null,
+     sig=rs[2].status==="fulfilled"?rs[2].value:null;
+ document.getElementById("updated").textContent=
+   "候選交易日 "+(picks?picks.tradeDate:"—")+"・資料更新 "+(mkt?mkt.updated:"—")+"（台北時間）";
+ if(mkt&&mkt.outlook){var o=mkt.outlook,b=o.bias||{},ms=o.market_state||{};
+  document.getElementById("market").innerHTML=
+   '<div class="kpi"><b>'+num(o.taiex&&o.taiex.close,2)+'</b><span>加權指數收盤 '+pct(o.taiex&&o.taiex.chg)+'</span></div>'+
+   '<div class="kpi"><b>'+esc(b.label||"—")+" "+num(b.score,0)+'</b><span>盤勢偏向分數</span></div>'+
+   '<div class="kpi"><b>'+esc(ms.label||"—")+'</b><span>盤勢狀態</span></div>'+
+   '<div class="kpi"><b>'+pct(o.night_chg)+'</b><span>台指夜盤</span></div>';
+  document.getElementById("biasNotes").textContent=(b.notes||[]).join("・");
+ }
+ if(picks){function card(p,side){return '<div class="card"><b>'+esc(p.symbol)+" "+esc(p.name)+'</b> <span class="tag">'+side+'</span><span class="tag">'+esc(p.sector||"")+'</span>'+
+   (p.riskReward!=null&&p.riskReward<1.2?'<span class="tag">⚠️ 風報比 '+num(p.riskReward,2)+'</span>':"")+
+   '<div class="muted">進場 '+num(p.entryPrice,2)+"・停損 "+num(p.stopPrice,2)+"・目標 "+num(p.targetPrice,2)+"・風報比 "+num(p.riskReward,2)+"・量比 "+num(p.volumeRatio,1)+"x</div>"+
+   '<div>'+esc(p.reason||"")+"</div></div>"}
+  var h=(picks.picks||[]).map(function(p){return card(p,"做多候選")}).join("")+
+        (picks.shorts||[]).map(function(p){return card(p,"做空候選")}).join("");
+  document.getElementById("picks").innerHTML=h||'<p class="muted">今日無候選（偏向過弱或條件未達），不硬湊名單。</p>';
+ }
+ if(mkt&&mkt.paper){var p=mkt.paper;
+  document.getElementById("paper").innerHTML=
+   '<div class="kpi"><b>NT$'+num(p.equity)+'</b><span>紙上權益（本金 100 萬）</span></div>'+
+   '<div class="kpi"><b>'+pct(p.retPct)+'</b><span>累計報酬</span></div>'+
+   '<div class="kpi"><b>'+num(p.trades)+" 筆</b><span>已結算交易</span></div>"+
+   '<div class="kpi"><b>'+num(p.winRate)+"%</b><span>勝率</span></div>"+
+   '<div class="kpi"><b>'+pct(p.maxDD)+'</b><span>最大回撤</span></div>';
+ }
+ if(sig&&sig.groups){
+  document.querySelector("#stats tbody").innerHTML=sig.groups.map(function(g){var a=g.all||{};
+   return "<tr><td>"+esc(g.label)+(a.n<20?' <span class="tag">證據不足</span>':"")+"</td><td>"+num(a.n)+"</td><td>"+(a.win==null?"—":num(a.win)+"%")+"</td><td>"+pct(a.avg)+"</td><td>"+(a.pf==null?"—":num(a.pf,2))+"</td></tr>"}).join("");
+ }
+}).catch(function(){document.getElementById("updated").textContent="資料載入失敗，請稍後重新整理。"});
+</script>
+</body>
+</html>
