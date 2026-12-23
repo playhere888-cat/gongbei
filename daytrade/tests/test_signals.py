@@ -34,3 +34,21 @@ def test_flow_stop_floor(tmp_path, monkeypatch):
               open("data/flow/2026-12-16.json", "w"))
     rows = signals.collect()
     assert [r["ret"] for r in rows] == [-3.0, -5.85]   # 盤中選股扣滑價 0.1%
+
+
+def test_sig_settlement_groups(tmp_path, monkeypatch):
+    # 2026-12-23 稽核：sig 十類結算入 signals，依 sig 種類分組
+    import json as _j
+    from dt import signals
+    d = tmp_path / "flow"; d.mkdir()
+    (d / "2026-12-23.json").write_text(_j.dumps({"events": [
+        {"type": "sig", "sig": "爆量不漲", "side": "short", "t": "10:10:29", "code": "2880", "name": "華南金", "ret": -2.04},
+        {"type": "sig", "sig": "ORB", "t": "09:35:00", "code": "2330", "name": "台積電", "ret": 1.5},
+    ]}), encoding="utf-8")
+    monkeypatch.setattr(signals, "FLOW_DIR", str(d))
+    monkeypatch.setattr(signals, "REVIEW_DIR", str(tmp_path / "none1"))
+    monkeypatch.setattr(signals, "ON_DIR", str(tmp_path / "none2"))
+    rows = signals.collect()
+    kinds = {(r["kind"], r["side"]) for r in rows}
+    assert ("sig_爆量不漲", "short") in kinds
+    assert ("sig_ORB", "long") in kinds   # 舊紀錄缺 side 預設 long

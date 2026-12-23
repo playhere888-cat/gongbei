@@ -523,7 +523,7 @@ function loadStocks() {
   if (stocksLoading) return stocksLoading;
   stocksLoading = fetch("data/stocks.json", {cache: "no-cache"}).then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (j && Array.isArray(j.stocks)) { buildStocks(j.stocks); render(); if (LIVE && LIVE.quotes) applyLiveQuotes(LIVE.quotes); return true; }
+      if (j && Array.isArray(j.stocks)) { buildStocks(j.stocks); render(true); if (LIVE && LIVE.quotes) applyLiveQuotes(LIVE.quotes); return true; }
       return false;
     }).catch(function () { return false; });
   return stocksLoading;
@@ -534,7 +534,7 @@ function loadExtra() {
   extraLoaded = true;
   [["data/review.json", "REVIEW"], ["data/signals.json", "SIG"], ["data/perf.json", "PERF"]].forEach(function (pair) {
     fetch(pair[0], {cache: "no-cache"}).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j) { window[pair[1]] = j; if (pair[1] === "REVIEW") REVIEW = j; if (pair[1] === "SIG") SIG = j; if (pair[1] === "PERF") PERF = j; render(); } })
+      .then(function (j) { if (j) { window[pair[1]] = j; if (pair[1] === "REVIEW") REVIEW = j; if (pair[1] === "SIG") SIG = j; if (pair[1] === "PERF") PERF = j; render(true); } })
       .catch(function () {});
   });
 }
@@ -587,8 +587,11 @@ function subNav(tab, box, opts) {
     }}, o[1]); })));
   return function (k) { return k === cur; };
 }
-function render() {
+window.__dtRender = render;   // sweep 偵測用
+function render(keep) {
   var app = document.getElementById("app");
+  var keepY = keep ? window.scrollY : 0, openKeys = {};
+  if (keep) app.querySelectorAll("details[open] > summary").forEach(function (sm) { openKeys[sm.textContent.trim().slice(0, 40)] = 1; });
   app.innerHTML = "";
   if (!stocksLoaded && state.tab !== "picks" && state.tab !== "outlook") loadStocks();
   var view = {picks: renderPicks, ov: renderOverview, outlook: renderOutlook, inst: renderInst, query: renderQuery, search: renderSearch, disp: renderDisp}[state.tab] || renderPicks;
@@ -598,6 +601,12 @@ function render() {
     h("div", {style: "padding:2px 12px 10px"}, themeBar(), sourceLine(), debugBar())));
   app.appendChild(h("p", {class: "note", style: "text-align:center;font-size:12px"}, "僅依公開資料與固定規則計算，不是投資建議。"));
   if (LIVE && LIVE.index && liveFresh()) applyLiveIndex(LIVE.index);
+  if (keep) {   // 非同步資料載入重繪：保留捲動位置與展開狀態（稽核修復）
+    app.querySelectorAll("details > summary").forEach(function (sm) {
+      if (openKeys[sm.textContent.trim().slice(0, 40)]) sm.parentNode.open = true;
+    });
+    window.scrollTo(0, keepY);
+  }
 }
 
 // 外觀：跟隨系統／淺色／深色（存在這台裝置）
@@ -1542,7 +1551,7 @@ function renderOutlook() {
   var ms = O.market_state;
   if (ms) {
     c1.appendChild(h("p", {class: "note"}, "🧭 盤勢狀態：" + ms.label + "（距20MA " + olPct(ms.dist20) + "・20日區間 " + ms.range20 + "%）" +
-      (ms.sweep ? "　⚡掃損標記：" + ms.sweep.date + " 跌破前20日低 " + fmt1(ms.sweep.prior_low) + "（" + ms.sweep.dip_pct + "%）後收回" : "") +
+      (ms.sweep ? "　⚡掃損標記：" + ms.sweep.date + " 跌破前20日低 " + fmt1(ms.sweep.prior_low) + "（" + ms.sweep.dip_pct + "%）後收回" : "　掃損標記：無（近3日未跌破前20日低後收回）") +
       "　" + (ms.note || "")));
   }
   if (on("sum") && LIVE && LIVE.preopen && LIVE.preopen.date === new Date().toLocaleDateString("en-CA", {timeZone: "Asia/Taipei"})) {

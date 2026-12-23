@@ -803,7 +803,7 @@ class Monitor:
         skipped = ("skip", code) in self.sent   # 開盤濾網已判今天不做：策略訊號照發但註明只供參考
 
         def sig(kind, text):
-            self._event(now_ts, type="sig", sig=kind, code=code, name=t["name"] or q["name"], z=z, pct=round(pct, 2),
+            self._event(now_ts, type="sig", side="long", sig=kind, code=code, name=t["name"] or q["name"], z=z, pct=round(pct, 2),
                         vwap=round(vwap, 2) if vwap else None, **({"skip": True} if skipped else {}))
             out.append(text + warn + ("（開盤不在濾網區間，今天不做，僅參考）" if skipped else ""))
 
@@ -1174,13 +1174,14 @@ def load_profiles(today, days=5, win=5, min_bars=150):
 FLOW_DIR = os.path.join("data", "flow")
 
 
-def save_flow(mon, day, summary, pick_summary=None):
+def save_flow(mon, day, summary, pick_summary=None, sig_summary=None):
     """大單打入／盤中選股訊號與到收盤的結果存 data/flow/D.json（累積後用來評估訊號好不好）。"""
     try:
         os.makedirs(FLOW_DIR, exist_ok=True)
         with open(os.path.join(FLOW_DIR, f"{day}.json"), "w", encoding="utf-8") as f:
             json.dump({"date": day, "summary": summary, "pickSummary": pick_summary,
-                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio")]},
+                       "sigSummary": sig_summary,
+                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig")]},
                       f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass
@@ -1972,6 +1973,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
         sleep(max(1.0, lc["poll_sec"] * backoff - (now_fn() - t0).total_seconds()))
     try:
         fe, pe, se = mon.flow_eval(), mon.flow_eval("pick"), mon.flow_eval("streak")
+        ge = mon.flow_eval("sig")   # 策略訊號（sig 十類）結算入 signals（2026-12-23 稽核修復）
         oe = mon.flow_eval("ob_ratio")   # 開盤內外盤觀察：只結算記錄，不推播
         for lab, ev in (("大單打入", fe), ("盤中選股", pe), ("大單連買連賣", se)):
             if ev["long"]["n"] or ev["short"]["n"]:
@@ -1979,7 +1981,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                                for k, v in ev.items() if v["n"])
                 run.note(f"{lab}訊號到收盤（扣成本約 {lc['flow_cost_pct']}%）：{msg}")
                 dc_send(f"📊 今日{lab}訊號結果（訊號價→收盤，扣成本約 {lc['flow_cost_pct']}%）：{msg}", stats)
-        save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe)  # 無訊號日也存零筆結算，自檢才分得清「無訊號」與「沒結算」
+        save_flow(mon, today.strftime("%Y-%m-%d"), fe, pe, ge)  # 無訊號日也存零筆結算，自檢才分得清「無訊號」與「沒結算」
     except Exception as ex:  # noqa: BLE001
         run.note(f"大單訊號結算失敗：{ex!r}"[:200])
     if mon.pstat:

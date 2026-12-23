@@ -45,10 +45,11 @@ def collect(days=60):
     fdays = sorted(f[:-5] for f in (os.listdir(FLOW_DIR) if os.path.isdir(FLOW_DIR) else []) if f.endswith(".json"))
     for d in fdays[-days:]:
         for e in (_load(os.path.join(FLOW_DIR, d + ".json")) or {}).get("events") or []:
-            if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak", "ob_ratio"):
+            if e.get("ret") is not None and e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig"):
                 ret = e["ret"] - SLIP_PCT
                 ret = max(ret, -FLOW_STOP_PCT) if e["type"] == "flow" else ret   # 大單打入停損下限（歷史紀錄一併套用）
-                rows.append({"date": d, "kind": e["type"], "side": e.get("side"), "t": e.get("t", ""), "ret": ret,
+                kind = "sig_" + e["sig"] if e["type"] == "sig" and e.get("sig") else e["type"]
+                rows.append({"date": d, "kind": kind, "side": e.get("side") or "long", "t": e.get("t", ""), "ret": ret,
                              "code": e.get("code"), "name": e.get("name")})
     rdays = sorted(f[:-5] for f in (os.listdir(REVIEW_DIR) if os.path.isdir(REVIEW_DIR) else []) if f.endswith(".json"))
     for d in rdays[-days:]:
@@ -83,12 +84,12 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "on_lu", "on_rev", "on_ld", "on_weak"):
+    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "on_lu", "on_rev", "on_ld", "on_weak") + tuple(sorted({r["kind"] for r in rows if r["kind"].startswith("sig_")})):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:
                 continue
-            g = {"kind": kind, "label": LABEL[kind], "side": side, "all": stats([r["ret"] for r in rs]),
+            g = {"kind": kind, "label": LABEL.get(kind, "策略訊號・" + kind[4:]), "side": side, "all": stats([r["ret"] for r in rs]),
                  "recent": stats([r["ret"] for r in rs if r["date"] >= cut])}
             olds = [r["oldRet"] for r in rs if r.get("oldRet") is not None]
             if olds:   # 舊離場口徑雙軌（固定停利/停損；2026-12-23 保本+移動上線）
@@ -97,7 +98,7 @@ def build(out_dir="docs", days=60, recent=20):
             for r in sorted(rs, key=lambda x: (x["date"], x["t"])):
                 cum += r["ret"]; pts.append([r["date"], round(cum, 2)])
             g["cum"] = pts
-            if kind in ("flow", "pick", "streak", "ob_ratio"):
+            if kind in ("flow", "pick", "streak", "ob_ratio") or kind.startswith("sig_"):
                 g["byTime"] = [{"from": a, "to": b, **stats([r["ret"] for r in rs if a <= r["t"][:5] < b])} for a, b in BUCKETS]
             out["groups"].append(g)
     out["rows"] = sorted((r for r in rows if r.get("code")), key=lambda r: (r["date"], r["t"]))[-300:]
