@@ -4014,6 +4014,17 @@ function reviewBox() {
     return h("button", {class: "chip btn" + (i === sel ? " on" : ""), onclick: function () {
       try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(); }},
       d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0)}, money((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0))); })));
+  var _curve = (MARKET.paper || {}).curve || [];
+  if (_curve.length) {
+    var _cum = _curve.reduce(function (s, c) { return s + (c.net || 0); }, 0);
+    var _recent = days.slice(0, 10).reduce(function (s, d) {
+      var c = _curve.filter(function (x) { return x.date === d.date; })[0];
+      return s + ((c && c.net) || 0); }, 0);
+    box.appendChild(h("p", {class: "small"}, "累計損益（" + _curve[0].date.slice(5).replace("-", "/") + " 起）",
+      h("b", {class: rvCls(_cum)}, " " + money(_cum) + " 元"),
+      "・近 10 天合計 ", h("b", {class: rvCls(_recent)}, money(_recent) + " 元"),
+      "（上方只顯示近 10 天）"));
+  }
   var P = MARKET.paper;
   if (P) {
     box.appendChild(h("details", {style: "margin:6px 0"}, h("summary", {}, "最近交易（點選展開）"),
