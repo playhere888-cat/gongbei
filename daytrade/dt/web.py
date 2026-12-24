@@ -3474,7 +3474,7 @@ function entryChecklist(x) {
               x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
               (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag", style: "white-space:normal", title: "時光機模擬一萬次"}, "⌛ 模擬：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
               x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null,
-              x.fibZone ? h("div", {class: "tag keytag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null,
+              x.fibZone ? h("div", {class: "tag keytag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "") + (x.qualityTier ? "・品質" + x.qualityTier + "（影子）" : "")) : null,
               cs.fail.length ? h("div", {class: "tag warn", style: "white-space:normal"}, "未過：" + cs.fail.join("、")) : null, entryChecklist(x))),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
           h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {class: lowRr ? "warn" : ""}, f2(x.riskReward) + (lowRr ? "⚠️不進" : "")), ));
@@ -3885,7 +3885,18 @@ function corePerfTable() {
         (sh.shortHeadwind.n ? "・平均 " + fp(sh.shortHeadwind.avgPct) + "・勝率 " + sh.shortHeadwind.winRate + "%" : "（尚無樣本）") +
         (sh.shortHeadwind.n < 20 ? "・證據不足" : "") +
         "；一般：" + sh.shortNormal.n + " 筆・平均 " + fp(sh.shortNormal.avgPct) +
-        "。逆風只影子記錄不進場，累積 20 筆再議。"))) : null;
+        "。逆風只影子記錄不進場，累積 20 筆再議。")),
+    sh.qualityHigh ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 做多品質分層影子"),
+      h("div", {class: "evmeta"}, "高：" + sh.qualityHigh.n + " 筆・平均 " + fp(sh.qualityHigh.avgPct) +
+        "；中：" + sh.qualityMid.n + " 筆・平均 " + fp(sh.qualityMid.avgPct) +
+        "；低：" + sh.qualityLow.n + " 筆" + (sh.qualityLow.n ? "・平均 " + fp(sh.qualityLow.avgPct) : "") +
+        "。量比/斐波/乖離合成，只標記對照不改選股，累積 20 筆再議。")) : null,
+    sh.trustBuy ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 投信加權影子"),
+      h("div", {class: "evmeta"}, "投信買超：" + sh.trustBuy.n + " 筆・平均 " + fp(sh.trustBuy.avgPct) +
+        "；無：" + sh.trustNone.n + " 筆・平均 " + fp(sh.trustNone.avgPct) +
+        "；昨日漲停：" + sh.prevLu.n + " 筆・平均 " + fp(sh.prevLu.avgPct) +
+        "。影子排序投信 +1.5、昨日漲停 -1.0，不寫死，累積 20 筆再議。" +
+        (sh.lateFlow ? " 盤中訊號 11:00 後時段閘門擋下 " + sh.lateFlow.n + " 筆・平均 " + fp(sh.lateFlow.avgPct) + "（只記錄不佔曝險）。" : ""))) : null) : null;
   return h("div", {}, h("div", {class: "wrap"}, t), evGrid, ledgerBox(P), kellyBox(P), compareChart(P),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));

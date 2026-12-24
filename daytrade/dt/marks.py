@@ -35,3 +35,22 @@ def cand_marks(hist, entry, target):
     if vols:
         out["avgVol5"] = round(sum(vols) / len(vols))
     return out
+
+
+def quality_score(vol_ratio, zone, ma_dev):
+    """做多品質分影子（2026-12-24 使用者拍板 1-4 調整）：量比/斐波/乖離合成，只影子對照不改選股。
+    證據：量比>2.5 PF 5.41、斐波低檔全勝高檔 PF 0.16、MA20 乖離>15% PF 0.21（樣本小，累積 20 筆再議）。"""
+    s = 0
+    if vol_ratio is not None:
+        s += 1 if vol_ratio > 2.5 else -1 if vol_ratio < 1.5 else 0
+    if zone == "低檔":
+        s += 1
+    elif zone == "高檔":
+        s -= 1
+    if ma_dev is not None and ma_dev > 15:
+        s -= 1
+    return s
+
+
+def quality_tier(score):
+    return "高" if score >= 1 else "低" if score <= -1 else "中"

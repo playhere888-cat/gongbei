@@ -20,6 +20,8 @@ import glob
 import json
 import os
 
+from .marks import quality_score, quality_tier
+
 CAPITAL = 1_000_000
 
 
@@ -96,8 +98,11 @@ STOP_SLIP_PCT = 0.2      # 候選停損出場滑價（名目 %）
 FLOOR_PCT = -3.2         # 盤中/隔日沖封頂含滑價（舊 -3.0）
 # 分倉驗證（2026-12-24 使用者拍板）：每策略獨立曝險額度（當日權益 %），總封頂 100%。
 # 隔日沖原佔 69/80 筆擠掉其他策略，降至 50% 保留候選/缺口/盤中訊號驗證額度。
-BUCKETS = {"overnight": ("隔日沖", 50), "longs": ("做多候選", 15), "shorts": ("做空候選", 10),
-           "gapShorts": ("竭盡缺口做空", 10), "flow": ("盤中訊號", 15)}
+BUCKETS = {"overnight": ("隔日沖", 50), "longs": ("做多候選", 15), "shorts": ("做空候選", 15),
+           "gapShorts": ("竭盡缺口做空", 15), "flow": ("盤中訊號", 5)}
+# 分倉再分配（2026-12-24 1-4 調整）：盤中訊號紙上淨利為負 PF 0.47，15%→5%；
+# 做空/缺口各 10%→15%，總封頂維持 100%。
+FLOW_CUTOFF = "11:00"    # 盤中訊號時段閘門：11:00 後只記錄結算不佔紙上曝險（11 時後 PF 0.51/0）
 RISK_PCT = 0.75          # 單筆風險 0.75%（0.5–1% 區間中值，候選股數依此）
 DAILY_STOP_PCT = -1.5    # 單日虧損達當日權益 -1.5% 停手（紙上閘門）
 LOSE_STREAK_STOP = 2     # 連虧 2 筆當日停手
@@ -126,7 +131,17 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     curve, trades = [], []
     skipped = 0            # 曝險上限截斷筆數
     gated_skipped = 0      # 風控閘門（單日-1.5%/連虧2）擋下筆數
-    shadow = []            # 逆風/rr 影子對照（候選逐筆）
+    shadow = []            # 逆風/rr/品質/投信 影子對照（候選逐筆）
+    time_gated = 0         # 盤中訊號 11:00 後時段閘門擋下筆數（只記錄不佔曝險）
+    late_flow = []         # 時段閘門擋下的盤中訊號影子結算
+    picks_by_date = {}     # picks 封存（量比/斐波/乖離/標籤）供品質與投信影子回連
+    _picks_dir = os.path.join(os.path.dirname(os.path.normpath(reviews_dir)), "picks")
+    for f in sorted(glob.glob(os.path.join(_picks_dir, "*.json"))):
+        try:
+            d = json.load(open(f))
+        except Exception:
+            continue
+        picks_by_date[os.path.basename(f)[:-5]] = {pk.get("symbol"): pk for pk in d.get("picks") or []}
     ledger = {"actual": [], "truncated": [], "gated": []}  # 影子帳本三組（2026-12-24）
     funnel = {"total": 0, "triggered": 0, "miss": 0, "gap": 0, "openskip": 0, "nodata": 0, "other": 0}
     second_entry = []      # 第二進場影子：被開盤濾網/跳空擋掉者若照做的 whatIf 結算
@@ -223,8 +238,13 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                     continue
                 rr0 = (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
                        if t.get("target") and t.get("stop") and t["entry"] != t["stop"] else None)
+                _pk = picks_by_date.get(date, {}).get(t["symbol"], {}) if kind == "longs" else {}
                 shadow.append({"date": date, "kind": kind, "code": t["symbol"],
-                               "net": t.get("netPct") or 0, "rr": rr0, "idxChg": idx_changes.get(date)})
+                               "net": t.get("netPct") or 0, "rr": rr0, "idxChg": idx_changes.get(date),
+                               "qualityTier": _pk.get("qualityTier") or (quality_tier(quality_score(
+                                   _pk.get("volumeRatio"), _pk.get("fibZone"), _pk.get("ma20Dev")))
+                                   if _pk else None),
+                               "tags": _pk.get("tags") or []})
                 dist = abs(t["entry"] - t["stop"]) if t.get("stop") else t["entry"] * 0.03
                 shares = int(day_start * RISK_PCT / 100 / dist) if dist else 0
                 shares = min(shares, int(day_start * 0.25 / t["entry"]),
@@ -267,6 +287,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 hypo = {"date": date, "code": e.get("code", ""), "kind": bucket,
                         "net": round(notional * max(e["_ret"], FLOOR_PCT) / 100),
                         "pct": round(max(e["_ret"], FLOOR_PCT), 2)}
+                if e["type"] != "on" and (e.get("t") or "")[:5] >= FLOW_CUTOFF:
+                    time_gated += 1; late_flow.append({"net": hypo["pct"]}); continue
                 if e.get("code") and e["code"] in seen:
                     skipped += 1; ledger["truncated"].append(hypo); continue
                 if gated and (e["type"] != "on" or day_net <= day_start * DAILY_STOP_PCT / 100):
@@ -365,7 +387,14 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         "longLowRr": _shadow_agg([r for r in shadow if r["kind"] == "longs"
                                   and r["rr"] is not None and r["rr"] < RR_SHADOW]),
         "longHighRr": _shadow_agg([r for r in shadow if r["kind"] == "longs"
-                                   and r["rr"] is not None and r["rr"] >= RR_SHADOW])}
+                                   and r["rr"] is not None and r["rr"] >= RR_SHADOW]),
+        "qualityHigh": _shadow_agg([r for r in shadow if r.get("qualityTier") == "高"]),
+        "qualityMid": _shadow_agg([r for r in shadow if r.get("qualityTier") == "中"]),
+        "qualityLow": _shadow_agg([r for r in shadow if r.get("qualityTier") == "低"]),
+        "trustBuy": _shadow_agg([r for r in shadow if "投信買超" in (r.get("tags") or [])]),
+        "trustNone": _shadow_agg([r for r in shadow if r["kind"] == "longs" and "投信買超" not in (r.get("tags") or [])]),
+        "prevLu": _shadow_agg([r for r in shadow if "昨日漲停" in (r.get("tags") or [])]),
+        "lateFlow": _shadow_agg(late_flow)}
     bucket_rows = []
     kind_bucket = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"}
     for key, (label, pct) in BUCKETS.items():
@@ -378,6 +407,11 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                   "連虧 2 筆停（擋下 %d 筆）；做空逆風（指數 ≥+1%%）先影子對照；做多 rr<1.2 已擋進場（2026-12-24）。"
                   "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (gated_skipped, format(equity, ","),
                   (equity - CAPITAL) / CAPITAL * 100, len(trades))})
+    notes.append({"date": "2026-12-24", "text": "1-4 調整（使用者拍板）：做多品質分層影子（量比/斐波/乖離，"
+                  "只標記對照不改選股）、盤中訊號紙上曝險限 11:00 前（擋下 %d 筆只記錄）、分倉再分配"
+                  "盤中 15%%→5%%、做空/缺口各 10%%→15%%（總封頂 100%%）、投信買超加權影子排序（昨日漲停扣分）。"
+                  "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (time_gated, format(equity, ","),
+                  (equity - CAPITAL) / CAPITAL * 100, len(trades))})
     def _led(rows):
         a = _agg(rows)
         a["avgPct"] = round(sum(r["pct"] for r in rows) / len(rows), 2) if rows else None
@@ -389,7 +423,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     return {"ledger": {k: _led(v) for k, v in ledger.items()},
             "funnel": {**funnel, "triggerRate": round(funnel["triggered"] / funnel["total"] * 100) if funnel["total"] else None},
             "secondEntry": _led(second_entry),
-            "buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": gated_skipped,
+            "buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": gated_skipped, "timeGated": time_gated,
             "tradesByDay": trades_by_day, "byDay": by_day,
             "byRegime": by_regime(trades, taiex_changes(taiex_path)),
             "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
