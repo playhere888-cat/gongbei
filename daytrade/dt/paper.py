@@ -94,6 +94,15 @@ FEE_RATE, FEE_DISCOUNT, TAX_RATE, MIN_FEE, BORROW_RATE = 0.001425, 0.6, 0.0015, 
 LIMIT_FILL = 0.5         # 漲停/跌停排隊成交率假設（2026-12-24，名目減半）
 STOP_SLIP_PCT = 0.2      # 候選停損出場滑價（名目 %）
 FLOOR_PCT = -3.2         # 盤中/隔日沖封頂含滑價（舊 -3.0）
+# 分倉驗證（2026-12-24 使用者拍板）：每策略獨立曝險額度（當日權益 %），總封頂 100%。
+# 隔日沖原佔 69/80 筆擠掉其他策略，降至 50% 保留候選/缺口/盤中訊號驗證額度。
+BUCKETS = {"overnight": ("隔日沖", 50), "longs": ("做多候選", 15), "shorts": ("做空候選", 10),
+           "gapShorts": ("竭盡缺口做空", 10), "flow": ("盤中訊號", 15)}
+RISK_PCT = 0.75          # 單筆風險 0.75%（0.5–1% 區間中值，候選股數依此）
+DAILY_STOP_PCT = -1.5    # 單日虧損達當日權益 -1.5% 停手（紙上閘門）
+LOSE_STREAK_STOP = 2     # 連虧 2 筆當日停手
+SHORT_HEADWIND_PCT = 1.0 # 做空逆風影子：指數當日漲幅 ≥+1% 的做空候選只記錄對照不寫死
+RR_SHADOW = 1.2          # 做多 rr<1.2 影子對照門檻
 
 
 def _cand_net(t, shares, short, stop_slip=True):
@@ -116,6 +125,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     equity = CAPITAL
     curve, trades = [], []
     skipped = 0            # 曝險上限截斷筆數
+    gated_skipped = 0      # 風控閘門（單日-1.5%/連虧2）擋下筆數
+    shadow = []            # 逆風/rr 影子對照（候選逐筆）
+    idx_changes = taiex_changes(taiex_path)
     floor_saved = 0        # 封頂救回金額（原始 ret 低於 FLOOR_PCT 的部分）
     old_net_total = 0      # 舊口徑雙軌：同批交易舊假設淨損益合計
     # 盤中訊號（大單打入/盤中選股/大單連買連賣）：每筆固定名目 NT$10 萬（做空 5 萬），ret 已扣 0.35% 成本、再扣滑價
@@ -166,37 +178,55 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             reviews[d["date"]] = d
     for date in sorted(set(reviews) | set(flow_by_date)):
         cap = equity * EXPOSURE_CAP_PCT / 100   # 當日開始權益 100%
+        day_start = equity
         used, day_net = 0, 0
+        bucket_used = {k: 0 for k in BUCKETS}
+        lose_streak = 0
+        gated = False
         seen = set()   # 同檔同日只進一筆（優先序高者保留，2026-12-23）
         d = reviews.get(date) or {}
         evs = flow_by_date.get(date, [])
-        # 曝險優先序（2026-12-23 使用者定）：隔日沖依成交值先、盤中訊號次、候選最後
-        queue = [("ev", e) for e in sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))]
-        queue += [("cand", "gapShorts", t) for t in d.get("gapShorts") or []]
+        # 分倉後佇列依實際時序：盤中（缺口/訊號/候選）先、隔日沖收盤進場最後；
+        # 各倉額度保留，不再互相擠掉（2026-12-24 取代隔日沖優先序）
+        queue = [("cand", "gapShorts", t) for t in d.get("gapShorts") or []]
         queue += [("ev", e) for e in sorted([e for e in evs if e["type"] != "on"], key=lambda e: e.get("t", ""))]
         for kind in ("longs", "shorts"):
             queue += [("cand", kind, t) for t in d.get(kind) or []]
+        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))]
         for item in queue:
             if item[0] == "cand":
                 _, kind, t = item
                 if t.get("result") in ("skip", None) or t.get("net") is None:
                     continue
+                rr0 = (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
+                       if t.get("target") and t.get("stop") and t["entry"] != t["stop"] else None)
+                shadow.append({"date": date, "kind": kind, "code": t["symbol"],
+                               "net": t.get("netPct") or 0, "rr": rr0, "idxChg": idx_changes.get(date)})
                 if t["symbol"] in seen:
                     skipped += 1
                     continue
-                # 固定風險 1%：股數 = 風險預算 / 停損距離，單筆名目上限權益 25%
+                if gated:
+                    gated_skipped += 1
+                    continue
+                # 單筆風險 0.75%：股數 = 風險預算 / 停損距離，單筆名目上限權益 25%
                 dist = abs(t["entry"] - t["stop"]) if t.get("stop") else t["entry"] * 0.03
-                shares = int(equity * 0.01 / dist) if dist else 0
-                shares = min(shares, int(equity * 0.25 / t["entry"]))
+                shares = int(day_start * RISK_PCT / 100 / dist) if dist else 0
+                shares = min(shares, int(day_start * 0.25 / t["entry"]),
+                             int(day_start * BUCKETS[kind][1] / 100 / t["entry"]))  # 名目不超分倉額度
                 notional = shares * t["entry"]
-                if used + notional > cap:
+                bcap = day_start * BUCKETS[kind][1] / 100
+                if used + notional > cap or bucket_used[kind] + notional > bcap:
                     skipped += 1
                     continue
                 used += notional
+                bucket_used[kind] += notional
                 seen.add(t["symbol"])
                 net = _cand_net(t, shares, short=kind != "longs")
                 old_net_total += _cand_net(t, shares, short=kind != "longs", stop_slip=False)
                 day_net += net
+                lose_streak = lose_streak + 1 if net < 0 else 0
+                if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
+                    gated = True
                 trades.append({"date": date, "code": t["symbol"], "name": t.get("name", ""),
                                "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
                                "result": t["result"], "net": net,
@@ -211,12 +241,18 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 if e.get("code") and e["code"] in seen:
                     skipped += 1
                     continue
+                if gated and (e["type"] != "on" or day_net <= day_start * DAILY_STOP_PCT / 100):
+                    gated_skipped += 1
+                    continue
                 orig_notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
                 notional = round(orig_notional * e.get("_fill", 1.0))  # 漲停/跌停成交率打折
-                if used + orig_notional > cap:  # 曝險以排隊金額計，不因打折塞更多筆
+                bucket = "overnight" if e["type"] == "on" else "flow"
+                bcap = day_start * BUCKETS[bucket][1] / 100
+                if used + orig_notional > cap or bucket_used[bucket] + orig_notional > bcap:
                     skipped += 1
                     continue
                 used += orig_notional
+                bucket_used[bucket] += orig_notional
                 if e.get("code"):
                     seen.add(e["code"])
                 ret = e["_ret"]
@@ -225,6 +261,10 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 net = round(notional * max(ret, FLOOR_PCT) / 100)  # 封頂含滑價
                 old_net_total += round(orig_notional * max(ret, -3.0) / 100)
                 day_net += net
+                if e["type"] != "on":  # 隔日沖收盤同時進場，結果隔日才知，不擋同批
+                    lose_streak = lose_streak + 1 if net < 0 else 0
+                    if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
+                        gated = True
                 trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
                                "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
                                "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, FLOOR_PCT), 2),
@@ -290,7 +330,32 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             {"code": t["code"], "name": t["name"], "kind": t["kind"], "net": t["net"], "pct": t["pct"],
              "entry": t.get("entry"), "exit": t.get("exit"), "result": t.get("result"),
              "whyIn": t.get("whyIn", ""), "whyOut": t.get("whyOut", "")})
-    return {"tradesByDay": trades_by_day, "byDay": by_day,
+    def _shadow_agg(rows):
+        return {"n": len(rows), "avgPct": round(sum(r["net"] for r in rows) / len(rows), 2) if rows else None,
+                "winRate": round(sum(1 for r in rows if r["net"] > 0) / len(rows) * 100) if rows else None}
+    shadow_out = {
+        "shortHeadwind": _shadow_agg([r for r in shadow if r["kind"] == "shorts"
+                                      and (r["idxChg"] or -99) >= SHORT_HEADWIND_PCT]),
+        "shortNormal": _shadow_agg([r for r in shadow if r["kind"] == "shorts"
+                                    and (r["idxChg"] or -99) < SHORT_HEADWIND_PCT]),
+        "longLowRr": _shadow_agg([r for r in shadow if r["kind"] == "longs"
+                                  and r["rr"] is not None and r["rr"] < RR_SHADOW]),
+        "longHighRr": _shadow_agg([r for r in shadow if r["kind"] == "longs"
+                                   and r["rr"] is not None and r["rr"] >= RR_SHADOW])}
+    bucket_rows = []
+    kind_bucket = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"}
+    for key, (label, pct) in BUCKETS.items():
+        ts = [t for t in trades if (kind_bucket.get(t["kind"]) == key if key != "overnight" and key != "flow"
+              else t["kind"].startswith("隔日沖") if key == "overnight"
+              else t["kind"] not in kind_bucket and not t["kind"].startswith("隔日沖"))]
+        bucket_rows.append({"key": key, "label": label, "capPct": pct, **_agg(ts)})
+    notes.append({"date": "2026-12-24", "text": "分倉驗證＋風控閘門（使用者拍板）：隔日沖曝險上限 50%%、"
+                  "做多 15%%/做空 10%%/缺口 10%%/盤中訊號 15%%，總封頂 100%%；單筆風險 0.75%%、單日 -1.5%% 停手、"
+                  "連虧 2 筆停（擋下 %d 筆）；做空逆風（指數 ≥+1%%）與做多 rr<1.2 先影子對照不寫死選股。"
+                  "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (gated_skipped, format(equity, ","),
+                  (equity - CAPITAL) / CAPITAL * 100, len(trades))})
+    return {"buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": gated_skipped,
+            "tradesByDay": trades_by_day, "byDay": by_day,
             "byRegime": by_regime(trades, taiex_changes(taiex_path)),
             "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),

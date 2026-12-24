@@ -3572,8 +3572,18 @@ function corePerfTable() {
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
       h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "n不足" : "PF不足"))));
   });
-  return h("div", {}, h("h4", {}, "🎯 各策略績效一表（紙上模擬新口徑）"),
+  var bucketLine = (P.buckets || []).map(function (b) {
+    return b.label + "≤" + b.capPct + "%・" + b.n + "筆・" + money(b.net); }).join("｜");
+  var sh = P.shadow || {};
+  var shLine = sh.longLowRr ? "影子對照：做多 rr<1.2 " + sh.longLowRr.n + "筆平均 " + fp(sh.longLowRr.avgPct) +
+    " vs rr≥1.2 " + sh.longHighRr.n + "筆 " + fp(sh.longHighRr.avgPct) +
+    "；做空逆風(指數≥+1%) " + sh.shortHeadwind.n + "筆" +
+    (sh.shortHeadwind.n ? "平均 " + fp(sh.shortHeadwind.avgPct) : "（尚無樣本）") +
+    " vs 一般 " + sh.shortNormal.n + "筆 " + fp(sh.shortNormal.avgPct) + "。未寫死選股，累積20筆再議。" : "";
+  return h("div", {}, h("h4", {}, "🎯 各策略績效一表（紙上模擬・分倉驗證）"),
+    bucketLine ? h("p", {class: "note"}, "🧺 分倉：" + bucketLine + "｜風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）") : null,
     h("div", {class: "wrap"}, t),
+    shLine ? h("p", {class: "note"}, "👻 " + shLine) : null,
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       (P.oldRetPct != null ? "紙上 " + fp(P.retPct) + "（舊口徑同批 " + fp(P.oldRetPct) + "）。" : "") +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));

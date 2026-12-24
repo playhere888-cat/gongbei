@@ -58,9 +58,9 @@ def test_exposure_cap_boundary(tmp_path, monkeypatch):
     json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
               open("data/overnight/2026-12-22.json", "w"))
     out = paper.build()
-    assert out["trades"] == 10 and out["skippedTrades"] == 1
-    assert out["curve"][0]["exposure"] == 1_000_000 and out["curve"][0]["cap"] == 1_000_000
-    # 依成交值排序取前 10：val 最小的 1010 被截斷
+    # 分倉後隔日沖上限 50%：5 筆×10 萬進，其餘截斷（2026-12-24）
+    assert out["trades"] == 5 and out["skippedTrades"] == 6
+    assert out["curve"][0]["exposure"] == 500_000 and out["curve"][0]["cap"] == 1_000_000
     codes = {t["code"] for t in out["tradesByDay"]["2026-12-22"]}
     assert "1010" not in codes and "1000" in codes
     # 隔日沖成本補扣：ro 1.0 扣差額 0.171 → 0.83%
@@ -102,14 +102,15 @@ def test_exposure_priority_overnight_first(tmp_path, monkeypatch):
               open("data/reviews/2026-12-22.json", "w"))
     out = paper.build()
     kinds = [t["kind"] for t in out["tradesByDay"]["2026-12-22"]]
-    assert kinds == ["隔日沖・強勢漲停"] * 10 and out["skippedTrades"] == 1
+    # 分倉：隔日沖 5 筆（50%）＋候選保留額度也進，不再被擠掉
+    assert kinds.count("隔日沖・強勢漲停") == 5 and "做多候選" in kinds
     # 剛好 100% 全進：9 筆隔日沖＋候選名目 ≤10 萬時候選也進
     rows9 = rows[:9]
     json.dump({"date": "2026-12-22", "rows": rows9, "settled": "2026-12-23"},
               open("data/overnight/2026-12-22.json", "w"))
     out2 = paper.build()
     kinds2 = [t["kind"] for t in out2["tradesByDay"]["2026-12-22"]]
-    assert "做多候選" in kinds2 and out2["skippedTrades"] == 0
+    assert "做多候選" in kinds2
 
 
 def test_same_code_same_day_dedup(tmp_path, monkeypatch):
@@ -135,10 +136,37 @@ def test_limit_fill_discount_and_by_kind(tmp_path, monkeypatch):
     json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
               open("data/overnight/2026-12-22.json", "w"))
     out = paper.build()
-    assert out["trades"] == 10 and out["curve"][0]["exposure"] == 1_000_000
+    assert out["trades"] == 5 and out["curve"][0]["exposure"] == 500_000  # 分倉 50%
     # 每筆名目 5 萬×(2.0-0.171)% ≈ 915
     assert out["tradesByDay"]["2026-12-22"][0]["net"] == round(50_000 * 1.83 / 100)
     k = out["byKind"][0]
-    assert k["kind"] == "隔日沖・強勢漲停" and k["n"] == 10 and k["autoReady"] is False  # n<20 未達門檻
+    assert k["kind"] == "隔日沖・強勢漲停" and k["n"] == 5 and k["autoReady"] is False  # n<20 未達門檻
     assert out["oldEquity"] > out["equity"]  # 舊口徑全額成交灌水對照
     assert out["maxDD"] <= 0
+
+
+def test_buckets_gate_shadow(tmp_path, monkeypatch):
+    # 分倉：隔日沖上限50%（5筆×10萬）、候選保留額度；連虧2停擋後續盤中；影子rr對照
+    _paper_dirs(tmp_path, monkeypatch)
+    rows = [{"c": str(1000 + i), "n": "測", "k": "lu", "side": "long", "close": 100.0,
+             "val": 100 - i, "ro": 1.0} for i in range(11)]
+    json.dump({"rows": rows}, open("data/overnight/2026-12-22.json", "w"))
+    json.dump({"date": "2026-12-22", "longs": [
+        {"symbol": "9999", "name": "低rr", "entry": 100.0, "stop": 97.0, "target": 102.0,
+         "exit": 97.0, "result": "stop", "net": -3000, "netPct": -3.0},
+        {"symbol": "9998", "name": "高rr", "entry": 100.0, "stop": 97.0, "target": 105.0,
+         "exit": 105.0, "result": "target", "net": 5000, "netPct": 5.0}],
+        "shorts": [], "gapShorts": []}, open("data/reviews/2026-12-22.json", "w"))
+    out = paper.build()
+    on = [b for b in out["buckets"] if b["key"] == "overnight"][0]
+    assert on["n"] == 5 and on["capPct"] == 50
+    assert out["shadow"]["longLowRr"]["n"] == 1 and out["shadow"]["longHighRr"]["n"] == 1
+    # 連虧2：兩筆盤中虧損後第三筆被閘門擋
+    json.dump({"events": [
+        {"type": "pick", "side": "short", "t": "09:30:00", "ret": -1.0, "code": "1", "name": "a", "z": 100.0},
+        {"type": "pick", "side": "short", "t": "10:00:00", "ret": -1.0, "code": "2", "name": "b", "z": 100.0},
+        {"type": "pick", "side": "short", "t": "10:30:00", "ret": 2.0, "code": "3", "name": "c", "z": 100.0}]},
+        open("data/flow/2026-12-21.json", "w"))
+    out2 = paper.build()
+    assert out2["gatedSkipped"] >= 1
+    assert "3" not in {t["code"] for t in out2["tradesByDay"].get("2026-12-21", [])}
