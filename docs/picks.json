@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-28",
- "generatedAt": "2026-12-24T17:43:24+08:00",
+ "generatedAt": "2026-12-24T18:03:09+08:00",
  "reason": null,
  "warnings": [],
  "picks": [
@@ -50,43 +50,6 @@
  "shorts": [
   {
    "side": "short",
-   "market": "TWSE",
-   "symbol": "6214",
-   "name": "精誠",
-   "tradeDate": "2026-12-28",
-   "entryPrice": 226.0,
-   "stopPrice": 231.0,
-   "targetPrice": 215.0,
-   "riskReward": 2.2,
-   "volumeRatio": 2.48,
-   "changePct": 0.21,
-   "turnoverYi": 18.83,
-   "amp5": 6.14,
-   "sector": "資訊服務",
-   "tags": [
-    "放量不漲",
-    "族群同弱",
-    "外資賣超"
-   ],
-   "reason": "前日大漲後放量不漲（+0.2%）、量2.5倍、成交18.8億、資訊服務同族群5檔轉弱、外資賣超",
-   "posMax": [
-    1031,
-    2062
-   ],
-   "atr14": 10.89,
-   "atrStop": 237.0,
-   "atrShares": 918,
-   "atrNotionalWan": 20.7,
-   "fibPos": 0.75,
-   "fibZone": "高檔",
-   "fibDays": 21,
-   "ma20Dev": 18.57,
-   "tgtHiPct": -12.42,
-   "avgVol5": 4617492,
-   "rank": 1
-  },
-  {
-   "side": "short",
    "market": "TPEX",
    "symbol": "5274",
    "name": "信驊",
@@ -121,7 +84,7 @@
    "ma20Dev": -15.04,
    "tgtHiPct": -32.7,
    "avgVol5": 562292,
-   "rank": 2
+   "rank": 1
   },
   {
    "side": "short",
@@ -159,7 +122,7 @@
    "ma20Dev": -19.37,
    "tgtHiPct": -34.08,
    "avgVol5": 120144,
-   "rank": 3
+   "rank": 2
   },
   {
    "side": "short",
@@ -196,7 +159,7 @@
    "ma20Dev": 1.64,
    "tgtHiPct": -25.76,
    "avgVol5": 2170745,
-   "rank": 4
+   "rank": 3
   },
   {
    "side": "short",
@@ -233,6 +196,43 @@
    "ma20Dev": -7.85,
    "tgtHiPct": -31.73,
    "avgVol5": 3496388,
+   "rank": 4
+  },
+  {
+   "side": "short",
+   "market": "TPEX",
+   "symbol": "6752",
+   "name": "叡揚",
+   "tradeDate": "2026-12-28",
+   "entryPrice": 125.5,
+   "stopPrice": 128.5,
+   "targetPrice": 119.5,
+   "riskReward": 2.0,
+   "volumeRatio": 1.97,
+   "changePct": -6.09,
+   "turnoverYi": 6.54,
+   "amp5": 10.28,
+   "sector": "資訊服務",
+   "tags": [
+    "收弱",
+    "族群同弱",
+    "外資賣超"
+   ],
+   "reason": "收跌6.1%、量2.0倍、成交6.5億、資訊服務同族群5檔轉弱、外資賣超",
+   "posMax": [
+    392,
+    784
+   ],
+   "atr14": 13.21,
+   "atrStop": 139.0,
+   "atrShares": 756,
+   "atrNotionalWan": 9.5,
+   "fibPos": 0.65,
+   "fibZone": "高檔",
+   "fibDays": 21,
+   "ma20Dev": 12.45,
+   "tgtHiPct": -20.33,
+   "avgVol5": 2892323,
    "rank": 5
   }
  ],
@@ -251,14 +251,6 @@
    ]
   },
   "universe": [
-   {
-    "symbol": "2316",
-    "name": "楠梓電",
-    "market": "TWSE",
-    "prevClose": 157.0,
-    "canShort": true,
-    "prevLimitUp": true
-   },
    {
     "symbol": "2359",
     "name": "所羅門",
