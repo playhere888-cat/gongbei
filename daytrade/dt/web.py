@@ -3886,9 +3886,29 @@ function corePerfTable() {
         (sh.shortHeadwind.n < 20 ? "・證據不足" : "") +
         "；一般：" + sh.shortNormal.n + " 筆・平均 " + fp(sh.shortNormal.avgPct) +
         "。逆風只影子記錄不進場，累積 20 筆再議。"))) : null;
-  return h("div", {}, h("div", {class: "wrap"}, t), evGrid, kellyBox(P), compareChart(P),
+  return h("div", {}, h("div", {class: "wrap"}, t), evGrid, ledgerBox(P), kellyBox(P), compareChart(P),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));
+}
+
+function ledgerBox(P) {
+  var L = P.ledger, F = P.funnel, SE = P.secondEntry;
+  if (!L) return null;
+  function row(label, a) {
+    return h("tr", {}, h("td", {}, label), h("td", {}, a.n + " 筆"),
+      h("td", {}, a.winRate == null ? "—" : a.winRate + "%"),
+      h("td", {}, a.pf == null ? "—" : f2(a.pf)),
+      h("td", {}, h("span", {class: cls(a.avgPct)}, fp(a.avgPct))));
+  }
+  var t = h("table", {class: "tbl"},
+    h("tr", {}, h("th", {}, "影子帳本"), h("th", {}, "筆數"), h("th", {}, "勝率"), h("th", {}, "PF"), h("th", {}, "平均")));
+  t.appendChild(row("實際成交（計權益）", L.actual));
+  t.appendChild(row("曝險截斷（影子）", L.truncated));
+  t.appendChild(row("風控擋下（影子）", L.gated));
+  var note = "截斷/擋下照原進出場結算不計權益，看被擠掉的是不是好交易。額度依風報比/量比/成交值排序，總曝險 100%。";
+  if (F && F.total) note += " 做多漏斗：" + F.total + " 檔觸發 " + F.triggered + "（" + F.triggerRate + "%）、跳空 " + F.gap + "、未觸及 " + F.miss + "、開盤不符 " + F.openskip + "。";
+  if (SE && SE.n) note += " 第二進場影子 " + SE.n + " 筆・平均 " + fp(SE.avgPct) + "・PF " + (SE.pf == null ? "—" : f2(SE.pf)) + (SE.n < 20 ? "・證據不足" : "") + "，不推播。";
+  return h("div", {}, h("div", {class: "wrap"}, t), h("p", {class: "note"}, note));
 }
 function perfBox() {
   var box = h("div", {class: "rv"});
