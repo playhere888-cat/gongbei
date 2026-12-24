@@ -239,8 +239,12 @@ def dc_route(category=None, event=None, text=""):
     return cat, label, url
 
 
-def dc_tag(text, category=None, event=None):
+def dc_tag(text, category=None, event=None, url=None):
+    """送進專屬頻道不加【分類】標籤（頻道名已標示，2026-12-24 使用者）；
+    備援送 ⚡當沖（url 為一般 webhook 且非當沖類）才加標籤辨識來源。"""
     cat, label, _url = dc_route(category, event, text)
+    if url and (cat == "daytrade" or url != os.environ.get("DISCORD_WEBHOOK_URL")):
+        return str(text)
     tag = f"【{label}】"
     return text if str(text).startswith(tag) else tag + " " + str(text)
 
@@ -297,7 +301,7 @@ def send_discord(run, text, category=None):
                     "Discord 頻道設定 → 整合 → Webhook 建一個，把網址加到 repo Settings → Secrets → Actions")
             return False
         try:
-            post_discord(dc_tag(text, cat), username=label, url=url, category=cat)
+            post_discord(dc_tag(text, cat, url=url), username=label, url=url, category=cat)
             st.info("結果", "已送出")
             return True
         except Exception as ex:  # noqa: BLE001

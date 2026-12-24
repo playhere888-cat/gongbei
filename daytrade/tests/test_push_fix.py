@@ -66,8 +66,22 @@ class TestNight(unittest.TestCase):
         a = {"pos": 0.9, "neg": 0.0}
         self.assertTrue(live.night_should_alert(-0.85, a))
         self.assertFalse(live.night_should_alert(1.1, a))
-        self.assertTrue(live.night_should_alert(1.3, a))
+        self.assertFalse(live.night_should_alert(1.3, a))   # 2026-12-24 擴大門檻 0.4→0.8
+        self.assertTrue(live.night_should_alert(1.71, a))
         self.assertFalse(live.night_should_alert(0.5, {"pos": 0, "neg": 0}))
+
+
+class TestPreopen(unittest.TestCase):
+    def test_no_trial_line_and_rr_warning(self):
+        # 2026-12-24：試撮查不到刪行；候選風報比<1 標「不對不進」
+        txt = live.preopen_report({}, {"picks": [
+            {"symbol": "2323", "name": "中環", "riskReward": 0.8},
+            {"symbol": "9958", "name": "世紀鋼", "riskReward": 1.5}]})
+        self.assertNotIn("試撮", txt)
+        self.assertIn("2323 中環（風報比 0.8 ⚠️風報比<1 不對不進）", txt)
+        self.assertIn("9958 世紀鋼（風報比 1.5）", txt)
+        txt2 = live.preopen_report({}, {"picks": []}, trial={"up": 10, "down": 5, "flat": 2})
+        self.assertIn("試撮漲跌家數（收錄清單）：上漲 10、下跌 5、平盤 2", txt2)
 
 
 class TestFilterEvents(unittest.TestCase):

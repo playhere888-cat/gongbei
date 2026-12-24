@@ -14,7 +14,7 @@ def _capture(monkeypatch):
               "DISCORD_WEBHOOK_REBOUND", "DISCORD_WEBHOOK_OVERNIGHT", "DISCORD_WEBHOOK_REPORT",
               "DISCORD_WEBHOOK_KEY", "DISCORD_WEBHOOK_ALERTS"):
         monkeypatch.delenv(e, raising=False)
-    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://main")
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/main")
     return sent
 
 
@@ -23,57 +23,58 @@ def test_six_categories_route_once(monkeypatch):
     for env, cat in [("DISCORD_WEBHOOK_ALERTS", "watch"),
                      ("DISCORD_WEBHOOK_BIG", "big"), ("DISCORD_WEBHOOK_REBOUND", "rebound"),
                      ("DISCORD_WEBHOOK_OVERNIGHT", "overnight"), ("DISCORD_WEBHOOK_REPORT", "report")]:
-        monkeypatch.setenv(env, f"https://{cat}")
+        monkeypatch.setenv(env, f"https://discord.com/api/webhooks/{cat}")
     # ⚡當沖不建 KEY：維持現有 DISCORD_WEBHOOK_URL（_capture 已設 https://main）
     st = _stats()
     for cat in ("daytrade", "watch", "big", "rebound", "overnight", "report"):
         assert live.dc_send("訊息", st, category=cat)
-    assert [u for _t, _n, u in sent] == ["https://main"] + [f"https://{c}" for c in
+    assert [u for _t, _n, u in sent] == ["https://discord.com/api/webhooks/main"] + [f"https://discord.com/api/webhooks/{c}" for c in
                                          ("watch", "big", "rebound", "overnight", "report")]
     assert len(sent) == 6 and st["sent"] == 6  # 不重複推
-    assert sent[0][0].startswith("【⚡當沖】") and sent[1][1] == "⭐我的追蹤"
+    # 2026-12-24：送進專屬頻道不加【分類】重複標籤，備援 ⚡ 才加
+    assert sent[0][0] == "訊息" and sent[1][0] == "訊息" and sent[1][1] == "⭐我的追蹤"
 
 
 def test_event_inference(monkeypatch):
     sent = _capture(monkeypatch)
-    monkeypatch.setenv("DISCORD_WEBHOOK_BIG", "https://big")
-    monkeypatch.setenv("DISCORD_WEBHOOK_OVERNIGHT", "https://on")
+    monkeypatch.setenv("DISCORD_WEBHOOK_BIG", "https://discord.com/api/webhooks/big")
+    monkeypatch.setenv("DISCORD_WEBHOOK_OVERNIGHT", "https://discord.com/api/webhooks/on")
     st = _stats()
     live.dc_send("💥 大單打入", st, event="flow")
     live.dc_send("🌙 隔日沖點位進場", st, event="overnight")
     live.dc_send("📈 盤中反彈訊號（初步反彈）", st)          # 未建反彈 secret → ⚡當沖(URL) 帶標籤
     live.dc_send("📡 即時監控啟動：10 檔", st)
-    assert [u for _t, _n, u in sent] == ["https://big", "https://on", "https://main", "https://main"]
+    assert [u for _t, _n, u in sent] == ["https://discord.com/api/webhooks/big", "https://discord.com/api/webhooks/on", "https://discord.com/api/webhooks/main", "https://discord.com/api/webhooks/main"]
     assert sent[2][0].startswith("【📈反彈訊號】") and sent[3][0].startswith("【📋盤前盤後】")
 
 
 def test_legacy_webhooks_reused(monkeypatch):
     """舊 KEY/WATCH 路由已移除：KEY 不再被讀，當沖/大單/隔日沖 fallback URL、追蹤進 ALERTS。"""
     sent = _capture(monkeypatch)
-    monkeypatch.setenv("DISCORD_WEBHOOK_KEY", "https://key")
-    monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
+    monkeypatch.setenv("DISCORD_WEBHOOK_KEY", "https://discord.com/api/webhooks/key")
+    monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://discord.com/api/webhooks/alerts")
     st = _stats()
     live.dc_send("🎯 進場", st, event="candidate_entry")
     live.dc_send("🔥 大單連買", st, event="streak")
     live.dc_send("🌙 隔日沖", st, event="overnight")
     live.dc_send("🔔 2454 到價", st, category="watch")
-    assert [u for _t, _n, u in sent] == ["https://main", "https://main", "https://main", "https://alerts"]
+    assert [u for _t, _n, u in sent] == ["https://discord.com/api/webhooks/main", "https://discord.com/api/webhooks/main", "https://discord.com/api/webhooks/main", "https://discord.com/api/webhooks/alerts"]
     assert len(sent) == 4  # 舊 key 重複推已取消
 
 
 def test_category_channel_fallback(monkeypatch):
     sent = []
     def fake(text, username=None, url=None):
-        if url == "https://alerts":
+        if url == "https://discord.com/api/webhooks/alerts":
             raise RuntimeError("404")
         sent.append((text, username, url))
         return True
     monkeypatch.setattr(live.output, "post_discord", fake)
-    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://main")
-    monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://alerts")
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/main")
+    monkeypatch.setenv("DISCORD_WEBHOOK_ALERTS", "https://discord.com/api/webhooks/alerts")
     st = _stats()
     assert live.dc_send("🔔 2454 到價", st, category="watch") is True
-    assert len(sent) == 1 and sent[0][2] == "https://main" and "改送⚡當沖頻道" in sent[0][0]
+    assert len(sent) == 1 and sent[0][2] == "https://discord.com/api/webhooks/main" and "改送⚡當沖頻道" in sent[0][0]
     assert st["alerts_fallback"] == 1 and st["sent"] == 1
 
 
@@ -102,8 +103,8 @@ def test_webhook_only_even_with_bot_token(monkeypatch):
         seen.append(req.full_url)
         return _Resp()
     monkeypatch.setattr(output.urllib.request, "urlopen", fake_urlopen)
-    assert output.post_discord("hi", url="https://big-hook", category="big") is True
-    assert seen == ["https://big-hook"]
+    assert output.post_discord("hi", url="https://discord.com/api/webhooks/big-hook", category="big") is True
+    assert seen == ["https://discord.com/api/webhooks/big-hook"]
 
 
 def test_no_webhook_no_bot_fallback(monkeypatch):
@@ -124,12 +125,13 @@ def test_daytrade_url_maintained_report_new_no_key(monkeypatch):
     st = _stats()
     live.dc_send("🎯 進場", st, category="daytrade")
     live.dc_send("📋 盤前報告", st, category="report")
-    assert [u for _t, _n, u in sent] == ["https://main", "https://main"]
+    assert [u for _t, _n, u in sent] == ["https://discord.com/api/webhooks/main", "https://discord.com/api/webhooks/main"]
     assert sent[1][0].startswith("【📋盤前盤後】")
-    monkeypatch.setenv("DISCORD_WEBHOOK_REPORT", "https://report")
+    monkeypatch.setenv("DISCORD_WEBHOOK_REPORT", "https://discord.com/api/webhooks/report")
     live.dc_send("📋 盤前報告", st, category="report")
     live.dc_send("🎯 進場", st, category="daytrade")
-    assert [u for _t, _n, u in sent[2:]] == ["https://report", "https://main"]
+    assert [u for _t, _n, u in sent[2:]] == ["https://discord.com/api/webhooks/report", "https://discord.com/api/webhooks/main"]
+    assert not sent[2][0].startswith("【")   # 專屬頻道不加標籤；備援（sent[1]）才加
 
 
 def test_division_bot_management_webhook_push_only():

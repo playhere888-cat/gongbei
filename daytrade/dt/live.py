@@ -1130,8 +1130,8 @@ def load_sent(mon, day):
 
 
 def night_should_alert(pct, alerted):
-    """夜盤異常：|pct|≥0.8 且比同方向上次推播再擴大 ≥0.4；反方向獨立判斷不被壓。"""
-    return abs(pct) >= 0.8 and abs(pct) >= float((alerted or {}).get("pos" if pct > 0 else "neg") or 0) + (0.4 if (alerted or {}).get("pos" if pct > 0 else "neg") else 0)
+    """夜盤異常：|pct|≥0.8 且比同方向上次推播再擴大 ≥0.8（2026-12-24 由 0.4 放寬減推）；反方向獨立判斷不被壓。"""
+    return abs(pct) >= 0.8 and abs(pct) >= float((alerted or {}).get("pos" if pct > 0 else "neg") or 0) + (0.8 if (alerted or {}).get("pos" if pct > 0 else "neg") else 0)
 
 
 def write_events(mon, day, ts=None):
@@ -1532,7 +1532,7 @@ def dc_send(text, stats, event=None, meta=None, category=None):
         stats["dc_skipped"] += 1
         return False
     try:
-        output.post_discord(output.dc_tag(text, cat), username=label, url=url, category=cat)
+        output.post_discord(output.dc_tag(text, cat, url=url), username=label, url=url, category=cat)
         stats["sent"] += 1
         stats.setdefault("sent_by_category", {})[cat] = stats.get("sent_by_category", {}).get(cat, 0) + 1
         return True
@@ -1666,14 +1666,16 @@ def preopen_report(mk, picks, trial=None):
     names = [("^SOX", "費半"), ("^NDQ", "Nasdaq"), ("^SPX", "S&P 500"), ("TSM.US", "台積電ADR"), ("^VIX", "VIX")]
     lines.append("美股收盤：" + "、".join(f"{n} {pct((us.get(k) or {}).get('chg'))}" for k, n in names))
     lines.append(f"台指期夜盤：{pct(o.get('night_chg'))}")
-    if trial:
+    if trial:   # 查不到不顯示該行（2026-12-24 使用者：固定查不到就刪行）
         lines.append(f"試撮漲跌家數（收錄清單）：上漲 {trial['up']}、下跌 {trial['down']}、平盤 {trial['flat']}")
-    else:
-        lines.append("試撮漲跌家數：查不到")
     b = o.get("bias") or {}
     lines.append(f"綜合偏向：{b.get('label', '查不到')}（{b.get('score', '—')}）")
     pk = (picks or {}).get("picks") or []
-    lines.append("今日候選：" + ("、".join(f"{x.get('symbol')} {x.get('name', '')}" for x in pk[:5]) if pk else "無"))
+    def _cand(x):
+        rr = x.get("riskReward")
+        warn = " ⚠️風報比<1 不對不進" if isinstance(rr, (int, float)) and rr < 1 else ""
+        return f"{x.get('symbol')} {x.get('name', '')}" + (f"（風報比 {rr:g}{warn}）" if isinstance(rr, (int, float)) else warn)
+    lines.append("今日候選：" + ("、".join(_cand(x) for x in pk[:5]) if pk else "無"))
     lines.append("資料來源：Yahoo Finance／證交所 MIS／公杯會盤後資料；資料整理，非投資建議。")
     return "\n".join(lines)
 
