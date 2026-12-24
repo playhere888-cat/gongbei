@@ -14,7 +14,7 @@
   "overnight": true,
   "big": false,
   "wall": false,
-  "sig": true
+  "sig": false
  },
  "fibZones": [
   "low",

@@ -2080,7 +2080,9 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                     dc_send(text, stats, event="streak")
                     print("🔔", text)
                 _nf = nf.load_filter()
-                ups = [f for f in ups if nf.allow(_nf, "pick_long" if f[0] == "long" else "pick_short")]  # 篩選：預設空不推、只記錄
+                # 篩選：預設空不推；選股多只推 09:00-11:00（下午 PF 0.51，2026-12-24 B 核心），記錄結算照常
+                ups = [f for f in ups if nf.allow(_nf, "pick_long" if f[0] == "long" else "pick_short")
+                       and not (f[0] == "long" and mon._mins(ts) >= 120)]
                 if ups:
                     ups.sort(key=lambda f: f[0])
                     stats["alerts"] += 1

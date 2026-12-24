@@ -74,8 +74,8 @@ def test_floor_saved_and_slippage(tmp_path, monkeypatch):
               open("data/flow/2026-12-22.json", "w"))
     out = paper.build()
     t = out["tradesByDay"]["2026-12-22"][0]
-    assert t["pct"] == -3.0 and t["net"] == -1500          # 做空名目 5 萬×-3%
-    assert out["floorSaved"] == round(50_000 * 2.1 / 100)  # 原始 -5.1%（含滑價）封頂救回 2.1%
+    assert t["pct"] == -3.2 and t["net"] == -1600          # 做空名目 5 萬×-3.2%（封頂含滑價，2026-12-24）
+    assert out["floorSaved"] == round(50_000 * 1.9 / 100)  # 原始 -5.1%（含滑價）封頂救回 1.9%
 
 
 def test_cand_net_min_fee_not_scaled():
@@ -125,3 +125,20 @@ def test_same_code_same_day_dedup(tmp_path, monkeypatch):
     assert [t["code"] for t in ts] == ["1477", "9999"] and out["skippedTrades"] == 1
     # 盤中做空 shares 用實際名目 5 萬算
     assert out["recent"][0]["shares"] == 500 or ts[-1]["pct"] == 0.9
+
+
+def test_limit_fill_discount_and_by_kind(tmp_path, monkeypatch):
+    # 漲停成交率 50%：名目減半、曝險以排隊金額計；byKind 自動門檻 n>=20 且 PF>1.5
+    _paper_dirs(tmp_path, monkeypatch)
+    rows = [{"c": str(1000 + i), "n": "測", "k": "lu", "side": "long", "close": 100.0,
+             "val": 100 - i, "ro": 2.0} for i in range(10)]
+    json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
+              open("data/overnight/2026-12-22.json", "w"))
+    out = paper.build()
+    assert out["trades"] == 10 and out["curve"][0]["exposure"] == 1_000_000
+    # 每筆名目 5 萬×(2.0-0.171)% ≈ 915
+    assert out["tradesByDay"]["2026-12-22"][0]["net"] == round(50_000 * 1.83 / 100)
+    k = out["byKind"][0]
+    assert k["kind"] == "隔日沖・強勢漲停" and k["n"] == 10 and k["autoReady"] is False  # n<20 未達門檻
+    assert out["oldEquity"] > out["equity"]  # 舊口徑全額成交灌水對照
+    assert out["maxDD"] <= 0
