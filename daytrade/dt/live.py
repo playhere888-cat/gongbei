@@ -604,7 +604,7 @@ class Monitor:
             if in_near and not late and not any((k, code) in self.sent for k in ("near", "entry", "wait")):
                 self.sent.add(("near", code))
                 dist = abs(z - t["entry"]) / t["entry"] * 100
-                out.append(f"👀 {label} 接近{word}進場價 現價 {z:g}，距進場還差 {dist:.2f}%（{self._plan(t)}）")
+                out.append(f"👀 {label} 接近{word}進場價 現價 {z:g}，距進場還差 {dist:.2f}%（{self._plan(t)}）{self._checklist()}")
             if hit_entry and not late and ("entry", code) not in self.sent and ("wait", code) not in self.sent:
                 o = q.get("o")
                 opened_past = (o >= t["entry"] if lo_side else o <= t["entry"]) if o else first
@@ -727,6 +727,11 @@ class Monitor:
 
 
     @staticmethod
+    def _checklist():
+        return ("\n進場前30秒檢查 0/6：☐區間內不追價 ☐量能方向對 ☐停損先寫好到了就走 "
+                "☐筆數未超、連虧2停手 ☐每檔只做第一筆 ☐出場模式先選好（還沒全過就先等）")
+
+    @staticmethod
     def _plan(t):
         rr = t.get("rr")
         if rr is None and t.get("entry") and t.get("stop") and t.get("target"):
@@ -763,7 +768,7 @@ class Monitor:
         st["best"], st["trail"] = z, None
         extra = "" if lo_side else self._short_warn(pct, now_ts, entry=True)
         return [(f"🎯 {label} {word}進場確認 現價 {z:g}（{self._plan(t)}；"
-                 f"站{'上' if lo_side else '下'}均價線、{'紅' if lo_side else '黑'}K）{extra}")]
+                 f"站{'上' if lo_side else '下'}均價線、{'紅' if lo_side else '黑'}K）{extra}{self._checklist()}")]
 
     def _manage(self, t, st, label, lo_side, z, ref, code):
         """紀律出場（該停要停、該走要走、放大獲利）：

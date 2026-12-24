@@ -459,7 +459,7 @@ h1{font-size:1.25rem;margin:4px 0}h3{font-size:.95rem;margin:0 0 6px}
 .card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;border:1px solid var(--line);cursor:pointer}
 .row1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .nums{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}.sub{color:var(--mute);font-size:13px}
-.tag{font-size:11px;color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}.en{color:var(--en);font-weight:600}.lq{display:block;font-size:11.5px;font-weight:600;margin-top:2px;white-space:nowrap}.lq:empty{display:none}.stk .tag{white-space:nowrap}
+.tag{font-size:11px;color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}.en{color:var(--en);font-weight:600}.lq{display:block;font-size:11.5px;font-weight:600;margin-top:2px;white-space:nowrap}.lq:empty{display:none}.stk .tag{white-space:normal}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.notes2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px}.notes2 .note{margin:2px 0}
 .brd{margin:2px 0 10px}.brd .bh{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px}
 .sbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}.sbar i{display:block;height:100%}
@@ -501,7 +501,7 @@ h1{font-size:1.25rem;margin:4px 0}h3{font-size:.95rem;margin:0 0 6px}
 .wrap{overflow-x:auto}.tbl{width:100%;border-collapse:collapse;background:var(--card);font-size:12px}
 .tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl tr{cursor:pointer}
-.tbl.picks th,.tbl.picks td{padding:6px 5px;vertical-align:top}.tbl.picks th:nth-child(2),.tbl.picks td:nth-child(2){text-align:left;white-space:normal;min-width:132px}.tbl.picks td{padding:6px 4px}
+.tbl.picks th,.tbl.picks td{padding:6px 5px;vertical-align:top}.tbl.picks th:nth-child(2),.tbl.picks td:nth-child(2){text-align:left;white-space:normal;min-width:104px}.tbl.picks td{padding:6px 4px}
 .tbl.picks .tag{font-size:11px;margin-top:2px}.tbl.picks td.en{font-weight:700}
 #app h3{margin:12px 0 6px}
 .rv h4{margin:10px 0 4px;font-size:14px}.rvt td,.rvt th{white-space:normal}.rvt td:first-child{min-width:0}.rvsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin:6px 0}
@@ -3250,6 +3250,48 @@ function renderPicks() {
   (PICKS.warnings || []).forEach(function (w) {  // 大盤偏空那句上面已經講了，不重複
     if (!(OL && OL.bias && w.indexOf("大盤預估") === 0)) box.appendChild(h("p", {class: "warn"}, "⚠️ " + w)); });
   if (!PICKS.picks.length && !PICKS.shorts.length) box.appendChild(h("p", {class: "note"}, PICKS.reason ? "今天資料不足、暫不出候選。" : "今天沒有任何一檔通過全部條件。"));
+
+// 優先分數＋通過項數（2026-12-24 顯示排序，不改選股）：既有欄位透明計分
+function candScore(x, side) {
+  var stopPct = x.entryPrice ? Math.abs(x.entryPrice - x.stopPrice) / x.entryPrice * 100 : 99;
+  var checks = [
+    ["風報≥1.2", x.riskReward != null && x.riskReward >= 1.2],
+    ["停損≤3.5%", stopPct <= 3.5],
+    ["量比≥1.5", (x.volumeRatio || 0) >= 1.5],
+    ["成交值≥1億", (x.turnoverYi || 0) >= 1],
+    ["位置不過熱", x.fibPos == null || (side === "short" ? x.fibPos >= 0.2 : x.fibPos <= 0.85)],
+    ["MA20乖離≤15%", x.ma20Dev == null || Math.abs(x.ma20Dev) <= 15],
+    ["標籤≥2", (x.tags || []).length >= 2],
+    ["目標有空間", side === "short" || x.tgtHiPct == null || x.tgtHiPct <= 0],
+    ["振幅≤6%", x.amp5 == null || x.amp5 <= 6],
+    ["流動性足", !x.posMax || x.posMax[0] >= 100]];
+  var pass = checks.filter(function (c) { return c[1]; }).length;
+  var score = Math.round(Math.min(x.riskReward || 0, 2.5) / 2.5 * 30 + Math.min(x.volumeRatio || 0, 3) / 3 * 20 +
+    Math.min(x.turnoverYi || 0, 10) / 10 * 15 + Math.max(0, 3.5 - stopPct) / 3.5 * 15 + pass / checks.length * 20);
+  return {score: score, pass: pass, total: checks.length, stopPct: stopPct,
+          fail: checks.filter(function (c) { return !c[1]; }).map(function (c) { return c[0]; })};
+}
+function entryChecklist(x) {
+  var key = "dt_check_" + (PICKS.tradeDate || "") + "_" + x.symbol, saved = [];
+  try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
+  var items = ["價格在計畫區間，沒超過追價上限／追空下限", "量能方向對：回踩量縮、反彈量縮，突破帶量",
+    "停損價先寫好，到了就走、不攤平", "筆數沒超上限，連虧 2 筆停手", "這檔今天還沒做過（每檔只做第一筆）",
+    "出場模式先選好：停利一全出，或移停損到成本拚停利二"];
+  var box = h("div", {class: "tag", style: "white-space:normal;text-align:left"});
+  var head = h("b", {}, "進場前 30 秒檢查 " + saved.length + "/6");
+  box.appendChild(head);
+  items.forEach(function (t, i) {
+    var cb = h("input", {type: "checkbox"});
+    cb.checked = saved.indexOf(i) >= 0;
+    cb.addEventListener("change", function () {
+      saved = cb.checked ? saved.concat([i]) : saved.filter(function (v) { return v !== i; });
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+      head.textContent = "進場前 30 秒檢查 " + saved.length + "/6" + (saved.length === 6 ? " ✅全過可進場確認" : "（還沒全過就先等）");
+    });
+    box.appendChild(h("label", {style: "display:block;padding:2px 0"}, cb, " " + t));
+  });
+  return box;
+}
   var view = "compact";
   try { view = localStorage.getItem("dt_picks_view") || "compact"; } catch (e) {}
   box.appendChild(h("div", {class: "chips"}, [["compact", "精簡"], ["card", "詳細"]].map(function (v) {
@@ -3258,22 +3300,23 @@ function renderPicks() {
   if (view === "compact") {
     var table = function (list, side) {
       var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "#"), h("th", {}, "股票"), h("th", {}, side === "short" ? "空進" : "進場"),
-        h("th", {}, "停損"), h("th", {}, "目標"), h("th", {}, "風報"), h("th", {}, "量比")));
-      list.forEach(function (x) {
-        var s = BY_CODE[x.symbol];
+        h("th", {}, "停損"), h("th", {}, "目標"), h("th", {}, "風報")));
+      list.slice().sort(function (a, b) { return candScore(b, side).score - candScore(a, side).score; }).forEach(function (x) {
+        var s = BY_CODE[x.symbol], cs = candScore(x, side);
         var lowRr = x.riskReward != null && x.riskReward < 1.2;
         t.appendChild(h("tr", {style: lowRr ? "opacity:.55" : "", onclick: function () { openDetail(x.symbol, side); }},
           h("td", {}, x.rank), h("td", {class: "stk"}, h("b", {}, x.symbol), " " + x.name, dispBadge(s && s.m),
             (x.tags || []).indexOf("可能進處置") >= 0 && !(s && s.m && s.m.disp && s.m.disp.st) ? h("span", {class: "badge"}, "可能進處置") : null,
-            h("div", {class: "tag"}, x.sector || ""), lqSpan(x.symbol),
+            h("div", {class: "tag"}, x.sector || ""), h("div", {class: "tag"}, "優先 " + cs.score + "・" + cs.pass + "/" + cs.total + " 項" + (cs.pass < cs.total ? "（差 " + (cs.total - cs.pass) + " 項）" : " ✅全過") + (cs.stopPct > 3.5 ? " 🛑停損太遠 " + cs.stopPct.toFixed(1) + "%" : "")), lqSpan(x.symbol),
             h("details", {class: "more", onclick: function (ev) { ev.stopPropagation(); }}, h("summary", {}, "更多"),
               x.posMax ? h("div", {class: "tag"}, "單筆≤" + fi(x.posMax[1]) + "萬") : null,
               x.atr14 ? h("div", {class: "tag"}, "📏 ATR停損 " + f2(x.atrStop) + "・1%風險 " + fi(x.atrShares) + "股") : null,
               (MARKET.picksTm && MARKET.picksTm[x.symbol]) ? h("div", {class: "tag", style: "white-space:normal", title: "時光機模擬一萬次"}, "⌛ 模擬：先到目標 " + MARKET.picksTm[x.symbol].target + "%・先停損 " + MARKET.picksTm[x.symbol].stop + "%・都沒到 " + MARKET.picksTm[x.symbol].neither + "%") : null,
               x.openMin != null ? h("div", {class: "tag"}, "開盤 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做") : null,
-              x.fibZone ? h("div", {class: "tag keytag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null)),
+              x.fibZone ? h("div", {class: "tag keytag", style: "white-space:normal"}, "🧭 斐波" + x.fibZone + " " + f2(x.fibPos) + "・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距前高 " + fp(x.tgtHiPct) : "")) : null,
+              cs.fail.length ? h("div", {class: "tag warn", style: "white-space:normal"}, "未過：" + cs.fail.join("、")) : null, entryChecklist(x))),
           h("td", {class: "en"}, f2(x.entryPrice)), h("td", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice)),
-          h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {class: lowRr ? "warn" : ""}, f2(x.riskReward) + (lowRr ? "⚠️不對不進" : "")), h("td", {}, f2(x.volumeRatio))));
+          h("td", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice)), h("td", {class: lowRr ? "warn" : ""}, f2(x.riskReward) + (lowRr ? "⚠️不進" : "")), ));
       });
       return h("div", {class: "wrap"}, t);
     };
@@ -3298,10 +3341,12 @@ function renderPicks() {
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
       x.atr14 ? h("div", {class: "sub"}, "📏 ATR14 " + f2(x.atr14) + "｜ATR建議停損 " + f2(x.atrStop) + "（現行停損 " + f2(x.stopPrice) + " 並列觀察）｜1%風險約 " + fi(x.atrShares) + " 股（約 " + x.atrNotionalWan + " 萬）") : null,
-      h("div", {class: "chips"}, (x.tags || []).map(function (t) { return h("span", {class: "chip"}, t); })));
+      h("div", {class: "sub"}, (function () { var cs = candScore(x, side); return "優先 " + cs.score + "・通過 " + cs.pass + "/" + cs.total + " 項" + (cs.fail.length ? "（差 " + cs.fail.length + " 項：" + cs.fail.join("、") + "）" : " ✅全過・可進場確認") + (cs.stopPct > 3.5 ? " 🛑停損太遠 " + cs.stopPct.toFixed(1) + "%" : ""); })()),
+      h("div", {class: "chips"}, (x.tags || []).map(function (t) { return h("span", {class: "chip"}, t); })), entryChecklist(x));
   };
   if (PICKS.picks.length) box.appendChild(h("p", {class: "note warn"}, "⚖️ 紀律下單：指標與量價確認才進場，停損照計畫、不情緒追價。"));
-  PICKS.picks.forEach(function (x) { box.appendChild(pickCard(x, "long")); });
+  PICKS.picks.slice().sort(function (a, b) { return candScore(b, "long").score - candScore(a, "long").score; }).forEach(function (x) { box.appendChild(pickCard(x, "long")); });
+  PICKS.shorts.slice().sort(function (a, b) { return candScore(b, "short").score - candScore(a, "short").score; }).forEach(function (x) { box.appendChild(pickCard(x, "short")); });
   box.appendChild(gapBox());
   return box;
 }
