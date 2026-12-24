@@ -589,6 +589,7 @@ function subNav(tab, box, opts) {
 }
 window.__dtRender = render;   // sweep 偵測用
 function render(keep) {
+  applyDensity();
   var app = document.getElementById("app");
   var keepY = keep ? window.scrollY : 0, openKeys = {};
   if (keep) app.querySelectorAll("details[open] > summary").forEach(function (sm) { openKeys[sm.textContent.trim().slice(0, 40)] = 1; });
@@ -1518,6 +1519,12 @@ function renderOverview() {
   var box = h("section", {class: "ovp"}), O = MARKET.ov;
   if (!O) { box.appendChild(h("p", {class: "note"}, "盤後總覽資料還沒產生。")); return box; }
   var on = subNav("ov", box, [["m", "大盤"], ["live", "盤中訊號"], ["money", "資金籌碼"], ["sec", "產業族群"]]);
+  box.appendChild(densityCtl());
+  if (densityMode() === "trade" && (on("money") || on("sec"))) {
+    box.appendChild(h("p", {class: "note"}, "⚡ 交易模式收納籌碼・族群研究區，切「🔬 研究模式」展開。"));
+    box.appendChild(h("p", {class: "note"}, "為規則式整理，非投資建議。"));
+    return box;
+  }
   if (on("m")) { ovMarket(box, O); ovRank(box, O); ovLimitUp(box, O); ovExr(box, O); }
   if (on("live")) ovLive(box);
   if (on("money")) { ovMoney(box, O); ovFutOI(box, O); }
@@ -1555,6 +1562,11 @@ function renderOutlook() {
   box.appendChild(h("h2", {class: "ptitle"}, "大盤預估"));
   if (!O) { box.appendChild(h("p", {class: "note"}, "大盤預估資料還沒產生（等下一次 screen/extra 執行後出現）。")); return box; }
   var on = subNav("outlook", box, [["sum", "今日盤勢"], ["tech", "波浪・斐波"], ["opt", "選擇權"]]);
+  box.appendChild(densityCtl());
+  if (densityMode() === "trade" && !on("sum")) {
+    box.appendChild(h("p", {class: "note"}, "⚡ 交易模式收納斐波・波浪・選擇權研究區，切「🔬 研究模式」展開。"));
+    return box;
+  }
   var b = O.bias || {};
   var c1 = ovCard("綜合偏向：" + (b.label || "—") + "（" + (b.score > 0 ? "+" : "") + b.score + "）",
     "加權收 " + fmt1(O.taiex.close) + "（" + olPct(O.taiex.chg) + "）");
@@ -2266,6 +2278,24 @@ function zoomCtl() {
   return wrap;
 }
 applyZoom();
+function densityMode() {
+  // 雙密度（2026-12-24 平衡調整3）：同資料源只換顯示，不改任何規則
+  var m = null;
+  try { m = localStorage.getItem("dt_density"); } catch (e) {}
+  if (m !== "trade" && m !== "research") m = window.matchMedia && window.matchMedia("(max-width:640px)").matches ? "trade" : "research";
+  return m;
+}
+function applyDensity() { document.body.setAttribute("data-density", densityMode()); }
+function densityCtl() {
+  var cur = densityMode();
+  return h("div", {class: "chips", style: "margin:6px 0"}, [["trade", "⚡ 交易模式"], ["research", "🔬 研究模式"]].map(function (o) {
+    return h("button", {class: "chip btn" + (cur === o[0] ? " on" : ""), onclick: function () {
+      try { localStorage.setItem("dt_density", o[0]); } catch (e) {}
+      applyDensity(); render();
+    }}, o[1]);
+  }).concat([h("span", {class: "tag", style: "align-self:center"},
+    cur === "trade" ? "只看偏向・候選・進場・權益" : "斐波・籌碼・族群・統計全展開")]));
+}
 function drawNotifyFilter(box) {
   var cur = null;
   try { cur = JSON.parse(localStorage.getItem("dt_notify_filter") || "null"); } catch (e) {}
@@ -2604,12 +2634,45 @@ function renderPicks() {
     var eq = equityBox(); if (eq) box.appendChild(eq);
     var cpt = corePerfTable();
     if (cpt) box.appendChild(foldBox("核心", "🎯 各策略績效一表", "分倉驗證・自動門檻 n≥20 且 PF>1.5", true, cpt));
-    box.appendChild(foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
-      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…")));
-    if (SIG) box.appendChild(sigBox());
+    var pfFold = foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
+      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…"));
+    pfFold.className += " research-only"; box.appendChild(pfFold);
+    if (SIG) { var sg = sigBox(); if (sg && sg.className !== undefined) sg.className += " research-only"; box.appendChild(sg); }
     box.appendChild(foldBox("檢討", "🧾 盤後檢討", "當日進出場・分行情・最近交易", false,
       REVIEW ? reviewBox() : h("p", {class: "note"}, "檢討資料載入中…")));
     box.appendChild(rulesBox()); return box; }
+  box.appendChild(densityCtl());
+  // 首屏多空平衡儀表（2026-12-24 平衡調整1）：偏向置中、左多右空，一眼判斷偏哪邊
+  (function () {
+    var OL0 = MARKET.outlook, b0 = (OL0 && OL0.bias) || {};
+    var lp = (PICKS && PICKS.picks) || [], sp = (PICKS && PICKS.shorts) || [];
+    var topScore = function (list, side) {
+      return list.length ? Math.max.apply(null, list.map(function (x) { return candScore(x, side).score; })) : null;
+    };
+    var nearCnt = function (list) {
+      if (!liveFresh() || !LIVE.quotes) return null;
+      return list.filter(function (x) {
+        var q = LIVE.quotes[x.symbol];
+        return q && q.p != null && x.entryPrice && Math.abs(q.p / x.entryPrice - 1) * 100 <= 0.5;
+      }).length;
+    };
+    var sideBox = function (cls2, lab, list, side) {
+      var ts = topScore(list, side), nc = nearCnt(list);
+      return h("div", {class: "balside " + cls2},
+        h("div", {class: "ballab"}, lab),
+        h("div", {class: "balnum"}, list.length + " 檔"),
+        h("div", {class: "balmeta"}, "最高優先 " + (ts == null ? "—" : ts) +
+          "・接近進場 " + (nc == null ? "—（非盤中）" : nc + " 檔")));
+    };
+    box.appendChild(h("div", {class: "balmeter"},
+      sideBox("long", "🔴 做多", lp, "long"),
+      h("div", {class: "balmid"},
+        h("div", {class: "balmeta"}, "大盤偏向"),
+        h("div", {class: "balbias " + (b0.score > 0 ? "up" : b0.score < 0 ? "down" : "")},
+          (b0.label || "—") + " " + (b0.score == null ? "" : (b0.score > 0 ? "+" : "") + b0.score)),
+        h("div", {class: "balmeta"}, "左多・右空")),
+      sideBox("short", "做空 🟢", sp, "short")));
+  })();
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -2723,7 +2786,7 @@ function entryChecklist(x) {
       h("div", {class: "nums"},
         h("span", {}, (side === "short" ? "空進 " : "進場 "), h("b", {class: "en"}, f2(x.entryPrice))), h("span", {}, "停損 ", h("b", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice))),
         h("span", {}, "目標 ", h("b", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice))), h("span", {}, "風報比 ", h("b", {class: x.riskReward != null && x.riskReward < 1.2 ? "warn" : ""}, f2(x.riskReward) + (x.riskReward != null && x.riskReward < 1.2 ? " ⚠️<1.2 不對不進" : "")))),
-      x.fibZone ? h("div", {class: "sub"}, "🧭 斐波" + x.fibZone + "（位置 " + f2(x.fibPos) + "）・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距60日高 " + fp(x.tgtHiPct) : "") + "・量比 " + f2(x.volumeRatio) + "（標記觀察，不計分）") : null,
+      x.fibZone ? h("div", {class: "sub research-only"}, "🧭 斐波" + x.fibZone + "（位置 " + f2(x.fibPos) + "）・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距60日高 " + fp(x.tgtHiPct) : "") + "・量比 " + f2(x.volumeRatio) + "（標記觀察，不計分）") : null,
       h("div", {class: "sub"}, x.reason),
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
@@ -2917,10 +2980,36 @@ function equityBox() {
     return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {class: x[3], style: "font-size:17px"}, x[1]),
       x[2] ? h("div", {class: "tag"}, x[2]) : null);
   })));
-  var bucketLine = (P.buckets || []).map(function (b) {
-    return b.label + "≤" + b.capPct + "%・" + b.n + "筆・" + money(b.net); }).join("｜");
-  if (bucketLine) box.appendChild(h("p", {class: "note"}, "🧺 分倉：" + bucketLine +
-    "｜風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
+  // 策略三層權重對齊分倉（2026-12-24 平衡調整2）：核心展開、觀察摺疊一行，曝險條＝分倉上限
+  var CORE_KEYS = {overnight: 1, longs: 1, shorts: 1, gapShorts: 1};
+  var stratRow = function (b, tier) {
+    return h("div", {class: "stratrow"},
+      h("div", {}, h("span", {class: "sname"}, b.label),
+        h("div", {class: "smeta"}, tier + "・上限 ≤" + b.capPct + "%・" + b.n + " 筆・勝率 " +
+          (b.winRate == null ? "—" : b.winRate + "%") + "・PF " + (b.pf == null ? "—" : f2(b.pf)) +
+          (b.n < 20 ? "・⚠️ 證據不足" : ""))),
+      h("b", {class: cls(b.net)}, money(b.net)),
+      h("div", {class: "expbar", title: "分倉上限 " + b.capPct + "%"},
+        h("i", {class: tier === "核心" ? "core" : "watch", style: "width:" + Math.min(100, b.capPct) + "%"})));
+  };
+  var coreB = (P.buckets || []).filter(function (b) { return CORE_KEYS[b.key]; });
+  var watchB = (P.buckets || []).filter(function (b) { return !CORE_KEYS[b.key]; });
+  if (coreB.length) {
+    box.appendChild(h("h4", {}, "🎯 核心策略（版面權重＝資金權重）"));
+    coreB.forEach(function (b) { box.appendChild(stratRow(b, "核心")); });
+  }
+  var sigObs = (typeof SIG !== "undefined" && SIG && SIG.groups)
+    ? SIG.groups.filter(function (g) { return g.kind.indexOf("sig_") === 0 || g.kind === "ob_ratio"; }) : [];
+  var obsLine = "👀 觀察層（摺疊）：sig 策略訊號・連買連賣・反彈・波段輔助" +
+    (sigObs.length ? "（sig/內外盤樣本 " + sigObs.map(function (g) { return g.label.replace("策略訊號・", "") + " n=" + ((g.all || {}).n || 0); }).join("・") + "）" : "") +
+    "，只顯示不佔首頁，證據累積後再議。";
+  box.appendChild(h("details", {class: "grp research-only"},
+    h("summary", {}, h("span", {class: "gname"}, h("span", {class: "foldtag"}, "觀察"), "觀察層策略"),
+      h("span", {class: "gsub"}, "sig・連買・反彈・波段，一行收納")),
+    h("div", {class: "foldbody"},
+      watchB.map(function (b) { return stratRow(b, "觀察"); }),
+      h("p", {class: "note"}, obsLine))));
+  box.appendChild(h("p", {class: "note"}, "🧺 風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
   return box;
 }
 function stratModal(r) {
@@ -2961,19 +3050,27 @@ function corePerfTable() {
   P.byKind.forEach(function (r) {
     t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
         onclick: function () { stratModal(r); }},
-      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
+      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%" +
+        (r.kind.indexOf("隔日沖") === 0 ? "・⚠️ PF 含漲停必成交假設" : ""))),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
-      h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "n不足" : "PF不足"))));
+      h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "⚠️ 證據不足" : "PF不足"))));
   });
+  // 多空證據並列（2026-12-24 平衡調整4）：做多 rr 警示 vs 做空逆風影子，不只報喜
   var sh = P.shadow || {};
-  var shLine = sh.longLowRr ? "影子對照：做多 rr<1.2 " + sh.longLowRr.n + "筆平均 " + fp(sh.longLowRr.avgPct) +
-    " vs rr≥1.2 " + sh.longHighRr.n + "筆 " + fp(sh.longHighRr.avgPct) +
-    "；做空逆風(指數≥+1%) " + sh.shortHeadwind.n + "筆" +
-    (sh.shortHeadwind.n ? "平均 " + fp(sh.shortHeadwind.avgPct) : "（尚無樣本）") +
-    " vs 一般 " + sh.shortNormal.n + "筆 " + fp(sh.shortNormal.avgPct) + "。未寫死選股，累積20筆再議。" : "";
-  return h("div", {}, h("div", {class: "wrap"}, t),
-    shLine ? h("p", {class: "note"}, "👻 " + shLine) : null,
+  var evGrid = sh.longLowRr ? h("div", {class: "evgrid"},
+    h("div", {class: "evcard warnside"}, h("b", {}, "⚠️ 做多 rr<1.2 警示"),
+      h("div", {class: "evmeta"}, "rr<1.2：" + sh.longLowRr.n + " 筆・平均 " + fp(sh.longLowRr.avgPct) +
+        "・勝率 " + sh.longLowRr.winRate + "%" + (sh.longLowRr.n < 20 ? "・證據不足" : "") +
+        "；rr≥1.2：" + sh.longHighRr.n + " 筆・平均 " + fp(sh.longHighRr.avgPct) +
+        "。風報不夠不對不進，警示不擋單、累積 20 筆再議。")),
+    h("div", {class: "evcard shadowside"}, h("b", {}, "👻 做空逆風影子"),
+      h("div", {class: "evmeta"}, "指數 ≥+1% 逆風：" + sh.shortHeadwind.n + " 筆" +
+        (sh.shortHeadwind.n ? "・平均 " + fp(sh.shortHeadwind.avgPct) + "・勝率 " + sh.shortHeadwind.winRate + "%" : "（尚無樣本）") +
+        (sh.shortHeadwind.n < 20 ? "・證據不足" : "") +
+        "；一般：" + sh.shortNormal.n + " 筆・平均 " + fp(sh.shortNormal.avgPct) +
+        "。逆風只影子記錄不進場，累積 20 筆再議。"))) : null;
+  return h("div", {}, h("div", {class: "wrap"}, t), evGrid,
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));
 }

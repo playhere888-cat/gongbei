@@ -282,6 +282,33 @@ body{background:linear-gradient(180deg,#eef3f9 0,var(--bg) 220px)}
 .search.big:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
 .bnav{border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(15,23,42,.06)}
 @media(max-width:640px){.ov,.card,.blk,.picker{padding:13px;margin:10px 0;border-radius:13px}.srow{padding:10px 12px}}
+
+/* 2026-12-24 平衡調整1-4：多空儀表/策略分層/雙密度/證據並列（只動呈現） */
+.balmeter{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:10px 0;align-items:stretch}
+.balside{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0;background:var(--card)}
+.balside.long{border-left:5px solid var(--up);background:linear-gradient(90deg,rgba(217,45,32,.08),var(--card) 70%)}
+.balside.short{border-right:5px solid var(--down);text-align:right;background:linear-gradient(270deg,rgba(18,128,92,.08),var(--card) 70%)}
+.balside .balnum{font-size:24px;font-weight:800;line-height:1.15}
+.balside.long .balnum{color:var(--up)}.balside.short .balnum{color:var(--down)}
+.balside .ballab{font-weight:700;font-size:13px}
+.balside .balmeta{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.balmid{align-self:center;text-align:center;min-width:88px;padding:6px 2px}
+.balmid .balbias{font-size:20px;font-weight:800;line-height:1.2}
+.balmid .balmeta{font-size:12px;color:var(--mute)}
+@media(max-width:640px){.balmeter{gap:6px}.balside{padding:8px 9px}.balside .balnum{font-size:20px}.balmid{min-width:72px}.balmid .balbias{font-size:17px}}
+body[data-density="trade"] .research-only{display:none!important}
+.stratrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:center}
+.stratrow:last-child{border-bottom:0}
+.stratrow .sname{font-weight:700;overflow-wrap:anywhere}
+.stratrow .smeta{font-size:12.5px;color:var(--mute)}
+.expbar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--chip,#eef2f7);overflow:hidden}
+.expbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.expbar i.core{background:var(--accent)}.expbar i.watch{background:#94a3b8}
+.evgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.evcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);min-width:0;overflow-wrap:anywhere}
+.evcard.warnside{border-left:5px solid #e67700}.evcard.shadowside{border-left:5px solid #868e96}
+.evcard b{font-size:15px}.evcard .evmeta{font-size:13px;color:var(--mute);margin-top:4px;line-height:1.6}
+@media(max-width:640px){.evgrid{gap:6px}.evcard{padding:9px 10px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
@@ -294,6 +321,6 @@ body{background:linear-gradient(180deg,#eef3f9 0,var(--bg) 220px)}
 <p>本站與臺灣證券交易所、櫃買中心、期交所及各上市公司無任何合作或隸屬關係，相關商標與名稱權利屬各權利人所有。</p>
 </footer>
 <script src="lwc.js"></script>
-<script src="app.js?v=9f13eb6bb2"></script>
+<script src="app.js?v=balance20261224"></script>
 </body>
 </html>

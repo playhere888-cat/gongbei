@@ -45,6 +45,17 @@ a.btn{display:inline-block;background:#c81e23;color:#fff;text-decoration:none;bo
 footer{color:#5b6572;font-size:13px;padding:0 4px}
 @media(max-width:560px){main{padding:12px 10px 32px}section{padding:14px;margin:10px 0;border-radius:12px}h2{font-size:18px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi{padding:10px}th,td{font-size:13px;padding:7px 4px}}
 @media(max-width:340px){.kpis{grid-template-columns:minmax(0,1fr)}}
+/* 2026-12-24 平衡調整4：多空證據並列＋分倉曝險條 */
+.evgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.evcard{border:1px solid #e8ebf0;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.evcard.warnside{border-left:4px solid #e67700}.evcard.shadowside{border-left:4px solid #868e96}
+.evcard b{font-size:15px}.evmeta{font-size:13px;color:#5b6572;margin-top:4px;line-height:1.6}
+.stratrow{padding:8px 0;border-bottom:1px dashed #eceef2}.stratrow:last-child{border-bottom:0}
+.stratrow .shead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.expbar{height:8px;border-radius:99px;background:#eef2f7;overflow:hidden;margin-top:6px}
+.expbar i{display:block;height:100%;background:#0f5fa8;border-radius:99px}
+.expbar i.watch{background:#94a3b8}
+@media(max-width:560px){.evgrid{gap:8px}.evcard{padding:10px}}
 </style>
 </head>
 <body>
@@ -70,6 +81,9 @@ footer{color:#5b6572;font-size:13px;padding:0 4px}
 <section><h2>🧪 紙上模擬績效</h2><div class="kpis" id="paper"><p class="muted">載入中…</p></div>
 <div class="note"><b>口徑揭露（先講清楚再看數字）：</b>虛擬本金 NT$1,000,000，單日總曝險上限＝當日權益 100%，含手續費、證交稅、來回滑價 0.1%、做空借券費假設 0.08%、隔日沖成本 0.571%。仍有樂觀假設：漲停假設必成交、停損假設 -3% 必成交，實際下單可能買不到或滑價更大。樣本期間短，過去績效不代表未來。</div>
 </section>
+
+<section><h2>⚖️ 多空證據並列</h2><div id="evidence"><p class="muted">載入中…</p></div>
+<p class="muted">核心策略（隔日沖強勢／候選多空／缺口空）與觀察層（sig／連買／反彈／波段）分開看；曝險條是分倉上限，版面權重＝資金權重。n &lt; 20 一律標證據不足，不下結論。</p></section>
 
 <section><h2>📐 統計參考依據</h2><div class="wrap"><table id="stats">
 <thead><tr><th>訊號</th><th>樣本 n</th><th>勝率</th><th>平均</th><th>PF</th></tr></thead>
@@ -122,9 +136,16 @@ Promise.allSettled([j("picks.json"),j("data/market.json"),j("data/signals.json")
    '<div class="kpi"><b>'+num(p.winRate)+"%</b><span>勝率</span></div>"+
    '<div class="kpi"><b>'+pct(p.maxDD)+'</b><span>最大回撤</span></div>';
  }
+ if(mkt&&mkt.paper){var pp=mkt.paper,sh=pp.shadow||{},core={overnight:1,longs:1,shorts:1,gapShorts:1};
+  var rows=(pp.buckets||[]).map(function(b){var tier=core[b.key]?"核心":"觀察";
+   return '<div class="stratrow"><div class="shead"><b>'+esc(b.label)+'</b><span class="muted">'+tier+"・上限 ≤"+num(b.capPct)+"%・"+num(b.n)+" 筆・勝率 "+num(b.winRate)+"%・PF "+num(b.pf,2)+(b.n<20?' <span class="tag">證據不足</span>':"")+'</span></div><div class="expbar"><i class="'+(tier==="核心"?"":"watch")+'" style="width:'+Math.min(100,b.capPct)+'%"></i></div></div>'}).join("");
+  var ev=(sh.longLowRr?'<div class="evgrid"><div class="evcard warnside"><b>⚠️ 做多 rr&lt;1.2 警示</b><div class="evmeta">rr&lt;1.2：'+num(sh.longLowRr.n)+" 筆・平均 "+pct(sh.longLowRr.avgPct)+"・勝率 "+num(sh.longLowRr.winRate)+"%"+(sh.longLowRr.n<20?"・證據不足":"")+"；rr≥1.2："+num(sh.longHighRr.n)+" 筆・平均 "+pct(sh.longHighRr.avgPct)+"。風報不夠不對不進。</div></div>"+
+   '<div class="evcard shadowside"><b>👻 做空逆風影子</b><div class="evmeta">指數 ≥+1% 逆風：'+num(sh.shortHeadwind.n)+" 筆"+(sh.shortHeadwind.n?"・平均 "+pct(sh.shortHeadwind.avgPct):"（尚無樣本）")+(sh.shortHeadwind.n<20?"・證據不足":"")+"；一般："+num(sh.shortNormal.n)+" 筆・平均 "+pct(sh.shortNormal.avgPct)+"。逆風只記錄不進場。</div></div></div>":"");
+  document.getElementById("evidence").innerHTML=ev+rows;
+ }
  if(sig&&sig.groups){
   document.querySelector("#stats tbody").innerHTML=sig.groups.map(function(g){var a=g.all||{};
-   return "<tr><td>"+esc(g.label)+(a.n<20?' <span class="tag">證據不足</span>':"")+"</td><td>"+num(a.n)+"</td><td>"+(a.win==null?"—":num(a.win)+"%")+"</td><td>"+pct(a.avg)+"</td><td>"+(a.pf==null?"—":num(a.pf,2))+"</td></tr>"}).join("");
+   return "<tr><td>"+esc(g.label)+(g.kind&&g.kind.indexOf("on_")===0?' <span class="tag">PF含漲停必成交假設</span>':"")+(a.n<20?' <span class="tag">證據不足</span>':"")+"</td><td>"+num(a.n)+"</td><td>"+(a.win==null?"—":num(a.win)+"%")+"</td><td>"+pct(a.avg)+"</td><td>"+(a.pf==null?"—":num(a.pf,2))+"</td></tr>"}).join("");
  }
 }).catch(function(){document.getElementById("updated").textContent="資料載入失敗，請稍後重新整理。"});
 </script>
