@@ -2923,6 +2923,35 @@ function equityBox() {
     "｜風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
   return box;
 }
+function stratModal(r) {
+  // 策略彈窗（2026-12-24）：點策略看選出的股＋進出場位子，資料來自紙上 tradesByDay 全部逐筆
+  var P = MARKET.paper || {}, rows = [];
+  Object.keys(P.tradesByDay || {}).sort().reverse().forEach(function (d) {
+    (P.tradesByDay[d] || []).forEach(function (t) { if (t.kind === r.kind) rows.push(Object.assign({date: d}, t)); });
+  });
+  var bg = h("div", {class: "sheetbg", onclick: function (e) { if (e.target === bg) bg.remove(); }});
+  var sheet = h("div", {class: "sheet"});
+  sheet.appendChild(h("div", {class: "top"}, h("h3", {}, r.kind),
+    h("button", {class: "x", "aria-label": "關閉", onclick: function () { bg.remove(); }}, "✕")));
+  sheet.appendChild(h("p", {class: "note", style: "margin:2px 0 8px"},
+    r.n + " 筆・勝率 " + (r.winRate == null ? "—" : r.winRate + "%") + "・平均 " + fp(r.avgPct) +
+    "・PF " + (r.pf == null ? "—" : f2(r.pf)) + "・淨 " + money(r.net) + " 元（紙上模擬，點股票看 K 線）"));
+  if (!rows.length) sheet.appendChild(h("p", {class: "note"}, "尚無進場紀錄。"));
+  else {
+    var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "進 → 出"), h("th", {}, "結果")));
+    rows.forEach(function (x) {
+      t.appendChild(h("tr", {class: BY_CODE[x.code] ? "clk" : "",
+          onclick: BY_CODE[x.code] ? function () { bg.remove(); openDetail(x.code); } : null},
+        h("td", {}, h("b", {}, x.code), " " + x.name, h("div", {class: "tag"}, md(x.date))),
+        h("td", {}, pfNum(x.entry) + " → " + pfNum(x.exit),
+          h("div", {class: "tag"}, (x.whyIn || "") + (x.whyOut ? "・" + x.whyOut : ""))),
+        h("td", {class: cls(x.pct)}, fp(x.pct), h("div", {class: "tag"}, money(x.net) + " 元"))));
+    });
+    sheet.appendChild(h("div", {class: "wrap"}, t));
+  }
+  bg.appendChild(sheet);
+  document.body.appendChild(bg);
+}
 function corePerfTable() {
   // 各策略一表（2026-12-24 B 核心）：自動交易門檻 n>=20 且 PF>1.5，資料來自紙上模擬 byKind
   var P = MARKET.paper;
@@ -2930,8 +2959,9 @@ function corePerfTable() {
   var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "策略"), h("th", {}, "n/勝率"),
     h("th", {}, "平均/PF"), h("th", {}, "自動門檻")));
   P.byKind.forEach(function (r) {
-    t.appendChild(h("tr", {style: r.autoReady ? "" : "opacity:.75"},
-      h("td", {}, r.kind, h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
+    t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
+        onclick: function () { stratModal(r); }},
+      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
       h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "n不足" : "PF不足"))));

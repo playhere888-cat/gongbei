@@ -516,6 +516,13 @@ h1{font-size:1.25rem;margin:4px 0}h3{font-size:.95rem;margin:0 0 6px}
 .rvsum>div{background:var(--bg);border-radius:8px;padding:6px 8px;text-align:center}.rvsum b{font-size:15px}
 .overlay{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:10px 12px 60px;-webkit-overflow-scrolling:touch}
 .overlay .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.sheetbg{position:fixed;inset:0;background:rgba(20,30,45,.45);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card,#fff);color:var(--ink);width:100%;max-width:560px;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px 28px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.sheet .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.sheet h3{margin:0;font-size:18px}
+.sheet .tbl{table-layout:fixed;width:100%}.sheet .tbl th:first-child,.sheet .tbl td:first-child{width:34%}.sheet .tbl th:last-child,.sheet .tbl td:last-child{width:24%}.sheet .tbl td{word-break:break-word;white-space:normal}
+.sheet .x{border:0;background:var(--soft,#eef2f7);border-radius:999px;width:36px;height:36px;font-size:17px;cursor:pointer;flex:none}
+@media(min-width:641px){.sheetbg{align-items:center}.sheet{border-radius:18px}}
 .info{font-size:12px;color:var(--mute);min-height:34px;margin:4px 0}
 #chart{width:100%;height:340px;display:block;background:var(--card);border-radius:10px;touch-action:pan-y}
 .detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-top:10px}
@@ -3596,6 +3603,35 @@ function equityBox() {
     "｜風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
   return box;
 }
+function stratModal(r) {
+  // 策略彈窗（2026-12-24）：點策略看選出的股＋進出場位子，資料來自紙上 tradesByDay 全部逐筆
+  var P = MARKET.paper || {}, rows = [];
+  Object.keys(P.tradesByDay || {}).sort().reverse().forEach(function (d) {
+    (P.tradesByDay[d] || []).forEach(function (t) { if (t.kind === r.kind) rows.push(Object.assign({date: d}, t)); });
+  });
+  var bg = h("div", {class: "sheetbg", onclick: function (e) { if (e.target === bg) bg.remove(); }});
+  var sheet = h("div", {class: "sheet"});
+  sheet.appendChild(h("div", {class: "top"}, h("h3", {}, r.kind),
+    h("button", {class: "x", "aria-label": "關閉", onclick: function () { bg.remove(); }}, "✕")));
+  sheet.appendChild(h("p", {class: "note", style: "margin:2px 0 8px"},
+    r.n + " 筆・勝率 " + (r.winRate == null ? "—" : r.winRate + "%") + "・平均 " + fp(r.avgPct) +
+    "・PF " + (r.pf == null ? "—" : f2(r.pf)) + "・淨 " + money(r.net) + " 元（紙上模擬，點股票看 K 線）"));
+  if (!rows.length) sheet.appendChild(h("p", {class: "note"}, "尚無進場紀錄。"));
+  else {
+    var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "進 → 出"), h("th", {}, "結果")));
+    rows.forEach(function (x) {
+      t.appendChild(h("tr", {class: BY_CODE[x.code] ? "clk" : "",
+          onclick: BY_CODE[x.code] ? function () { bg.remove(); openDetail(x.code); } : null},
+        h("td", {}, h("b", {}, x.code), " " + x.name, h("div", {class: "tag"}, md(x.date))),
+        h("td", {}, pfNum(x.entry) + " → " + pfNum(x.exit),
+          h("div", {class: "tag"}, (x.whyIn || "") + (x.whyOut ? "・" + x.whyOut : ""))),
+        h("td", {class: cls(x.pct)}, fp(x.pct), h("div", {class: "tag"}, money(x.net) + " 元"))));
+    });
+    sheet.appendChild(h("div", {class: "wrap"}, t));
+  }
+  bg.appendChild(sheet);
+  document.body.appendChild(bg);
+}
 function corePerfTable() {
   // 各策略一表（2026-12-24 B 核心）：自動交易門檻 n>=20 且 PF>1.5，資料來自紙上模擬 byKind
   var P = MARKET.paper;
@@ -3603,8 +3639,9 @@ function corePerfTable() {
   var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "策略"), h("th", {}, "n/勝率"),
     h("th", {}, "平均/PF"), h("th", {}, "自動門檻")));
   P.byKind.forEach(function (r) {
-    t.appendChild(h("tr", {style: r.autoReady ? "" : "opacity:.75"},
-      h("td", {}, r.kind, h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
+    t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
+        onclick: function () { stratModal(r); }},
+      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
       h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "n不足" : "PF不足"))));
