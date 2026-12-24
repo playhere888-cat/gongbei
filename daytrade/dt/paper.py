@@ -163,6 +163,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 e["_whyIn"] = (e.get("t", "")[:5] + " 觸發" + (("・量比 " + str(e["ratio"])) if e.get("ratio") else "")).strip("・ ")
                 flow_by_date.setdefault(date, []).append(e)
     # 隔日沖：依建議出場報酬結算（強勢漲停/急跌翻紅/跌停放空/弱勢放空），做空減半；依成交值排序供曝險截斷
+    on_rows = []   # 封板品質影子：隔日沖逐筆（sealQ/成交值/結算%）
     on_label = {"lu": "隔日沖・強勢漲停", "rev": "隔日沖・急跌翻紅", "ld": "隔日沖・跌停放空", "weak": "隔日沖・弱勢放空"}
     on_exit = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
     for f in sorted(glob.glob(os.path.join(overnight_dir, "*.json"))):
@@ -177,6 +178,10 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             if ret is None:
                 continue
             notional = 50_000 if x.get("side") == "short" else 100_000
+            on_rows.append({"date": date, "code": x.get("c"), "k": x.get("k"),
+                            "sealQ": x.get("sealQ"), "sealTier": x.get("sealTier"),
+                            "val": x.get("val") or 0,
+                            "net": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2)})
             flow_by_date.setdefault(date, []).append(
                 {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2),
                  "code": x.get("c"), "name": x.get("n"), "z": x.get("close"), "_val": x.get("val") or 0,
@@ -395,6 +400,24 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         "trustNone": _shadow_agg([r for r in shadow if r["kind"] == "longs" and "投信買超" not in (r.get("tags") or [])]),
         "prevLu": _shadow_agg([r for r in shadow if "昨日漲停" in (r.get("tags") or [])]),
         "lateFlow": _shadow_agg(late_flow)}
+    # 封板品質影子對照（2026-12-24）：高/低品質組＋每日依品質分取前5 vs 依成交值取前5（假設績效，不改進場）
+    def _top5(key):
+        by = {}
+        for r in on_rows:
+            if r.get(key) is not None:
+                by.setdefault(r["date"], []).append(r)
+        picked = [r for rows in by.values() for r in sorted(rows, key=lambda x: -x[key])[:5]]
+        return _shadow_agg(picked)
+    shadow_out.update({
+        "sealHigh": _shadow_agg([r for r in on_rows if r.get("sealTier") == "高"]),
+        "sealMid": _shadow_agg([r for r in on_rows if r.get("sealTier") == "中"]),
+        "sealLow": _shadow_agg([r for r in on_rows if r.get("sealTier") == "低"]),
+        "sealTop5": _top5("sealQ"), "valTop5": _top5("val")})
+    try:   # 影子研究前4項（Day-type/ORB/VWAP回踩/盤中RS）：只統計不改選股推播
+        from . import research as _research, store as _store
+        shadow_out["research"] = _research.build(snaps=_store.load_last(30), idx_changes=idx_changes)
+    except Exception:  # noqa: BLE001
+        shadow_out["research"] = None
     bucket_rows = []
     kind_bucket = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"}
     for key, (label, pct) in BUCKETS.items():

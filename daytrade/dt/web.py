@@ -330,7 +330,7 @@ def build_overview(snaps, sectors, ext, dmap):
     except Exception:  # noqa: BLE001  籌碼追蹤失敗不影響其他
         chip = None
     try:
-        night = overnight.build(snaps)
+        night = overnight.build(snaps, sectors=sectors, ext=ext.get("stocks"))
     except Exception:  # noqa: BLE001  隔日沖名單失敗不影響其他
         night = None
     # 法人頁：最新一日個股三大法人買賣超前 10（張；金額用當天收盤價估）
@@ -2026,7 +2026,9 @@ function overnightBox() {
     rs.slice(0, 5).forEach(function (r) {
       var s = BY_CODE[r.c];
       c.appendChild(h("div", {class: "sfr", onclick: s ? function () { openDetail(r.c); } : null},
-        h("div", {}, h("b", {}, r.c + " " + r.n, dispBadge(s && s.m)), " ", h("span", {class: cls(r.chg)}, r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"), h("span", {class: "small meta"}, "・" + r.val + " 億"))));
+        h("div", {}, h("b", {}, r.c + " " + r.n, dispBadge(s && s.m)), " ", h("span", {class: cls(r.chg)}, r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"), h("span", {class: "small meta"}, "・" + r.val + " 億" +
+          (r.sealQ != null ? "・封板品質 " + r.sealQ + "（影子#" + (r.sealRank || "-") + (r.sealTime ? "・" + r.sealTime + "封" : "") + (r.openCnt ? "・開板" + r.openCnt : "") + "）" : "") +
+          (r.branch && r.branch.warn ? "・⚠️分點集中 " + r.branch.top1 + "% 賣壓" : r.branchNote ? "・分點查不到" : "")))));
     });
     if (rs.length > 5) c.appendChild(h("details", {}, h("summary", {class: "small meta"}, "另 " + (rs.length - 5) + " 檔"),
       rs.slice(5).map(function (r) { return h("div", {class: "small"}, r.c + " " + r.n + " " + r.close + "（" + (r.chg > 0 ? "+" : "") + f2(r.chg) + "%）"); })));
@@ -3896,7 +3898,20 @@ function corePerfTable() {
         "；無：" + sh.trustNone.n + " 筆・平均 " + fp(sh.trustNone.avgPct) +
         "；昨日漲停：" + sh.prevLu.n + " 筆・平均 " + fp(sh.prevLu.avgPct) +
         "。影子排序投信 +1.5、昨日漲停 -1.0，不寫死，累積 20 筆再議。" +
-        (sh.lateFlow ? " 盤中訊號 11:00 後時段閘門擋下 " + sh.lateFlow.n + " 筆・平均 " + fp(sh.lateFlow.avgPct) + "（只記錄不佔曝險）。" : ""))) : null) : null;
+        (sh.lateFlow ? " 盤中訊號 11:00 後時段閘門擋下 " + sh.lateFlow.n + " 筆・平均 " + fp(sh.lateFlow.avgPct) + "（只記錄不佔曝險）。" : ""))) : null,
+    sh.sealHigh ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 封板品質影子（隔日沖）"),
+      h("div", {class: "evmeta"}, "高：" + sh.sealHigh.n + " 筆" + (sh.sealHigh.n ? "・平均 " + fp(sh.sealHigh.avgPct) : "") +
+        "；中：" + sh.sealMid.n + " 筆" + (sh.sealMid.n ? "・平均 " + fp(sh.sealMid.avgPct) : "") +
+        "；低：" + sh.sealLow.n + " 筆" + (sh.sealLow.n ? "・平均 " + fp(sh.sealLow.avgPct) : "") +
+        "；每日品質分前5：" + sh.sealTop5.n + " 筆" + (sh.sealTop5.n ? "・平均 " + fp(sh.sealTop5.avgPct) : "") +
+        " vs 成交值前5：" + sh.valTop5.n + " 筆・平均 " + fp(sh.valTop5.avgPct) +
+        "。封板時間/開板/量比/實體/周轉/族群合成，只排序對照不擋單，分點查不到不補值，累積 20 日再議。")) : null,
+    sh.research ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 影子研究（Day-type/ORB/VWAP回踩/盤中RS）"),
+      h("div", {class: "evmeta"}, "近 " + sh.research.days + " 日全市場無濾網取樣近似：ORB突破 " + sh.research.orb.n + " 筆・平均 " + fp(sh.research.orb.avgPct) +
+        "；VWAP回踩 " + sh.research.vwapPullback.n + " 筆・平均 " + fp(sh.research.vwapPullback.avgPct) +
+        "；11:00 RS強(≥+2)後段 " + sh.research.rsStrong.n + " 筆・平均 " + fp(sh.research.rsStrong.avgPct) +
+        "；RS弱(≤-2) " + sh.research.rsWeak.n + " 筆・平均 " + fp(sh.research.rsWeak.avgPct) +
+        "。只統計不改選股推播，累積 20 日再議。")) : null) : null;
   return h("div", {}, h("div", {class: "wrap"}, t), evGrid, ledgerBox(P), kellyBox(P), compareChart(P),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));

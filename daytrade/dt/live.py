@@ -130,6 +130,7 @@ class Monitor:
         self.quotes = {}                       # 即時股價（監控名單＋網站收錄全清單）：{code: {p, chg, o, h, l, v, t}}
         self.pstat = {}                        # 盤中選股診斷：各條件擋掉幾次（寫進偵錯報告）
         self.rebound_info = None               # 盤中反彈狀態（寫進 live_events 供網站顯示）
+        self.seal = {}                         # 封板追蹤（影子）：{code:{sealTime,openCnt,sealed}}
         self.prof = {}                         # 同時段量能基準 {code: [每分鐘前 5 分鐘平均量（張）]}（load_profiles）
 
     def feed_quote(self, q):
@@ -250,6 +251,25 @@ class Monitor:
                     val=round(st["val"]), z=z, pct=round(pct, 2))
         return (kind, f"{'🔥' if side > 0 else '🧊'}{phase}大單連{'買（做多）' if side > 0 else '賣（做空）'} {code} {name} 進場參考 {z:g}（{pct:+.1f}%）"
                       f"參考停損 {z * (0.97 if side > 0 else 1.03):g}（-3%）・連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
+
+    def seal_track(self, q, now_ts):
+        """封板品質影子（2026-12-24）：全天記錄首次封板時間與開板次數，不推播、不改通知。
+        盤後 overnight.enrich_shadow 讀 live_events.seal 合成品質分。"""
+        code, z, y = q.get("code"), q.get("z"), q.get("y")
+        if not code or not z or not y or q.get("est"):
+            return None
+        pct = (z - y) / y * 100
+        if abs(pct) < 8.5 and code not in self.seal:
+            return None
+        st = self.seal.setdefault(code, {"sealTime": None, "openCnt": 0, "sealed": False})
+        now_sealed = abs(pct) >= 9.4
+        if now_sealed and not st["sealed"]:
+            if st["sealTime"] is None:
+                st["sealTime"] = datetime.fromtimestamp(now_ts, TZ).strftime("%H:%M")
+            else:
+                st["openCnt"] += 1   # 曾封板打開後再封回
+        st["sealed"] = now_sealed
+        return st
 
     def overnight_entry(self, q, now_ts):
         """隔日沖點位進場通知：12:00 後監測，強勢漲停/跌停且盤中曾打開（買得到）→ 通知進場價（2026-12-21 使用者改定，原 13:00）。"""
@@ -1193,6 +1213,9 @@ def write_events(mon, day, ts=None):
                 doc["nightAlerted"] = mon.night_alerted
             if getattr(mon, "hedge", None):
                 doc["hedge"] = mon.hedge   # 夜盤避險提示（網站隔日沖卡片顯示）
+            if getattr(mon, "seal", None):
+                doc["seal"] = {c: {"sealTime": v["sealTime"], "openCnt": v["openCnt"]}
+                               for c, v in mon.seal.items() if v.get("sealTime")}
             if getattr(mon, "preopen", None):
                 doc["preopen"] = mon.preopen   # 開盤前報告（網站今日盤勢顯示）
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
@@ -2085,6 +2108,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             f = mon.streak(_q, ts)
                             if f:
                                 stks.append(f)
+                            mon.seal_track(_q, ts)   # 封板追蹤影子：只記錄不推播
                             mon.ob_ratio(_q, ts)   # 開盤內外盤觀察：只記錄不推播
                             f = mon.overnight_entry(_q, ts)
                             if f:
