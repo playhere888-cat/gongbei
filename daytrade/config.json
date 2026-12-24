@@ -2,7 +2,7 @@
   "request_delay": 2.0,
   "retries": 2,
   "timeout": 30,
-  "keep_snapshots": 800,
+  "keep_snapshots": 260,
   "code_regex": "^[1-9][0-9]{3}$",
   "skip_dates": [
     "2026-12-25",

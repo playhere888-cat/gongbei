@@ -38,6 +38,8 @@ def cmd_snapshot(cfg, args):
     if (n := store.migrate_legacy()):
         run.note(f"舊快照已轉成 gzip 格式：{n} 天")
     td = args.date or S.get_trading_date(run, cfg)
+    if td and (pruned := store.prune_old(td, 365)):
+        run.note(f"舊快照已刪（只留近一年）：{pruned} 天")
     if not td:
         return finish(run, "⚠️ 快照失敗：取不到最近交易日，請看除錯報告")
     existing = store.load(td)

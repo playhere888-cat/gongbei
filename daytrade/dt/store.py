@@ -127,3 +127,22 @@ def migrate_legacy():
         except (OSError, ValueError):
             continue
     return n
+
+
+def prune_old(ref_date, keep_days=365):
+    """刪 ref_date 往前 keep_days 天以前的快照，回刪除天數。壞檔名不動。"""
+    from datetime import date, timedelta
+    try:
+        ref = date.fromisoformat(str(ref_date)[:10])
+    except ValueError:
+        return 0
+    cutoff = (ref - timedelta(days=keep_days)).isoformat()
+    n = 0
+    for d in dates():
+        if d < cutoff:
+            for p in (_path(d), _legacy_path(d)):
+                if os.path.exists(p):
+                    os.remove(p)
+            _cache.pop(os.path.abspath(_path(d)), None)
+            n += 1
+    return n
