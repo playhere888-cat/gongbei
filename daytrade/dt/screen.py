@@ -2,7 +2,7 @@
 import math
 from collections import Counter
 
-from .marks import cand_marks, quality_score, quality_tier
+from .marks import cand_marks, candle_quality, quality_score, quality_tier, turnover_rate
 
 CHECK_ORDER = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可現股當沖", "昨日未跌停", "昨日收強", "昨日收在高檔",
                "三條價格可計算", "進場離漲停夠遠", "風報比", "停損距離"]
@@ -354,14 +354,24 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
                       **open_range(q["close"], cfg)})
         if "openMax" in picks[-1]:   # 開盤 ≥ 進場價屬跳空不追，所以實際能做的開盤上限是進場價下一檔
             picks[-1]["openHi"] = min(picks[-1]["openMax"], round(m["entry"] - tick(m["entry"] * 0.9999), 2))
+    from .rotation import sector_rotation
+    rot = sector_rotation(snaps, sectors)   # 族群輪替加分影子：只標記/影子排序，不改選股
     for pk in picks:   # 品質分影子（2026-12-24）：只標記對照，不改排序/選股
         pk["quality"] = quality_score(pk.get("volumeRatio"), pk.get("fibZone"), pk.get("ma20Dev"))
         pk["qualityTier"] = quality_tier(pk["quality"])
+        _q = latest["quotes"].get(pk["symbol"], {})
+        pk["turnoverRate"] = turnover_rate(_q.get("volume"), ((ext or {}).get(pk["symbol"]) or {}).get("sh"))
+        pk.update(candle_quality(_q))
+        _r = rot.get(pk.get("sector")) or {}
+        pk["rotVr"] = _r.get("vr")
+        pk["rotBonus"] = round(min(_r["vr"], 3.0), 2) if _r.get("vr") else 0
     picks.sort(key=lambda x: -x["score"])
     # 投信加權影子排序（2026-12-24）：投信買超 +1.5、昨日漲停 -1.0，只記錄 shadowRank 不寫死
     for n, pk in enumerate(sorted(picks, key=lambda x: -(x["score"]
             + (1.5 if "投信買超" in x["tags"] else 0) - (1.0 if "昨日漲停" in x["tags"] else 0))), 1):
         pk["shadowRank"] = n
+    for n, pk in enumerate(sorted(picks, key=lambda x: -(x["score"] + x.get("rotBonus", 0))), 1):
+        pk["rotShadowRank"] = n
     picks = picks[:c["max_picks"]]
     for n, pk in enumerate(picks, 1):
         pk["rank"] = n

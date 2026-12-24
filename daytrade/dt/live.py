@@ -562,9 +562,26 @@ class Monitor:
     def _st(self, code):
         return self.state.setdefault(code, {"v": None, "z": None, "ts": None, "dir": 0, "win": deque(), "last_big": -1e9, "seen": False})
 
+    def open_rvol(self, q, now_ts):
+        """開盤 RVOL 影子（2026-12-24 追加）：09:05 後第一輪，累計量 pace 對近5日均量。
+        rvol = (累計張數×1000/近5日均量股數)×(270/開盤分鐘)；只記錄事件不推播、不改進場。"""
+        code, t = q.get("code"), self.T.get(q.get("code")) or {}
+        mins = self._mins(now_ts)
+        if t.get("side") not in ("long", "short") or not (5 <= mins <= 8):
+            return None
+        st = self._st(code)
+        if st.get("openRvolDone") or not q.get("v") or not t.get("avgVol5"):
+            return None
+        st["openRvolDone"] = True
+        rvol = (q["v"] * 1000 / t["avgVol5"]) * (270 / max(mins, 1))
+        self._event(now_ts, type="open_rvol", code=code, name=t.get("name") or q.get("name", ""),
+                    side=t["side"], z=q.get("z"), rvol=round(rvol, 2), mins=mins)
+        return self.events[-1]
+
     def feed(self, q, now_ts):
         code, z, y = q["code"], q["z"], q["y"]
         self.feed_quote(q)
+        self.open_rvol(q, now_ts)   # 開盤 RVOL 影子：只記錄不推播
         if code not in self.T or z is None or not y:
             return []
         t, st, out = self.T[code], self._st(code), []
@@ -1112,7 +1129,8 @@ def load_targets(cfg, picks_path="docs/picks.json", d=None):
         for p in d.get(key, []):
             T[p["symbol"]] = {"name": p["name"], "side": side, "entry": p["entryPrice"], "stop": p["stopPrice"],
                               "target": p["targetPrice"], "ex": "tse" if p["market"] == "TWSE" else "otc",
-                              "openMin": p.get("openMin"), "openMax": p.get("openMax"), "rr": p.get("riskReward")}
+                              "openMin": p.get("openMin"), "openMax": p.get("openMax"), "rr": p.get("riskReward"),
+                              "avgVol5": p.get("avgVol5")}
     for code in list(lc["watch"]) + [a.get("code") for a in lc["price_alerts"]]:
         T.setdefault(str(code), {"name": "", "side": None, "ex": None})
     return T
@@ -1250,7 +1268,7 @@ def save_flow(mon, day, summary, pick_summary=None, sig_summary=None):
         with open(os.path.join(FLOW_DIR, f"{day}.json"), "w", encoding="utf-8") as f:
             json.dump({"date": day, "summary": summary, "pickSummary": pick_summary,
                        "sigSummary": sig_summary,
-                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig")]},
+                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig", "open_rvol")]},
                       f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass

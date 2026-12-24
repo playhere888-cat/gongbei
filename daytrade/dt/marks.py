@@ -54,3 +54,23 @@ def quality_score(vol_ratio, zone, ma_dev):
 
 def quality_tier(score):
     return "高" if score >= 1 else "低" if score <= -1 else "中"
+
+
+def candle_quality(q):
+    """K 棒品質影子（2026-12-24 追加）：實體比/收盤位置/上影合成 0–100，只標記不改選股。"""
+    o, h, l, c = q.get("open"), q.get("high"), q.get("low"), q.get("close")
+    if not all(isinstance(x, (int, float)) and x > 0 for x in (o, h, l, c)) or h <= l:
+        return {}
+    rng = h - l
+    body = abs(c - o) / rng
+    close_pos = (c - l) / rng
+    upper = (h - max(o, c)) / rng
+    return {"candleQ": round(40 * body + 40 * close_pos + 20 * (1 - upper)),
+            "candleBody": round(body, 2), "closePos": round(close_pos, 2)}
+
+
+def turnover_rate(volume, issued_lots):
+    """周轉率影子 %：成交股數 / 發行股數（發行張數×1000）。資料缺回 None。"""
+    if not volume or not issued_lots:
+        return None
+    return round(volume / (issued_lots * 1000) * 100, 2)
