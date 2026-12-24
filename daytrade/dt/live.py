@@ -79,7 +79,8 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 # 方向推估同盤中選股（成交價對上一輪委買賣價），是替代指標不是真內外盤。
                 "ob": True, "ob_end_min": 4, "ob_share": 0.65, "ob_known_min": 0.3,
                 "ob_big_ratio": 0.5, "ob_vol_ratio": 0.02,
-                "watch": [], "near_pct": 0.5, "price_alerts": [], "max_failures": 20, "report_every_min": 30}
+                "watch": [], "near_pct": 0.5, "price_alerts": [], "pivot_cooldown_sec": 1800,
+                "max_failures": 20, "report_every_min": 30}
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
       "Accept-Language": "zh-TW,zh;q=0.9", "Referer": "https://mis.twse.com.tw/stock/index?lang=zhHant"}
 
@@ -119,6 +120,7 @@ class Monitor:
     def __init__(self, targets, lc):
         self.lc, self.T = lc, targets          # targets: {code: {name, side, entry, stop, target, ex}}
         self.sent, self.state, self.events = set(), {}, []
+        self.pa_seen, self.pivot_last = set(), {}   # 到價基準（開盤已越過不推）／P 樞紐反向冷卻
         self.ustate, self.uinfo = {}, {}       # 全市場掃描：每檔狀態／基本資料（均成交值、可否當沖、是否排除）
         self.index = None                      # 加權指數（MIS 的 t00）；拿不到就不判斷大盤
         self.otc = None                        # 櫃買指數（MIS 的 o00）
@@ -623,17 +625,28 @@ class Monitor:
             if est or str(a.get("code")) != code or _k in self.sent:
                 continue
             p = float(a["price"])
-            if (a.get("dir", "up") == "up" and z >= p) or (a.get("dir") == "down" and z <= p):
+            triggered = (a.get("dir", "up") == "up" and z >= p) or (a.get("dir") == "down" and z <= p)
+            if _k not in self.pa_seen:
+                self.pa_seen.add(_k)
+                if triggered:   # 開盤／啟用當下已越過：只建基準，不推（2026-12-24 降噪，只推盤中穿越）
+                    self.sent.add(_k)
+                    continue
+            if triggered:
                 self.sent.add(_k)
+                if str(a.get("label") or "").startswith("P 樞紐"):
+                    if now_ts - self.pivot_last.get(code, -1e9) < self.lc.get("pivot_cooldown_sec", 1800):
+                        continue   # P 站上／跌破來回洗：30 分鐘內只推第一則
+                    self.pivot_last[code] = now_ts
                 _lab = (a.get("label") + " ") if a.get("label") else ""
                 out.append(f"🔔 {label} 到價 {_lab}{'突破' if a.get('dir', 'up') == 'up' else '跌破'} {p:g}，現價 {z:g}")
-        # 2) 漲跌幅跨階
-        for sign in ((1, -1) if not est else ()):  # 一次跨好幾階只通知最高那階，低階標記成已通知
-            hit = [stp for stp in self.lc["pct_steps"] if sign * pct >= stp]
+        # 2) 漲跌幅跨階：只推最高階（預設 ±9%），3/5/7% 只標記不逐階推（2026-12-24 降噪）
+        steps = sorted(self.lc.get("pct_steps") or [])
+        for sign in ((1, -1) if not est and steps else ()):
+            hit = [stp for stp in steps if sign * pct >= stp]
             fresh = [stp for stp in hit if ("pct", code, sign * stp) not in self.sent]
             for stp in hit:
                 self.sent.add(("pct", code, sign * stp))
-            if fresh:
+            if steps[-1] in fresh:
                 out.append(f"{'📈' if sign > 0 else '📉'} {label} 漲跌幅 {pct:+.1f}% 現價 {z:g}")
         # 0) 當日均價線（VWAP）：用累計量的增量 × 當下成交價估算；第一次看到時用開盤價估前面的量
         if not est:
@@ -1554,6 +1567,49 @@ def dc_send(text, stats, event=None, meta=None, category=None):
                 stats["last_dc_error"] = redact(repr(ex2))[:200]
         return False
 
+
+def feed_dc_category(text, target=None):
+    """feed 訊息路由：到價進⭐；純追蹤股（非當日候選）的漲跌幅也進⭐，候選維持⚡。"""
+    if "到價" in text or "關鍵價位" in text:
+        return "watch"
+    if "漲跌幅" in text and not (target or {}).get("side"):
+        return "watch"
+    return None
+
+
+def activation_text(lines):
+    """追蹤提醒啟用合併成一則（2026-12-24 降噪，不再一檔一則）。"""
+    return f"🔔 追蹤提醒已啟用（{len(lines)} 檔）\n" + "\n".join(lines) if lines else None
+
+
+class OvernightBatch:
+    """隔日沖初篩每 10 分鐘合併一則（2026-12-24 降噪）；跌停放空只計數、只列網站。"""
+
+    def __init__(self, interval_sec=600):
+        self.interval_sec, self.pending, self.first_ts, self.short_count = interval_sec, [], None, 0
+
+    def add(self, items, now_ts):
+        if items and self.first_ts is None:
+            self.first_ts = now_ts
+        self.pending.extend(items or [])
+
+    def flush(self, now_ts, force=False):
+        if not self.pending or (not force and self.first_ts is not None and now_ts - self.first_ts < self.interval_sec):
+            return None
+        items, self.pending, self.first_ts = self.pending, [], None
+        push = [f for f in items if len(f) < 3 or f[2] != "short"]
+        self.short_count += len(items) - len(push)
+        if not push:
+            return None
+        push.sort(key=lambda f: -f[0])
+        text = ("🌙 隔日沖點位進場（初篩，盤後正式名單才結算；收盤進場、隔日開盤出）\n"
+                + "\n".join(f[1] for f in push[:8])
+                + (f"\n…另 {len(push) - 8} 檔見網站" if len(push) > 8 else "")
+                + (f"\n（跌停放空 {self.short_count} 檔未驗證，只列網站不推播）" if self.short_count else ""))
+        self.short_count = 0
+        return text
+
+
 def hm(s, base):
     h, m = map(int, s.split(":"))
     return base.replace(hour=h, minute=m, second=0, microsecond=0)
@@ -1831,6 +1887,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             f"到 {lc['end']}。通知：接近進場／進場／停損／目標、漲跌幅 ±{'/'.join(map(str, lc['pct_steps']))}%、"
             f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:10～12:30 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
     last_report, quiet_polls, streak, alerted = now_fn(), 0, 0, False
+    overnight_batch = OvernightBatch()
     on_prev, ex_sent = (prev_overnight(today.strftime("%Y-%m-%d")) if (cfg.get("overnight") or {}).get("exit_notify", True) else None), {}
     while now_fn() < end:
         t0 = now_fn()
@@ -1878,7 +1935,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 active = active or q["v"] > 0
                 for text in texts:
                     stats["alerts"] += 1
-                    dc_send(text, stats, category="watch" if ("到價" in text or "關鍵價位" in text) else None, event=nf.classify_text(text))
+                    dc_send(text, stats, category=feed_dc_category(text, T.get(q["code"])), event=nf.classify_text(text))
                     print("🔔", text)
             for text in mon.rebound(ts):
                 stats["alerts"] += 1
@@ -1940,11 +1997,12 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                 _al = fetch_alerts()
                 if _al is not None:
                     _new_ids = {_a["id"] for _a in _al}
-                    _kept = []
+                    _kept, _activated = [], []
                     for _a in lc["price_alerts"]:
                         _pid = _a.get("parent") or _a.get("id")
                         if _pid and _pid not in _new_ids:
                             mon.sent.discard(("pa", _a.get("id")))
+                            mon.pa_seen.discard(("pa", _a.get("id")))
                             if not _a.get("parent"):
                                 dc_send(f"🔕 到價提醒已刪除：{_a['code']} {_a.get('name', '')} {_a.get('price', 0):g}，不再通知", stats, category="watch")
                         else:
@@ -1966,15 +2024,17 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             if _a["code"] not in T:
                                 T[_a["code"]] = {"name": _a.get("name", ""), "side": None, "ex": None}
                                 exch = resolve_ex(T)
-                            dc_send("🔔 關鍵價位提醒已啟用：" + _a["code"] + " " + _a.get("name", "") + "（" +
-                                    "、".join(f"{_lv['label']} {_lv['price']:g}" for _lv in _lvs) + "）", stats, category="watch")
+                            _activated.append(_a["code"] + " " + _a.get("name", "") + "（" +
+                                              "、".join(f"{_lv['label']} {_lv['price']:g}" for _lv in _lvs) + "）")
                         elif _a["id"] not in _have:
                             lc["price_alerts"].append(_a)
                             _have.add(_a["id"])
                             if _a["code"] not in T:
                                 T[_a["code"]] = {"name": _a.get("name", ""), "side": None, "ex": None}
                                 exch = resolve_ex(T)
-                            dc_send(f"🔔 到價提醒已啟用：{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}", stats, category="watch")
+                            _activated.append(f"{_a['code']} {_a.get('name', '')} {'突破' if _a['dir'] == 'up' else '跌破'} {_a['price']:g}")
+                    if _activated:
+                        dc_send(activation_text(_activated), stats, category="watch")
             if uni_chunks and stats["polls"] % 4 == 2:   # 全清單即時股價約每分鐘一輪＋大單打入掃描
                 flows, ups, stks, ons = [], [], [], []
                 for chunk in uni_chunks:
@@ -2005,14 +2065,10 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
                             + (f"\n…另 {len(flows) - lc['flow_max_lines']} 檔見網站" if len(flows) > lc["flow_max_lines"] else ""))
                     dc_send(text, stats, event="flow")
                     print("🔔", text)
-                ons_push = [f for f in ons if len(f) < 3 or f[2] != "short"]  # 跌停放空未驗證：只網站顯示不推播（2026-12-23）
-                if ons_push:   # 一輪合併一則、依成交值列前 8 檔，避免洗版
-                    ons_push.sort(key=lambda f: -f[0])
+                overnight_batch.add(ons, ts)   # 每 10 分鐘合併一則；13:20 強制送出未滿窗批次
+                text = overnight_batch.flush(ts, force=mon._mins(ts) >= 260)
+                if text:
                     stats["alerts"] += 1
-                    n_short = len(ons) - len(ons_push)
-                    text = ("🌙 隔日沖點位進場（初篩，盤後正式名單才結算；收盤進場、隔日開盤出）\n" + "\n".join(f[1] for f in ons_push[:8])
-                            + (f"\n…另 {len(ons_push) - 8} 檔見網站" if len(ons_push) > 8 else "")
-                            + (f"\n（跌停放空 {n_short} 檔未驗證，只列網站不推播）" if n_short else ""))
                     dc_send(text, stats, event="overnight")
                     print("🔔", text)
                 if stks:

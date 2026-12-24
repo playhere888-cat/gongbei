@@ -490,7 +490,7 @@ def cmd_diagnose(cfg, args):
             st.warn("未設定 DISCORD_WEBHOOK_ALERTS")
         else:
             try:
-                output.post_discord("【⭐我的追蹤】🔔 到價提醒頻道測試：分流正常，之後到價通知會發到這個頻道。", username="⭐我的追蹤", url=_u)
+                output.post_discord("🔔 到價提醒頻道測試：分流正常，之後到價通知會發到這個頻道。", username="⭐我的追蹤", url=_u)
                 st.info("alerts webhook", "已送出測試訊息")
             except Exception as ex:  # noqa: BLE001
                 st.warn(f"alerts webhook 失敗：{ex}"[:160])

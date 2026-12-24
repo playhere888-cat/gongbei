@@ -302,7 +302,8 @@ def main(argv=None):
         print("::error::沒有設定 DISCORD_WEBHOOK_REPORT / DISCORD_WEBHOOK_URL，告警推不出去")
         return 1
     try:
-        post_discord("【📋盤前盤後】 " + text, url)
+        prefix = "" if os.environ.get("DISCORD_WEBHOOK_REPORT") else "【📋盤前盤後】 "   # 專屬頻道不加標籤，備援⚡才加
+        post_discord(prefix + text, url)
     except Exception as ex:  # noqa: BLE001
         print(f"::error::Discord 推播失敗：{type(ex).__name__}")   # 不印網址（webhook 網址就是密鑰）
         return 1
