@@ -247,6 +247,34 @@ html[data-zoom="small"]{--zscale:.9}html[data-zoom="large"]{--zscale:1.12}
 .zoomctl{display:inline-flex;gap:4px;margin-left:auto}.zoomctl button{min-height:36px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--mute);font-size:13.5px;font-weight:600}
 .zoomctl button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 
+
+/* 2026-12-24 排版整合：明亮專業配色、重複元件合併、間距層次統一 */
+:root{--bg:#f5f7fa;--card:#fff;--fg:#16202e;--mute:#64748b;--line:rgba(100,116,139,.16);--accent:#0f5fa8;--en:#0f5fa8;--up:#d92d20;--down:#12805c;--chip:#eef2f7;--radius:14px;--shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.04)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e131b;--card:#161e2a;--fg:#e6edf6;--mute:#93a3b8;--line:rgba(147,163,184,.18);--accent:#5aa9e6;--en:#5aa9e6;--up:#ff6b5e;--down:#3ecf8e;--chip:#1d2939;--shadow:none}}
+:root[data-theme=dark]{--bg:#0e131b;--card:#161e2a;--fg:#e6edf6;--mute:#93a3b8;--line:rgba(147,163,184,.18);--accent:#5aa9e6;--en:#5aa9e6;--up:#ff6b5e;--down:#3ecf8e;--chip:#1d2939;--shadow:none}
+body{background:linear-gradient(180deg,#eef3f9 0,var(--bg) 220px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) body{background:var(--bg)}}
+:root[data-theme=dark] body{background:var(--bg)}
+.ov,.card,.blk,.picker{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow);padding:16px;margin:12px 0}
+.grp{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);margin:10px 0;box-shadow:var(--shadow)}
+.srow{border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow);padding:11px 14px;margin:8px 0}
+.tile,.rule,.rvsum>div,.lvrow{border-radius:12px}
+#app>section>h3,.search-page h3,.ovh h3{font-size:1.02rem;font-weight:700;letter-spacing:.01em}
+.ov h4,#app h4{color:var(--fg);font-size:.95rem;font-weight:700;margin:16px 0 8px}
+.note,.meta{color:var(--mute);line-height:1.6}
+.tbl th,table.irk th{color:var(--mute);background:var(--chip);font-weight:600}
+.tbl td,table.irk td{border-bottom:1px solid var(--line)}
+.tbl tr:last-child td,table.irk tr:last-child td{border-bottom:0}
+.badge,.pill,.ic,.rotb{border-radius:999px;font-weight:600}
+.chip,.chip.btn,.btn,.subnav button{border-radius:999px}
+.subnav button.on,.chip.on,.chip.btn.on,.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.search-page .subnav button.on{background:var(--accent)}
+.search-page .srow,.search-page .srow:nth-child(3n),.search-page .srow:nth-child(3n+1),.search-page .srow:nth-child(3n+2){border-left:1px solid var(--line)}
+.search-page h3::before{background:var(--accent)}
+.search.big{border:1.5px solid var(--line);background:var(--card)}
+.search.big:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.bnav{border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(15,23,42,.06)}
+@media(max-width:640px){.ov,.card,.blk,.picker{padding:13px;margin:10px 0;border-radius:13px}.srow{padding:10px 12px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>

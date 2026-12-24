@@ -2596,12 +2596,14 @@ function renderPicks() {
   box.appendChild(h("p", {class: "note"}, "資料日 " + (MARKET.dataDate || "—") + "・更新 " + (MARKET.updated || "—") +
     (PICKS && PICKS.tradeDate ? "・候選日 " + PICKS.tradeDate : "") + (LIVE && LIVE.date ? "・即時 " + LIVE.date + " " + (LIVE.ts || "") : "")));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["sig", "📊 訊號績效"], ["perf", "🎯 選股績效"], ["rv", "檢討・績效"]]);
+  var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["rv", "📊 績效・檢討"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
-  if (on("sig")) { loadExtra(); box.appendChild(SIG ? sigBox(true) : h("p", {class: "note"}, "訊號績效載入中…")); return box; }
-  if (on("perf")) { loadExtra(); box.appendChild(PERF ? perfBox() : h("p", {class: "note"}, "選股績效載入中…")); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
-  if (on("rv")) { loadExtra(); box.appendChild(REVIEW ? reviewBox() : h("p", {class: "note"}, "檢討資料載入中…")); box.appendChild(rulesBox()); return box; }
+  if (on("rv")) { loadExtra();  // 2026-12-24 排版整合：訊號績效/選股績效/檢討合併一頁，由上而下 策略一表→訊號→檢討→規則
+    box.appendChild(PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…"));
+    if (SIG) box.appendChild(sigBox(true));
+    box.appendChild(REVIEW ? reviewBox() : h("p", {class: "note"}, "檢討資料載入中…"));
+    box.appendChild(rulesBox()); return box; }
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
