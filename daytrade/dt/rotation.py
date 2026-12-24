@@ -63,3 +63,33 @@ def defense_5d(highs, closes):
         return False
     ma5 = sum(c[-5:]) / 5
     return c[-1] < ma5
+
+
+def _clamp(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
+
+
+def rotation_score(chg1, mkt_chg, ratio, delta_pp, up, dn, lu, f5, val):
+    """族群輪替分數 0–100（2026-12-24，只顯示不計分選股）。
+
+    四因子：相對強弱 30（族群今日漲幅−全市場成交值加權漲幅，±3% 封頂）
+    ＋成交值占比 30（占比倍數 0.8→1.5 給 15、占比增加 0→2pp 給 15）
+    ＋廣度 25（上漲家數比 15＋漲停家數 0→5 檔給 10）
+    ＋法人同向 15（外資＋投信 5 日買超占族群成交值 0→10%；無資料給中性 7）。
+    回傳 (分數, 是否輪替中)：達標需分數≥65 且倍數≥1.3、占比增加≥0.5pp、
+    上漲比≥45%、相對強弱>0，避免小族群自嗨或量大殺出被誤標。
+    """
+    rs = (chg1 or 0.0) - (mkt_chg or 0.0)
+    pts = _clamp((rs + 3) / 6) * 30
+    pts += _clamp(((ratio or 0.0) - 0.8) / 0.7) * 15
+    pts += _clamp((delta_pp or 0.0) / 2) * 15
+    breadth = up / (up + dn) if (up + dn) else 0.0
+    pts += breadth * 15 + _clamp((lu or 0) / 5) * 10
+    if f5 is None:
+        pts += 7
+    elif f5 > 0 and val:
+        pts += _clamp((f5 / val) / 0.10) * 15
+    score = round(pts)
+    on = (score >= 65 and (ratio or 0) >= 1.3 and (delta_pp or 0) >= 0.5
+          and breadth >= 0.45 and rs > 0)
+    return score, on

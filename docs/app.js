@@ -1109,6 +1109,18 @@ function ovSecFlow(box, O) {
   if (!F || !(F.rows || []).length) return;
   var c = ovCard("🏭 產業資金流向", "成交值占比 vs 前 " + F.look + " 日平均｜" + md(F.date) + "・全市場 " + Number(F.total).toLocaleString() + " 億");
   var mx = Math.max.apply(null, F.rows.map(function (x) { return Math.abs(x.d); }).concat([0.5]));
+  // 輪替分數（相對強弱30＋占比30＋廣度25＋法人15；舊資料無 rot 時同公式前端補算）
+  var mkt = F.mktChg != null ? F.mktChg : F.rows.reduce(function (a, x) { return a + x.val * (x.chg1 || 0); }, 0) / Math.max(1, F.rows.reduce(function (a, x) { return a + x.val; }, 0));
+  var clamp01 = function (v) { return Math.max(0, Math.min(1, v)); };
+  F.rows.forEach(function (x) {
+    x._rs = x.rs != null ? x.rs : Math.round(((x.chg1 || 0) - mkt) * 100) / 100;
+    if (x.rot != null) { x._rot = x.rot; x._on = !!x.rotOn; return; }
+    var br = (x.up + x.dn) ? x.up / (x.up + x.dn) : 0;
+    var pts = clamp01((x._rs + 3) / 6) * 30 + clamp01(((x.r || 0) - 0.8) / 0.7) * 15 + clamp01((x.d || 0) / 2) * 15
+      + br * 15 + clamp01((x.lu || 0) / 5) * 10 + (x.f5 == null ? 7 : (x.f5 > 0 && x.val ? clamp01((x.f5 / x.val) / 0.10) * 15 : 0));
+    x._rot = Math.round(pts);
+    x._on = x._rot >= 65 && (x.r || 0) >= 1.3 && (x.d || 0) >= 0.5 && br >= 0.45 && x._rs > 0;
+  });
   var spark = function (hs) {
     var ns = "http://www.w3.org/2000/svg", W = 70, H = 20, lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs), r = hi - lo || 1;
     var svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -1121,27 +1133,31 @@ function ovSecFlow(box, O) {
     var w = Math.round(Math.abs(x.d) / mx * 100);
     return h("div", {class: "sfr", onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
       h("div", {class: "sfh"}, h("b", {}, x.s), h("span", {class: "small meta"}, " " + x.n + " 檔・" + x.val + " 億・占 " + f2(x.share) + "%"),
+        h("span", {class: "rotb" + (x._on ? " on" : "")}, (x._on ? "🔄輪替中 " : "輪替 ") + x._rot),
         h("span", {class: "sfd " + cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d) + " 點")),
       h("div", {class: "sfbar"}, h("i", {class: x.d >= 0 ? "in" : "out", style: "width:" + w + "%"})),
       h("div", {class: "small sfm"}, "今日 ", h("span", {class: cls(x.chg1)}, fp(x.chg1)), "・5日 ", h("span", {class: cls(x.chg5)}, fp(x.chg5)),
         "・" + F.look + "日 ", h("span", {class: cls(x.chg20)}, fp(x.chg20)), "・" + x.up + "漲" + x.dn + "跌",
+        (x.lu != null ? "・漲停" + x.lu + "檔" : ""), "・相對大盤 ", h("span", {class: cls(x._rs)}, fp(x._rs)),
         x.f5 != null ? h("span", {}, "・法人5日 ", h("span", {class: cls(x.f5)}, sgn1(x.f5, " 億"))) : null,
         h("span", {class: "sfs " + cls(x.d)}, spark(x.hist))),
       h("div", {class: "small meta"}, "主力：" + x.top.map(function (t) { return t[1] + (t[2] != null ? " " + fp(t[2]) : ""); }).join("、")));
   };
-  var inflow = F.rows.filter(function (x) { return x.d > 0; }), outflow = F.rows.filter(function (x) { return x.d < 0; }).reverse();
-  c.appendChild(h("h4", {}, "資金流入"));
+  var inflow = F.rows.filter(function (x) { return x.d > 0; }).sort(function (a, b) { return b._rot - a._rot; }),
+      outflow = F.rows.filter(function (x) { return x.d < 0; }).reverse();
+  c.appendChild(h("h4", {}, "資金流入（依輪替分）"));
   inflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
   c.appendChild(h("h4", {}, "資金流出"));
   outflow.slice(0, 6).forEach(function (x) { c.appendChild(row(x)); });
-  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "族群"), h("th", {}, "占比"), h("th", {}, "vs " + F.look + "日"), h("th", {}, "今日"), h("th", {}, "5日"), h("th", {}, F.look + "日")));
+  var t = h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "族群"), h("th", {}, "占比"), h("th", {}, "vs " + F.look + "日"), h("th", {}, "今日"), h("th", {}, "5日"), h("th", {}, F.look + "日"), h("th", {}, "輪替分"), h("th", {}, "漲停")));
   F.rows.forEach(function (x) {
     t.appendChild(h("tr", {onclick: function () { state.rules = [{k: "sec", op: "=", val: x.s}]; saveRules(); goTab("query"); }},
       h("td", {}, x.s), h("td", {}, f2(x.share) + "%"), h("td", {class: cls(x.d)}, (x.d > 0 ? "+" : "") + f2(x.d)),
-      h("td", {class: cls(x.chg1)}, fp(x.chg1)), h("td", {class: cls(x.chg5)}, fp(x.chg5)), h("td", {class: cls(x.chg20)}, fp(x.chg20))));
+      h("td", {class: cls(x.chg1)}, fp(x.chg1)), h("td", {class: cls(x.chg5)}, fp(x.chg5)), h("td", {class: cls(x.chg20)}, fp(x.chg20)),
+      h("td", {class: x._on ? "up" : ""}, (x._on ? "🔄" : "") + x._rot), h("td", {}, x.lu != null ? x.lu : "—")));
   });
   c.appendChild(h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, "全部 " + F.rows.length + " 個族群")), h("div", {class: "wrap"}, t)));
-  c.appendChild(h("p", {class: "note"}, "占比＝族群成交值 ÷ 全市場（上市＋上櫃普通股）成交值；跟前 " + F.look + " 日平均比，上升代表資金往這個族群移動、下降代表撤出（小圖是近 " + F.look + " 日占比走勢）。占比上升但下跌＝量大殺出（多半是賣壓），要搭配漲跌與法人看。漲跌是成交值加權。點族群會帶到「篩選」套用該產業。"));
+  c.appendChild(h("p", {class: "note"}, "占比＝族群成交值 ÷ 全市場（上市＋上櫃普通股）成交值；跟前 " + F.look + " 日平均比，上升代表資金往這個族群移動、下降代表撤出（小圖是近 " + F.look + " 日占比走勢）。占比上升但下跌＝量大殺出（多半是賣壓），要搭配漲跌與法人看。輪替分＝相對大盤強弱30＋占比倍數/增幅30＋上漲廣度/漲停25＋法人5日同向15，≥65 且占比≥1.3倍、增加≥0.5點、上漲比≥45%、相對強弱為正才標🔄輪替中（只顯示，不改選股）。漲跌是成交值加權。點族群會帶到「篩選」套用該產業。"));
   box.appendChild(c);
 }
 
