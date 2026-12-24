@@ -394,6 +394,7 @@ EXPLORE_HTML = r'''<!doctype html>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAB9klEQVR42u3dsQmAMABFwQyRxsbGxiEc1nGyi40I9i6QQiRiTO7zFjC5ShDDeWxStuAIBIfgEByCQ3AIDsEhOASH4KiumFsaJxUMDsEhOAQHHHDAAQcccMABBxxwwAEHHHDAITgEh+CAAw444IADDjjggAMOOOCAAw44BIfgEBxwwAEHHHDAAQcccMABBxxwwAGH4BAcgsONwgEHHHDAAQcccMABBxxwwAEHHHCoPI5Y01wnHHDAAQcccMABBxxwwAEHHHDA4SWY4BAcggMOOOCAAw444IADDjjggAMOOOAQHIJDcMABBxxwwAEHHHDAAQcccMABBxyCQ3AIDjjggAMOOOCAAw444IADDjjggAMOOASH4BAccMABBxxwwAEHHHDAAQcccMABh+AQHIIDDjjggAMOOOCAAw444ICj9t94WdnBYXAYHAaHwWFwWJs4hmX9pAcP01tvHxEccMABBxxwwCE44IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw44msXh0wTBAQcccMABBxxwwAEHHHD8DMee5vvBAQcccMAhOOCAAw444IADDjjggAMOOOCAAw444IADDsEBBxxwwAEHHHDAAQcccMABBxxwwFEMh7oNDsEhOASH4BAcgkNwCA413wWqoCkzvSm8AAAAAABJRU5ErkJggg==">
 <script>try{var _t=localStorage.getItem("dt_theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c1e21;--mute:#6b7280;--line:#8883;--grid:#8883;--up:#e03131;--down:#2b8a3e;--accent:#1c7ed6;--en:#1971c2}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111318;--card:#1a1d24;--fg:#e8eaee;--mute:#9aa0aa;--accent:#4dabf7;--up:#ff6b6b;--down:#51cf66;--en:#4dabf7;color-scheme:dark}}
@@ -600,6 +601,17 @@ button.lnk{min-height:40px;padding:6px 10px}
 .chips.compact .chip.btn{min-height:32px;padding:4px 10px;font-size:13px;border-radius:999px}
 .chips.compact{gap:4px}
 @media(max-width:640px){.overlay{padding:8px 8px 48px}.overlay .btn{min-height:36px;padding:5px 10px;font-size:13.5px}}
+
+/* 2026-12-24 專業字體：Inter 數字 + PingFang/微軟正黑/Noto Sans TC */
+body{font-family:Inter,-apple-system,"PingFang TC","PingFang SC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input,select,textarea{font-family:inherit}
+.ptitle{font-weight:800;letter-spacing:.01em}
+h1,h2,h3{font-weight:700;letter-spacing:.01em}h4{font-weight:600}
+.tbl th,table.irk th{font-weight:600;letter-spacing:.04em}
+.tbl td,table.irk td,.kv td,.num,.lvnum,.tile .tv,.chv,.rvsum b{font-variant-numeric:tabular-nums lining-nums}
+.num,.lvnum,.tile .tv{font-weight:700}
+.subnav button,.chip.btn,.btn{font-weight:600}
+.bnav button{font-weight:500}.bnav button.on{font-weight:700}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
@@ -2528,7 +2540,7 @@ function drawOutlook(cv, O) {
   var padL = 6, padR = 82, padT = 10, padB = 20;
   var x = function (i) { return padL + i / (n - 1) * (W - padL - padR); };
   var y = function (v) { return padT + (hi - v) / (hi - lo) * (H - padT - padB); };
-  g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
+  g.font = "11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g.textBaseline = "middle";
   // 斐波那契線
   ((O.fib || {}).retr || []).forEach(function (r) {
     if (r.price < lo || r.price > hi) return;
@@ -2592,7 +2604,7 @@ function drawOutlook(cv, O) {
     if (idx < 0) return;
     var xx = x(idx), yy = y(m[1]);
     g.fillStyle = up; g.beginPath(); g.arc(xx, yy, 3.5, 0, 7); g.fill();
-    g.font = "bold 12px system-ui, sans-serif";
+    g.font = "bold 12px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
     var tw = g.measureText(m[2]).width + 8;
     xx = Math.min(Math.max(xx, tw / 2 + 2), W - padR - tw / 2 - 2);
     var cands = [[xx, yy - 17], [xx, yy + 17], [xx - 18, yy - 17], [xx + 18, yy + 17], [xx - 18, yy + 17], [xx + 18, yy - 17], [xx, yy - 34], [xx, yy + 34], [xx - 30, yy], [xx + 30, yy], [xx - 30, yy - 30], [xx + 30, yy + 30]];
@@ -2607,7 +2619,7 @@ function drawOutlook(cv, O) {
     g.fillStyle = "rgba(255,255,255,0.92)"; g.fillRect(pick[0] - tw / 2, pick[1] - 8, tw, 16);
     g.strokeStyle = "#1c7ed6"; g.lineWidth = 0.8; g.strokeRect(pick[0] - tw / 2, pick[1] - 8, tw, 16);
     g.fillStyle = "#1c7ed6"; g.fillText(m[2], pick[0], pick[1]);
-    g.font = "11px system-ui, sans-serif";
+    g.font = "11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   });
   // 日期軸
   g.fillStyle = mute;
@@ -2630,7 +2642,7 @@ function drawFibLadder(cv, O) {
   var padL = 6, padR = 118, padT = 12, padB = 16;
   var x = function (i) { return padL + i / (n - 1) * (W - padL - padR); };
   var y = function (v) { return padT + (hi - v) / (hi - lo) * (H - padT - padB); };
-  g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
+  g.font = "11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g.textBaseline = "middle";
   // 共振區色帶：壓力紅、支撐綠
   zones.forEach(function (z) {
     var sup = z.mid < cur;
@@ -2660,7 +2672,7 @@ function drawFibLadder(cv, O) {
   var cy = y(cur);
   g.strokeStyle = "#2563eb"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(padL, cy); g.lineTo(W - padR, cy); g.stroke(); g.setLineDash([]);
   g.fillStyle = "#2563eb"; g.fillRect(W - padR + 2, cy - 9, 48, 18);
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 11px system-ui, sans-serif";
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   g.fillText(Math.round(cur).toLocaleString(), W - padR + 26, cy);
 }
 function drawPayoffs(O) {
@@ -2687,7 +2699,7 @@ function drawPayoffs(O) {
     var padL = 6, padR = 6, padT = 16, padB = 40;
     var x = function (s) { return padL + (s - lo) / (hi - lo) * (W - padL - padR); };
     var y = function (v) { return padT + (mx - v) / (mx - mn) * (H - padT - padB); };
-    g.font = "10px system-ui, sans-serif"; g.textBaseline = "middle";
+    g.font = "10px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g.textBaseline = "middle";
     g.strokeStyle = "rgba(128,128,128,0.5)"; g.lineWidth = 1;
     g.beginPath(); g.moveTo(padL, y(0)); g.lineTo(W - padR, y(0)); g.stroke();
     g.beginPath();
@@ -4024,7 +4036,7 @@ function drawUserLines(cv, S) {
       g0.beginPath(); g0.moveTo(gx(apexI), gy(at.triangle.upTarget)); g0.lineTo(geo.W - 54, gy(at.triangle.upTarget)); g0.stroke();
       g0.beginPath(); g0.moveTo(gx(apexI), gy(at.triangle.dnTarget)); g0.lineTo(geo.W - 54, gy(at.triangle.dnTarget)); g0.stroke();
       g0.setLineDash([]);
-      g0.fillStyle = "#9775fa"; g0.font = "bold 12px system-ui, sans-serif"; g0.textAlign = "left";
+      g0.fillStyle = "#9775fa"; g0.font = "bold 12px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g0.textAlign = "left";
       g0.fillText("三角收斂：約 " + at.triangle.apexIn + " 日後收斂，突破 " + at.triangle.upTarget + "／跌破 " + at.triangle.dnTarget, geo.padL + 4, geo.padT + 10);
     }
   }
@@ -4035,7 +4047,7 @@ function drawUserLines(cv, S) {
     [["0.382", "#f08c00"], ["0.500", "#2b8a3e"], ["0.618", "#0ca678"]].forEach(function (cfg) {
       var r = parseFloat(cfg[0]), v = upTrend ? hiV - (hiV - loV) * r : loV + (hiV - loV) * r;
       g0.strokeStyle = cfg[1]; g0.lineWidth = 1; g0.beginPath(); g0.moveTo(geo.padL, gy(v)); g0.lineTo(geo.W - 54, gy(v)); g0.stroke();
-      g0.font = "11px system-ui, sans-serif"; g0.textAlign = "left";
+      g0.font = "11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g0.textAlign = "left";
       var ftxt = cfg[0] + " " + v.toFixed(v < 100 ? 2 : 1), fw = g0.measureText(ftxt).width + 6;
       g0.fillStyle = "rgba(255,255,255,0.85)"; g0.fillRect(geo.padL + 2, gy(v) - 7, fw, 14);
       g0.fillStyle = cfg[1]; g0.fillText(ftxt, geo.padL + 5, gy(v) + 3);
@@ -4110,7 +4122,7 @@ function drawChart(cv, S) {
   var y = function (v) { return padT + (hi - v) / (hi - lo) * priceH; };
   var bw = plotW / N, x = function (k) { return padL + (k - s0 + 0.5) * bw; };
   S.geo = {s0: s0, N: N, lo: lo, hi: hi, padL: padL, padT: padT, priceH: priceH, bw: bw, W: W, H: H};
-  g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
+  g.font = "11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g.textBaseline = "middle";
   // 格線與價格軸
   g.lineWidth = 1; g.strokeStyle = line; g.fillStyle = mute; g.textAlign = "left";
   var gridNums = [];
@@ -4227,7 +4239,7 @@ function drawChart(cv, S) {
       g.stroke();
     });
     g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(padL + 2, top + 1, W - padR - padL - 4, 14);
-    g.font = "bold 11px system-ui, sans-serif"; g.textAlign = "left";
+    g.font = "bold 11px Inter,'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif"; g.textAlign = "left";
     var hx = padL + 4;
     g.fillStyle = fg; g.fillText(od.title || od.name, hx, top + 11); hx += g.measureText(od.title || od.name).width + 8;
     lines.forEach(function (ln) { var v = ln.v[n - 1]; var txt = ln.t + ":" + (v == null ? "—" : v.toFixed(1)); g.fillStyle = ln.c; g.fillText(txt, hx, top + 11); hx += g.measureText(txt).width + 8; });

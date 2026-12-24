@@ -31,7 +31,7 @@ ws.addEventListener("message", ev => {
   const m = JSON.parse(ev.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails?.text || "exception");
-  if (m.method === "Log.entryAdded" && m.params.entry.level === "error") errors.push(m.params.entry.text);
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !/fonts\.(googleapis|gstatic)\.com/.test(m.params.entry.url || "")) errors.push(m.params.entry.text); // 外部字體載入失敗有系統字 fallback，不算 JS 錯誤
 });
 const send = (method, params = {}, sessionId) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
 const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
