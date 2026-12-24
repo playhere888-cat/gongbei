@@ -595,6 +595,11 @@ table.tbl,table.irk{font-size:15.5px}
 .subnav button{min-height:40px}
 .tbl.picks td{padding:6px 4px}
 button.lnk{min-height:40px;padding:6px 10px}
+
+/* 2026-12-24 手機版修復：圖表控制鈕緊湊、指標列收緊 */
+.chips.compact .chip.btn{min-height:32px;padding:4px 10px;font-size:13px;border-radius:999px}
+.chips.compact{gap:4px}
+@media(max-width:640px){.overlay{padding:8px 8px 48px}.overlay .btn{min-height:36px;padding:5px 10px;font-size:13.5px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
@@ -3866,9 +3871,9 @@ function buildOverlay() {
   zcol.appendChild(h("button", {style: "width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,0.9);font-size:9px;line-height:1;cursor:pointer;padding:0", onclick: function () { CH.e = null; CH.N = Math.min(90, p.c.length); redrawChart(); }}, "重設"));
   cvWrap.appendChild(zcol);
   overlay.appendChild(cvWrap);
-  var selBar = h("div", {style: "display:flex;flex-wrap:wrap;gap:2px 14px;padding:6px 2px;border-top:1px solid var(--line)"});
+  var selBar = h("div", {style: "display:flex;flex-wrap:wrap;gap:2px 10px;padding:4px 2px;border-top:1px solid var(--line)"});
   var selTab = function (label, on, fn) {
-    var b = h("button", {style: "background:none;border:none;font-size:14px;padding:4px 2px;color:" + (on ? "#f76707" : "#868e96") + ";font-weight:" + (on ? "700" : "400") + ";cursor:pointer", onclick: fn}, label);
+    var b = h("button", {style: "background:none;border:none;font-size:13px;padding:3px 2px;color:" + (on ? "#f76707" : "#868e96") + ";font-weight:" + (on ? "700" : "400") + ";cursor:pointer", onclick: fn}, label);
     selBar.appendChild(b);
   };
   var maAll = MA_PERIODS.every(function (n) { return CH.show["ma" + n]; });
@@ -4060,10 +4065,11 @@ function drawChart(cv, S) {
   g.font = "11px system-ui, sans-serif"; g.textBaseline = "middle";
   // 格線與價格軸
   g.lineWidth = 1; g.strokeStyle = line; g.fillStyle = mute; g.textAlign = "left";
+  var gridNums = [];
   for (i = 0; i <= 4; i++) {
     var v = lo + (hi - lo) * i / 4, yy = Math.round(y(v)) + 0.5;
     g.beginPath(); g.moveTo(padL, yy); g.lineTo(W - padR, yy); g.stroke();
-    g.fillText(v.toFixed(v < 100 ? 2 : 1), W - padR + 4, yy);
+    gridNums.push({v: v, yy: yy});
   }
   // 日期軸
   g.textAlign = "center";
@@ -4135,6 +4141,11 @@ function drawChart(cv, S) {
     if (Math.abs(l.ly - l.y) > 1) { g.save(); g.strokeStyle = l.color; g.lineWidth = 1; g.beginPath(); g.moveTo(W - padR - 6, l.y); g.lineTo(W - padR + 1, l.ly); g.stroke(); g.restore(); }
     g.fillStyle = l.color; g.fillRect(W - padR + 1, l.ly - 7, Math.min(tw, padR - 1), 14);
     g.fillStyle = "#fff"; g.fillText(l.txt, W - padR + 3, l.ly);
+  });
+  g.fillStyle = mute; g.textAlign = "left";
+  gridNums.forEach(function (gn) {
+    if (labels.some(function (l) { return Math.abs(l.ly - gn.yy) < 14; })) return;
+    g.fillText(gn.v.toFixed(gn.v < 100 ? 2 : 1), W - padR + 4, gn.yy);
   });
  if (S.show.ema) {
     [[12, "#f08c00"], [26, "#1c7ed6"]].forEach(function (cfg) {
