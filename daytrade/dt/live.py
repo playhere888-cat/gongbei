@@ -53,7 +53,7 @@ LIVE_DEFAULT = {"poll_sec": 15, "start": "08:55", "open": "09:00", "end": "13:36
                 "vwap_band_pct": 0.3, "vwap_go_pct": 0.8, "vwap_cooldown_sec": 1200, "open_vol_min": 15, "open_vol_ratio": 0.2,
                 "limit_near_pct": 2.0,
                 # 紀律下單：進場要技術確認（均價線、紅K、不追價）、半路保本、到目標出一半＋移動停利
-                "confirm_vwap": True, "confirm_open": True, "chase_max_pct": 1.0, "be_at": 0.5, "trail_frac": 0.5,
+                "confirm_vwap": True, "confirm_open": True, "chase_max_pct": 1.0, "be_at": 0.7, "trail_frac": 0.5,  # be_at 對齊結算保本 70%（2026-12-24）
                 # 做空訊號
                 "short_start_min": 15, "short_burst": 2.0, "ask_bid_ratio": 2.5, "pm_start": "12:00", "pm_bounce_pct": 0.8,
                 "pm_turn_pct": 0.4, "crash_pct": 1.5, "crash_sec": 180, "short_cooldown_sec": 900, "chase_pct": 8.0,
@@ -191,8 +191,8 @@ class Monitor:
         u["last"], u["n"] = now_ts, u.get("n", 0) + 1
         name = q.get("name") or info.get("name") or ""
         self._event(now_ts, type="flow", code=code, name=name, side=kind, val=round(val), z=z, pct=round(pct, 2), sec=round(dt))
-        return (kind, f"{'🟥多' if kind == 'long' else '🟩空'} {code} {name} {z:g}（{pct:+.1f}%）"
-                      f"{round(dt)}秒成交 {val / 1e8:.2f} 億（門檻 {thr * dt / 60 / 1e8:.2f} 億）")
+        return (kind, f"{'🟥做多' if kind == 'long' else '🟩做空'} {code} {name} 進場參考 {z:g}（{pct:+.1f}%）"
+                      f"參考停損 {z * (0.97 if kind == 'long' else 1.03):g}（-3%）・{round(dt)}秒成交 {val / 1e8:.2f} 億")
 
     def streak(self, q, now_ts):
         """大單連買／連賣：收錄清單每輪（約 1 分鐘）成交值達大單門檻（同 flow 門檻）且方向相同，
@@ -248,8 +248,8 @@ class Monitor:
         name = q.get("name") or info.get("name") or ""
         self._event(now_ts, type="streak", code=code, name=name, side=kind, phase=phase, n=st["n"],
                     val=round(st["val"]), z=z, pct=round(pct, 2))
-        return (kind, f"{'🔥' if side > 0 else '🧊'}{phase}大單連{'買' if side > 0 else '賣'} {code} {name} {z:g}（{pct:+.1f}%）"
-                      f"連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
+        return (kind, f"{'🔥' if side > 0 else '🧊'}{phase}大單連{'買（做多）' if side > 0 else '賣（做空）'} {code} {name} 進場參考 {z:g}（{pct:+.1f}%）"
+                      f"參考停損 {z * (0.97 if side > 0 else 1.03):g}（-3%）・連 {st['n']} 輪累計 {st['val'] / 1e8:.2f} 億")
 
     def overnight_entry(self, q, now_ts):
         """隔日沖點位進場通知：12:00 後監測，強勢漲停/跌停且盤中曾打開（買得到）→ 通知進場價（2026-12-21 使用者改定，原 13:00）。"""
@@ -278,7 +278,7 @@ class Monitor:
             return None
         self.sent.add(("on_entry", code))
         self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
-        return (q.get("v") or 0) * z, f"🌙 {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}", "long" if pct > 0 else "short"
+        return (q.get("v") or 0) * z, f"🌙 {'🟥做多' if pct > 0 else '🟩做空'} {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}", "long" if pct > 0 else "short"
 
     def pick(self, q, now_ts):
         """盤中選股訊號（量比＋主動買賣比＋剛發生的突破）：
@@ -352,8 +352,8 @@ class Monitor:
         name = q.get("name") or info.get("name") or ""
         self._event(now_ts, type="pick", code=code, name=name, side=kind, z=z, pct=round(pct, 2),
                     ratio=round(ratio, 1), share=round(sh * 100), basis=basis)
-        return (kind, f"{'🟥強' if kind == 'long' else '🟩弱'} {code} {name} {z:g}（{pct:+.1f}%）"
-                      f"{'剛創新高' if kind == 'long' else '剛破新低'}，量比 {ratio:.1f}（{basis}）、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
+        return (kind, f"{'🟥做多' if kind == 'long' else '🟩做空'} {code} {name} 進場參考 {z:g}（{pct:+.1f}%）"
+                      f"參考停損 {z * (0.97 if kind == 'long' else 1.03):g}（-3%）・{'剛創新高' if kind == 'long' else '剛破新低'}，量比 {ratio:.1f}（{basis}）、主動{'買' if kind == 'long' else '賣'} {sh * 100:.0f}%")
 
     def ob_ratio(self, q, now_ts):
         """開盤內外盤比觀察（2026-12-19 核准，先記錄不計分、不推播）：
@@ -522,7 +522,7 @@ class Monitor:
             fut = ""
             if self.fut and self.fut.get("last") and self.fut.get("ref"):
                 fut = f"；台指期 {self.fut['last']:,.0f}（{(self.fut['last']/self.fut['ref']-1)*100:+.2f}%）"
-            out.append(f"📈 盤中反彈訊號（{nm}）：加權 {z:,.0f}，盤中低點 {lo:,.0f}（{drop:.2f}%）"
+            out.append(f"📈 盤中反彈訊號（{nm}・做多觀察）：加權 {z:,.0f}，盤中低點 {lo:,.0f}（{drop:.2f}%）"
                        f"→ 自低點反彈 +{bounce:.2f}%、已收復跌幅 {recover:.0f}%{breadth}{fut}")
             self._event(ts, type="rebound", level=i, name=nm, z=z, low=lo,
                         drop=round(drop, 2), bounce=round(bounce, 2), recover=round(recover))
@@ -603,7 +603,7 @@ class Monitor:
             if in_near and not late and not any((k, code) in self.sent for k in ("near", "entry", "wait")):
                 self.sent.add(("near", code))
                 dist = abs(z - t["entry"]) / t["entry"] * 100
-                out.append(f"👀 {label} 接近{word}進場價 現價 {z:g}，距進場 {t['entry']:g} 還差 {dist:.2f}%")
+                out.append(f"👀 {label} 接近{word}進場價 現價 {z:g}，距進場還差 {dist:.2f}%（{self._plan(t)}）")
             if hit_entry and not late and ("entry", code) not in self.sent and ("wait", code) not in self.sent:
                 o = q.get("o")
                 opened_past = (o >= t["entry"] if lo_side else o <= t["entry"]) if o else first
@@ -611,7 +611,7 @@ class Monitor:
                     self.sent.add(("entry", code))
                     self.sent.add(("gapskip", code))
                     og = f"開盤 {o:g}（{(o - y) / y * 100:+.1f}%）" if o else "開盤"
-                    out.append(f"🚫 {label} {word}進場價到了 現價 {z:g}（進場 {t['entry']:g}／損 {t['stop']:g}／標 {t['target']:g}）"
+                    out.append(f"🚫 {label} {word}進場價到了 現價 {z:g}（{self._plan(t)}）"
                                f"（{og}已跳空越過進場價，依規則不追）")
                 else:
                     self.sent.add(("wait", code))   # 價格到了，接著看技術確認（不對不進）
@@ -725,6 +725,15 @@ class Monitor:
         return out
 
 
+    @staticmethod
+    def _plan(t):
+        rr = t.get("rr")
+        if rr is None and t.get("entry") and t.get("stop") and t.get("target"):
+            d = abs(t["entry"] - t["stop"])
+            rr = abs(t["target"] - t["entry"]) / d if d else None
+        return (f"進場 {t['entry']:g}／停損 {t['stop']:g}／目標 {t['target']:g}"
+                + (f"／rr {rr:.2f}" + ("⚠️<1.2不對不進" if rr < 1.2 else "") if rr else ""))
+
     def _confirm_entry(self, q, t, st, label, word, lo_side, z, y, pct, now_ts):
         """紀律進場（不對不進）：價格到進場價後，還要技術面確認才發「進場」：
         站上（做空：跌破）當日均價線、在開盤價之上（做空：之下）、離進場價不超過 chase_max_pct%（不追高）、不接近漲停。
@@ -747,21 +756,22 @@ class Monitor:
         if bad:
             if ("nogo", code) not in self.sent:
                 self.sent.add(("nogo", code))
-                return [f"⏸️ {label} {word}進場價到了 現價 {z:g}，但{'、'.join(bad)}，條件不符不進（轉好會再通知）"]
+                return [f"⏸️ {label} {word}進場價到了 現價 {z:g}（{self._plan(t)}），但{'、'.join(bad)}，條件不符不進（轉好會再通知）"]
             return []
         self.sent.add(("entry", code))
         st["best"], st["trail"] = z, None
         extra = "" if lo_side else self._short_warn(pct, now_ts, entry=True)
-        return [(f"🎯 {label} {word}進場確認 現價 {z:g}（進場 {t['entry']:g}／損 {t['stop']:g}／標 {t['target']:g}；"
+        return [(f"🎯 {label} {word}進場確認 現價 {z:g}（{self._plan(t)}；"
                  f"站{'上' if lo_side else '下'}均價線、{'紅' if lo_side else '黑'}K）{extra}")]
 
     def _manage(self, t, st, label, lo_side, z, ref, code):
         """紀律出場（該停要停、該走要走、放大獲利）：
         - 碰停損 → 停損出場
-        - 走到進場→目標的 be_at（預設一半）→ 停損上移到進場價（保本）
+        - 走到進場→目標的 be_at（預設 70%，對齊結算口徑）→ 停損上移到進場價（保本）
         - 到目標 → 先出一半，剩下用移動停利：最高點回落 trail_frac ×（目標−進場）就出場，停利線只升不降
         開盤跳空沒進場的（ref）只發停損／到目標參考，不做移動停利。"""
         lc, out, sgn = self.lc, [], 1 if lo_side else -1
+        word = "做多" if lo_side else "做空"
         note = "（開盤跳空未進場，僅參考）" if ref else ""
         if ("stop", code) in self.sent or ("trailx", code) in self.sent:
             return out
@@ -771,35 +781,35 @@ class Monitor:
         if ref:
             if sgn * (z - sp) <= 0:
                 self.sent.add(("stop", code))
-                out.append(f"🛑 {label} 觸及停損 現價 {z:g}（停損 {sp:g}）{note}")
+                out.append(f"🛑 {label} {word}觸及停損 現價 {z:g}（{self._plan(t)}）{note}")
             elif sgn * (z - tp) >= 0 and ("tgt", code) not in self.sent:
                 self.sent.add(("tgt", code))
-                out.append(f"✅ {label} 到達目標 現價 {z:g}（目標 {tp:g}）{note}")
+                out.append(f"✅ {label} {word}到達目標 現價 {z:g}（{self._plan(t)}）{note}")
             return out
         be = ("be", code) in self.sent
         if ("tgt", code) not in self.sent:
             cur = e if be else sp
             if sgn * (z - cur) <= 0:
                 self.sent.add(("stop", code))
-                out.append(f"🔒 {label} 回到成本 {e:g}，保本出場 現價 {z:g}" if be
-                           else f"🛑 {label} 觸及停損 現價 {z:g}（停損 {sp:g}），立即出場")
+                out.append(f"🔒 {label} {word}回到成本 {e:g}，保本出場 現價 {z:g}" if be
+                           else f"🛑 {label} {word}觸及停損 現價 {z:g}（{self._plan(t)}），立即出場")
                 return out
-            if not be and sgn * (best - e) >= lc.get("be_at", 0.5) * span:
+            if not be and sgn * (best - e) >= lc.get("be_at", 0.7) * span:
                 self.sent.add(("be", code))
-                out.append(f"🔒 {label} 已走 {abs(best / e - 1) * 100:.1f}%，停損上移到進場價 {e:g}（保本）")
+                out.append(f"🔒 {label} {word}已走 {abs(best / e - 1) * 100:.1f}%（達目標距離70%），停損上移到進場價 {e:g}（保本）")
             if sgn * (z - tp) >= 0:
                 self.sent.add(("tgt", code))
                 st["trail"] = round(best - sgn * lc.get("trail_frac", 0.5) * span, 2)
-                out.append(f"✅ {label} 到達目標 現價 {z:g}（目標 {tp:g}）：先出一半，其餘移動停利（跌破 {st['trail']:g} 出場）")
+                out.append(f"✅ {label} {word}到達目標 現價 {z:g}（{self._plan(t)}）：先出一半，其餘移動停利（{'跌破' if lo_side else '彈破'} {st['trail']:g} 出場）")
             return out
         new = round(best - sgn * lc.get("trail_frac", 0.5) * span, 2)   # 移動停利線只升不降
         st["trail"] = max(st["trail"], new) if lo_side else min(st["trail"], new)
         if sgn * (z - st["trail"]) <= 0:
             self.sent.add(("trailx", code))
             r = (z / e - 1) * 100 * sgn
-            out.append(f"🏁 {label} 跌破移動停利 {st['trail']:g}，剩餘部位出場 現價 {z:g}（{r:+.2f}%，最高 {best:g}）"
+            out.append(f"🏁 {label} {word}跌破移動停利 {st['trail']:g}，剩餘部位出場 現價 {z:g}（{r:+.2f}%，最高 {best:g}）"
                        if lo_side else
-                       f"🏁 {label} 彈破移動停利 {st['trail']:g}，剩餘部位回補 現價 {z:g}（{r:+.2f}%，最低 {best:g}）")
+                       f"🏁 {label} {word}彈破移動停利 {st['trail']:g}，剩餘部位回補 現價 {z:g}（{r:+.2f}%，最低 {best:g}）")
         return out
 
     def _strategies(self, q, t, st, label, z, y, pct, now_ts, recent):
@@ -1096,7 +1106,7 @@ def load_targets(cfg, picks_path="docs/picks.json", d=None):
         for p in d.get(key, []):
             T[p["symbol"]] = {"name": p["name"], "side": side, "entry": p["entryPrice"], "stop": p["stopPrice"],
                               "target": p["targetPrice"], "ex": "tse" if p["market"] == "TWSE" else "otc",
-                              "openMin": p.get("openMin"), "openMax": p.get("openMax")}
+                              "openMin": p.get("openMin"), "openMax": p.get("openMax"), "rr": p.get("riskReward")}
     for code in list(lc["watch"]) + [a.get("code") for a in lc["price_alerts"]]:
         T.setdefault(str(code), {"name": "", "side": None, "ex": None})
     return T

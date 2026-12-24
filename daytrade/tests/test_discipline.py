@@ -57,8 +57,10 @@ def test_stop_loss():
 
 def test_breakeven_exit():
     m = entered()
-    out = m.feed(q(104, 30), 20)           # 走到目標一半（102→106 的 104）
-    assert any("保本" in x for x in out), out
+    out = m.feed(q(104, 30), 20)           # 目標一半（104）未達保本 70%（104.8）：不保本（2026-12-24 對齊結算）
+    assert not any("保本" in x for x in out), out
+    out = m.feed(q(104.9, 35), 25)
+    assert any("保本" in x and "70%" in x for x in out), out
     out = m.feed(q(102, 40), 30)
     assert any("🔒" in x and "保本出場" in x for x in out), out
 
@@ -85,3 +87,9 @@ def test_short_trailing():
     m.feed(q(92, 40, o=99.0), 30)                                    # 新低 92 → 停利線 94
     out = m.feed(q(94.1, 50, o=99.0), 40)
     assert any("🏁" in x and "回補" in x for x in out), out
+
+
+def test_near_entry_alert_with_plan():
+    m = mon()
+    out = m.feed(q(101.7, 10), 0)          # 距進場 102 約 0.29% ≤0.5% 預警
+    assert any("👀" in x and "接近做多進場價" in x and "停損 100" in x and "目標 106" in x and "rr 2.00" in x for x in out), out
