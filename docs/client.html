@@ -85,6 +85,9 @@ footer{color:#5b6572;font-size:13px;padding:0 4px}
 <section><h2>⚖️ 多空證據並列</h2><div id="evidence"><p class="muted">載入中…</p></div>
 <p class="muted">核心策略（隔日沖強勢／候選多空／缺口空）與觀察層（sig／連買／反彈／波段）分開看；曝險條是分倉上限，版面權重＝資金權重。n &lt; 20 一律標證據不足，不下結論。</p></section>
 
+<section><h2>🧮 凱利倉位與 SMC 影子（先觀察）</h2><div id="kelly"><p class="muted">載入中…</p></div>
+<p class="muted">凱利 f*＝勝率 −（1−勝率）÷盈虧比（逐筆實測），半／四分之一凱利與現行分倉上限並列，先觀察不改倉位；f*≤0 不應下注。SMC 影子（結構突破＋訂單塊/FVG 回測＋掃損反轉）2026-12-25 起紙上記錄、不推播不佔分倉，2027-01-08 彙報只建議去留。n &lt; 20 證據不足。</p></section>
+
 <section><h2>📐 統計參考依據</h2><div class="wrap"><table id="stats">
 <thead><tr><th>訊號</th><th>樣本 n</th><th>勝率</th><th>平均</th><th>PF</th></tr></thead>
 <tbody><tr><td colspan="5" class="muted">載入中…</td></tr></tbody></table></div>
@@ -142,6 +145,23 @@ Promise.allSettled([j("picks.json"),j("data/market.json"),j("data/signals.json")
   var ev=(sh.longLowRr?'<div class="evgrid"><div class="evcard warnside"><b>⚠️ 做多 rr&lt;1.2 警示</b><div class="evmeta">rr&lt;1.2：'+num(sh.longLowRr.n)+" 筆・平均 "+pct(sh.longLowRr.avgPct)+"・勝率 "+num(sh.longLowRr.winRate)+"%"+(sh.longLowRr.n<20?"・證據不足":"")+"；rr≥1.2："+num(sh.longHighRr.n)+" 筆・平均 "+pct(sh.longHighRr.avgPct)+"。風報不夠不對不進。</div></div>"+
    '<div class="evcard shadowside"><b>👻 做空逆風影子</b><div class="evmeta">指數 ≥+1% 逆風：'+num(sh.shortHeadwind.n)+" 筆"+(sh.shortHeadwind.n?"・平均 "+pct(sh.shortHeadwind.avgPct):"（尚無樣本）")+(sh.shortHeadwind.n<20?"・證據不足":"")+"；一般："+num(sh.shortNormal.n)+" 筆・平均 "+pct(sh.shortNormal.avgPct)+"。逆風只記錄不進場。</div></div></div>":"");
   document.getElementById("evidence").innerHTML=ev+rows;
+ }
+ if(mkt&&mkt.paper){var kp=mkt.paper,K2B={"做多候選":"longs","做空候選":"shorts","竭盡缺口做空":"gapShorts"},pcts={};
+  Object.keys(kp.tradesByDay||{}).forEach(function(d){(kp.tradesByDay[d]||[]).forEach(function(t){
+   var k=K2B[t.kind]||(t.kind.indexOf("隔日沖")===0?"overnight":"flow");(pcts[k]=pcts[k]||[]).push(t.pct)})});
+  var krows=(kp.buckets||[]).filter(function(b){return b.key!=="flow"}).map(function(b){
+   var xs=pcts[b.key]||[],w=xs.filter(function(x){return x>0}),l=xs.filter(function(x){return x<=0});
+   var pr=xs.length?w.length/xs.length:null,
+       aw=w.length?w.reduce(function(a,x){return a+x},0)/w.length:null,
+       al=l.length?Math.abs(l.reduce(function(a,x){return a+x},0)/l.length):null,
+       f=(pr!=null&&aw&&al)?pr-(1-pr)/(aw/al):null;
+   return "<tr><td>"+esc(b.label)+(xs.length<20?' <span class="tag">證據不足</span>':"")+"</td><td>"+xs.length+"</td><td>"+
+    (f==null?"—":num(f*100,1)+"%"+(f<=0?"（不應下注）":""))+"</td><td>"+
+    (f==null?"—":num(f*50,1)+"%／"+num(f*25,1)+"%")+"</td><td>≤"+num(b.capPct)+"%</td></tr>"}).join("");
+  var smcN=0,smcWin=0;((sig&&sig.groups)||[]).filter(function(g){return g.kind==="smc"}).forEach(function(g){
+   smcN+=(g.all||{}).n||0;smcWin+=Math.round(((g.all||{}).win||0)*((g.all||{}).n||0)/100)});
+  document.getElementById("kelly").innerHTML='<div class="wrap"><table><thead><tr><th>策略</th><th>n</th><th>凱利 f*</th><th>半／四分之一</th><th>分倉上限</th></tr></thead><tbody>'+
+   krows+'</tbody></table></div><p class="muted">🧭 SMC影子：'+(smcN?smcN+" 筆・勝率 "+num(smcN?smcWin/smcN*100:null)+"%":"累積中 0 筆")+(smcN<20?"・證據不足":"")+"。</p>";
  }
  if(sig&&sig.groups){
   document.querySelector("#stats tbody").innerHTML=sig.groups.map(function(g){var a=g.all||{};

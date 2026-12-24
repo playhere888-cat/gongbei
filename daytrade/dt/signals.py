@@ -10,12 +10,13 @@ import os
 
 from . import store
 from .overnight import EXIT
+from . import smc
 
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
 ON_DIR = os.path.join("data", "overnight")
 LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "ob_ratio": "開盤內外盤（觀察）", "long": "做多候選", "short": "做空候選", "gap": "竭盡缺口做空",
-         "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
+         "smc": "SMC影子（不推播）", "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
 FLOW_STOP_PCT = 3.0
 SLIP_PCT = 0.1        # 滑價來回 0.1%（2026-12-23 口徑修正，盤中訊號統計時另扣）
@@ -72,6 +73,13 @@ def collect(days=60):
                 _b = (0.08 - (odoc.get("borrowPct") or 0)) if x.get("side") == "short" else 0   # 歷史放空列補扣借券費
                 rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": round(ret - extra - _b, 2),
                              "code": x.get("code") or x.get("symbol"), "name": x.get("name")})
+    # SMC 影子（2026-12-24）：前向紙上記錄，不推播、不佔分倉；快照重算確定性產生
+    try:
+        ds = store.dates()[-90:]
+        snaps = [s for s in (store.load(d) for d in ds) if s]
+        rows += smc.collect_from_snapshots(snaps)
+    except Exception:
+        pass  # 影子失敗不影響核心訊號統計
     return rows
 
 
@@ -80,7 +88,7 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "on_lu", "on_rev", "on_ld", "on_weak") + tuple(sorted({r["kind"] for r in rows if r["kind"].startswith("sig_")})):
+    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "smc", "on_lu", "on_rev", "on_ld", "on_weak") + tuple(sorted({r["kind"] for r in rows if r["kind"].startswith("sig_")})):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:

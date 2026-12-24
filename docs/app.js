@@ -3008,6 +3008,10 @@ function equityBox() {
       h("span", {class: "gsub"}, "sig・連買・反彈・波段，一行收納")),
     h("div", {class: "foldbody"},
       watchB.map(function (b) { return stratRow(b, "觀察"); }),
+      h("p", {class: "note"}, (function () { var sm = smcStats();
+        return "🧭 SMC影子（BOS+訂單塊/FVG回測＋掃損反轉，2026-12-25起前向記錄、不推播不佔分倉）：" +
+          (sm.n ? sm.n + " 筆・勝率 " + sm.winRate + "%・平均 " + fp(sm.avg) + "・PF " + (sm.pf == null ? "—" : f2(sm.pf)) : "累積中 0 筆") +
+          (sm.n < 20 ? "・⚠️ 證據不足" : "") + "，2027-01-08 彙報只建議去留。"; })()),
       h("p", {class: "note"}, obsLine))));
   box.appendChild(h("p", {class: "note"}, "🧺 風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
   return box;
@@ -3041,6 +3045,107 @@ function stratModal(r) {
   bg.appendChild(sheet);
   document.body.appendChild(bg);
 }
+// ---------- SMC 影子＋凱利倉位＋績效比較圖（2026-12-24，使用者拍板，先觀察） ----------
+function smcStats() {
+  var gs = (typeof SIG !== "undefined" && SIG && SIG.groups) ? SIG.groups.filter(function (g) { return g.kind === "smc"; }) : [];
+  var n = 0, win = 0, sum = 0, cum = [];
+  gs.forEach(function (g) {
+    var a = g.all || {}; n += a.n || 0; win += Math.round((a.win || 0) * (a.n || 0) / 100); sum += a.sum || 0;
+    (g.cum || []).forEach(function (p) { cum.push(p); });
+  });
+  cum.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+  var pf = null, gw = 0, gl = 0;
+  gs.forEach(function (g) { var a = g.all || {}; if (a.avgWin) gw += a.avgWin * Math.round((a.win || 0) * (a.n || 0) / 100);
+    if (a.avgLoss) gl += -a.avgLoss * ((a.n || 0) - Math.round((a.win || 0) * (a.n || 0) / 100)); });
+  if (gl > 0) pf = gw / gl;
+  return {n: n, winRate: n ? Math.round(win / n * 100) : null, avg: n ? sum / n : null, pf: pf, cum: cum};
+}
+function kellyRows(P) {
+  // 每核心策略凱利：f* = p - (1-p)/b，b=平均賺/平均賠（逐筆 pct 實測）；先觀察不改倉位
+  var KIND2BUCKET = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"};
+  var pcts = {};
+  Object.keys(P.tradesByDay || {}).forEach(function (d) {
+    (P.tradesByDay[d] || []).forEach(function (t) {
+      var k = KIND2BUCKET[t.kind] || (t.kind.indexOf("隔日沖") === 0 ? "overnight" : "flow");
+      (pcts[k] = pcts[k] || []).push(t.pct);
+    });
+  });
+  return (P.buckets || []).filter(function (b) { return b.key !== "flow"; }).map(function (b) {
+    var xs = pcts[b.key] || [], w = xs.filter(function (x) { return x > 0; }), l = xs.filter(function (x) { return x <= 0; });
+    var p = xs.length ? w.length / xs.length : null;
+    var aw = w.length ? w.reduce(function (a, x) { return a + x; }, 0) / w.length : null;
+    var al = l.length ? Math.abs(l.reduce(function (a, x) { return a + x; }, 0) / l.length) : null;
+    var f = (p != null && aw && al) ? p - (1 - p) / (aw / al) : null;
+    return {label: b.label, capPct: b.capPct, n: xs.length, winRate: p == null ? null : Math.round(p * 100),
+            payoff: (aw && al) ? aw / al : null, f: f};
+  });
+}
+function kellyBox(P) {
+  var rows = kellyRows(P);
+  if (!rows.length) return null;
+  var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "策略"), h("th", {}, "凱利 f*"),
+    h("th", {}, "半／四分之一"), h("th", {}, "現行分倉上限")));
+  rows.forEach(function (r) {
+    var fTxt = r.f == null ? "—" : (r.f * 100).toFixed(1) + "%" + (r.f <= 0 ? "（不應下注）" : "");
+    t.appendChild(h("tr", {},
+      h("td", {}, r.label, h("div", {class: "tag"}, r.n + " 筆・勝率 " + (r.winRate == null ? "—" : r.winRate + "%") +
+        "・盈虧比 " + (r.payoff == null ? "—" : f2(r.payoff)) + (r.n < 20 ? "・⚠️ 證據不足" : ""))),
+      h("td", {class: r.f != null && r.f <= 0 ? "down" : ""}, fTxt),
+      h("td", {}, r.f == null ? "—" : (r.f * 50).toFixed(1) + "%／" + (r.f * 25).toFixed(1) + "%"),
+      h("td", {}, "≤" + r.capPct + "%")));
+  });
+  return h("div", {}, h("h4", {}, "🧮 凱利倉位（先觀察，不改倉位）"), h("div", {class: "wrap"}, t),
+    h("p", {class: "note"}, "f*＝勝率 −（1−勝率）÷盈虧比，逐筆實測 pct 計算；凱利是理論上限，實務用半／四分之一。n<20 證據不足、f*≤0 不應下注。與現行分倉上限並列對照，未達自動門檻前不調整。"));
+}
+function compareChart(P) {
+  // 績效比較圖：核心紙上權益% vs SMC 影子累積%（左）＋ n/PF/四分之一凱利 vs 分倉（下表條）
+  var core = (P.curve || []).map(function (c) { return [c.date, (c.equity / P.capital - 1) * 100]; });
+  var smc = smcStats();
+  var series = [{label: "核心紙上權益", col: "#c81e23", pts: core}];
+  if (smc.cum.length) series.push({label: "SMC影子累積", col: "#7048e8", pts: smc.cum});
+  var W = 640, H = 190, pad = 34;
+  var all = [0]; series.forEach(function (s) { s.pts.forEach(function (p) { all.push(p[1]); }); });
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+  var dates = []; series.forEach(function (s) { s.pts.forEach(function (p) { if (dates.indexOf(p[0]) < 0) dates.push(p[0]); }); });
+  dates.sort();
+  var X = function (d) { return pad + (dates.length < 2 ? 0 : dates.indexOf(d) / (dates.length - 1)) * (W - pad * 2); };
+  var Y = function (v) { return 12 + (hi - v) / (hi - lo) * (H - 44); };
+  var svg = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto" role="img" aria-label="績效比較圖">' +
+    '<line x1="' + pad + '" y1="' + Y(0) + '" x2="' + (W - pad) + '" y2="' + Y(0) + '" stroke="var(--line)" stroke-dasharray="4 3"/>' +
+    series.map(function (s) {
+      return s.pts.length > 1 ? '<polyline points="' + s.pts.map(function (p) { return X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1); }).join(" ") +
+        '" fill="none" stroke="' + s.col + '" stroke-width="2.5"/>' : "";
+    }).join("") +
+    '<text x="2" y="' + (Y(hi) + 5) + '" font-size="14" fill="var(--mute)">' + hi.toFixed(1) + '%</text>' +
+    '<text x="2" y="' + (Y(lo) + 5) + '" font-size="14" fill="var(--mute)">' + lo.toFixed(1) + '%</text>' +
+    (dates.length ? '<text x="' + pad + '" y="' + (H - 4) + '" font-size="14" fill="var(--mute)">' + md(dates[0]) + '</text>' +
+      '<text x="' + (W - pad) + '" y="' + (H - 4) + '" font-size="14" fill="var(--mute)" text-anchor="end">' + md(dates[dates.length - 1]) + "</text>" : "") +
+    "</svg>";
+  var legend = series.map(function (s) {
+    var last = s.pts.length ? s.pts[s.pts.length - 1][1] : null;
+    return '<span style="color:' + s.col + '">━</span> ' + s.label + (last == null ? "（累積中）" : " " + (last > 0 ? "+" : "") + last.toFixed(2) + "%");
+  }).join("　");
+  var chart = h("div", {});
+  chart.innerHTML = "<h4>📈 績效比較圖（核心 vs SMC 影子）</h4>" + svg +
+    '<p class="note">' + legend + "。SMC 2026-12-25 起前向記錄、不推播不佔分倉，n=" + smc.n +
+    "・勝率 " + (smc.winRate == null ? "—" : smc.winRate + "%") + "・PF " + (smc.pf == null ? "—" : f2(smc.pf)) +
+    (smc.n < 20 ? "・⚠️ 證據不足" : "") + "，2027-01-08 兩週彙報只建議去留。</p>";
+  // n/PF 與四分之一凱利 vs 分倉上限條
+  var bars = h("div", {});
+  kellyRows(P).forEach(function (r) {
+    var q = r.f == null ? null : Math.max(0, r.f * 25);
+    bars.appendChild(h("div", {class: "cmpbar"},
+      h("span", {class: "cmpname"}, r.label),
+      h("span", {class: "cmptrack"},
+        h("i", {class: "cmpcap", style: "width:" + Math.min(100, r.capPct * 2) + "%"}),
+        q == null ? null : h("i", {class: "cmpkelly", style: "width:" + Math.min(100, q * 2) + "%"})),
+      h("span", {class: "cmpval"}, "上限" + r.capPct + "%・¼凱利" + (q == null ? "—" : q.toFixed(1) + "%") +
+        "・n=" + r.n + (r.n < 20 ? "⚠️" : ""))));
+  });
+  return h("div", {}, chart, bars,
+    h("p", {class: "note"}, "條：灰＝現行分倉上限、紫＝四分之一凱利建議（先觀察）。凱利高於上限不代表可放大，自動門檻 n≥20 且 PF>1.5 未達前不動。"));
+}
 function corePerfTable() {
   // 各策略一表（2026-12-24 B 核心）：自動交易門檻 n>=20 且 PF>1.5，資料來自紙上模擬 byKind
   var P = MARKET.paper;
@@ -3070,7 +3175,7 @@ function corePerfTable() {
         (sh.shortHeadwind.n < 20 ? "・證據不足" : "") +
         "；一般：" + sh.shortNormal.n + " 筆・平均 " + fp(sh.shortNormal.avgPct) +
         "。逆風只影子記錄不進場，累積 20 筆再議。"))) : null;
-  return h("div", {}, h("div", {class: "wrap"}, t), evGrid,
+  return h("div", {}, h("div", {class: "wrap"}, t), evGrid, kellyBox(P), compareChart(P),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));
 }

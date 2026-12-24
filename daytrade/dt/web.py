@@ -661,6 +661,37 @@ body{background:linear-gradient(180deg,#eef3f9 0,var(--bg) 220px)}
 .search.big:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
 .bnav{border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(15,23,42,.06)}
 @media(max-width:640px){.ov,.card,.blk,.picker{padding:13px;margin:10px 0;border-radius:13px}.srow{padding:10px 12px}}
+
+/* 2026-12-24 平衡調整1-4：多空儀表/策略分層/雙密度/證據並列（只動呈現） */
+.balmeter{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:10px 0;align-items:stretch}
+.balside{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0;background:var(--card)}
+.balside.long{border-left:5px solid var(--up);background:linear-gradient(90deg,rgba(217,45,32,.08),var(--card) 70%)}
+.balside.short{border-right:5px solid var(--down);text-align:right;background:linear-gradient(270deg,rgba(18,128,92,.08),var(--card) 70%)}
+.balside .balnum{font-size:24px;font-weight:800;line-height:1.15}
+.balside.long .balnum{color:var(--up)}.balside.short .balnum{color:var(--down)}
+.balside .ballab{font-weight:700;font-size:13px}
+.balside .balmeta{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.balmid{align-self:center;text-align:center;min-width:88px;padding:6px 2px}
+.balmid .balbias{font-size:20px;font-weight:800;line-height:1.2}
+.balmid .balmeta{font-size:12px;color:var(--mute)}
+@media(max-width:640px){.balmeter{gap:6px}.balside{padding:8px 9px}.balside .balnum{font-size:20px}.balmid{min-width:72px}.balmid .balbias{font-size:17px}}
+body[data-density="trade"] .research-only{display:none!important}
+.stratrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:center}
+.stratrow:last-child{border-bottom:0}
+.stratrow .sname{font-weight:700;overflow-wrap:anywhere}
+.stratrow .smeta{font-size:12.5px;color:var(--mute)}
+.expbar{grid-column:1/-1;height:8px;border-radius:99px;background:var(--chip,#eef2f7);overflow:hidden}
+.expbar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.expbar i.core{background:var(--accent)}.expbar i.watch{background:#94a3b8}
+.evgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.evcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);min-width:0;overflow-wrap:anywhere}
+.evcard.warnside{border-left:5px solid #e67700}.evcard.shadowside{border-left:5px solid #868e96}
+.evcard b{font-size:15px}.evcard .evmeta{font-size:13px;color:var(--mute);margin-top:4px;line-height:1.6}
+@media(max-width:640px){.evgrid{gap:6px}.evcard{padding:9px 10px}}
+.cmpbar{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.cmpname{font-weight:700;overflow-wrap:anywhere}.cmptrack{position:relative;height:14px;background:var(--chip,#eef2f7);border-radius:99px;overflow:hidden}
+.cmptrack i{position:absolute;left:0;top:0;height:100%;border-radius:99px}.cmpcap{background:#cbd5e1}.cmpkelly{background:#7048e8;opacity:.85;height:7px!important;top:3.5px!important}
+.cmpval{color:var(--mute);white-space:nowrap}@media(max-width:640px){.cmpbar{grid-template-columns:70px minmax(0,1fr);}.cmpval{grid-column:2}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
@@ -1269,6 +1300,7 @@ function subNav(tab, box, opts) {
 }
 window.__dtRender = render;   // sweep 偵測用
 function render(keep) {
+  applyDensity();
   var app = document.getElementById("app");
   var keepY = keep ? window.scrollY : 0, openKeys = {};
   if (keep) app.querySelectorAll("details[open] > summary").forEach(function (sm) { openKeys[sm.textContent.trim().slice(0, 40)] = 1; });
@@ -2198,6 +2230,12 @@ function renderOverview() {
   var box = h("section", {class: "ovp"}), O = MARKET.ov;
   if (!O) { box.appendChild(h("p", {class: "note"}, "盤後總覽資料還沒產生。")); return box; }
   var on = subNav("ov", box, [["m", "大盤"], ["live", "盤中訊號"], ["money", "資金籌碼"], ["sec", "產業族群"]]);
+  box.appendChild(densityCtl());
+  if (densityMode() === "trade" && (on("money") || on("sec"))) {
+    box.appendChild(h("p", {class: "note"}, "⚡ 交易模式收納籌碼・族群研究區，切「🔬 研究模式」展開。"));
+    box.appendChild(h("p", {class: "note"}, "為規則式整理，非投資建議。"));
+    return box;
+  }
   if (on("m")) { ovMarket(box, O); ovRank(box, O); ovLimitUp(box, O); ovExr(box, O); }
   if (on("live")) ovLive(box);
   if (on("money")) { ovMoney(box, O); ovFutOI(box, O); }
@@ -2235,6 +2273,11 @@ function renderOutlook() {
   box.appendChild(h("h2", {class: "ptitle"}, "大盤預估"));
   if (!O) { box.appendChild(h("p", {class: "note"}, "大盤預估資料還沒產生（等下一次 screen/extra 執行後出現）。")); return box; }
   var on = subNav("outlook", box, [["sum", "今日盤勢"], ["tech", "波浪・斐波"], ["opt", "選擇權"]]);
+  box.appendChild(densityCtl());
+  if (densityMode() === "trade" && !on("sum")) {
+    box.appendChild(h("p", {class: "note"}, "⚡ 交易模式收納斐波・波浪・選擇權研究區，切「🔬 研究模式」展開。"));
+    return box;
+  }
   var b = O.bias || {};
   var c1 = ovCard("綜合偏向：" + (b.label || "—") + "（" + (b.score > 0 ? "+" : "") + b.score + "）",
     "加權收 " + fmt1(O.taiex.close) + "（" + olPct(O.taiex.chg) + "）");
@@ -2946,6 +2989,24 @@ function zoomCtl() {
   return wrap;
 }
 applyZoom();
+function densityMode() {
+  // 雙密度（2026-12-24 平衡調整3）：同資料源只換顯示，不改任何規則
+  var m = null;
+  try { m = localStorage.getItem("dt_density"); } catch (e) {}
+  if (m !== "trade" && m !== "research") m = window.matchMedia && window.matchMedia("(max-width:640px)").matches ? "trade" : "research";
+  return m;
+}
+function applyDensity() { document.body.setAttribute("data-density", densityMode()); }
+function densityCtl() {
+  var cur = densityMode();
+  return h("div", {class: "chips", style: "margin:6px 0"}, [["trade", "⚡ 交易模式"], ["research", "🔬 研究模式"]].map(function (o) {
+    return h("button", {class: "chip btn" + (cur === o[0] ? " on" : ""), onclick: function () {
+      try { localStorage.setItem("dt_density", o[0]); } catch (e) {}
+      applyDensity(); render();
+    }}, o[1]);
+  }).concat([h("span", {class: "tag", style: "align-self:center"},
+    cur === "trade" ? "只看偏向・候選・進場・權益" : "斐波・籌碼・族群・統計全展開")]));
+}
 function drawNotifyFilter(box) {
   var cur = null;
   try { cur = JSON.parse(localStorage.getItem("dt_notify_filter") || "null"); } catch (e) {}
@@ -3284,12 +3345,45 @@ function renderPicks() {
     var eq = equityBox(); if (eq) box.appendChild(eq);
     var cpt = corePerfTable();
     if (cpt) box.appendChild(foldBox("核心", "🎯 各策略績效一表", "分倉驗證・自動門檻 n≥20 且 PF>1.5", true, cpt));
-    box.appendChild(foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
-      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…")));
-    if (SIG) box.appendChild(sigBox());
+    var pfFold = foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
+      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…"));
+    pfFold.className += " research-only"; box.appendChild(pfFold);
+    if (SIG) { var sg = sigBox(); if (sg && sg.className !== undefined) sg.className += " research-only"; box.appendChild(sg); }
     box.appendChild(foldBox("檢討", "🧾 盤後檢討", "當日進出場・分行情・最近交易", false,
       REVIEW ? reviewBox() : h("p", {class: "note"}, "檢討資料載入中…")));
     box.appendChild(rulesBox()); return box; }
+  box.appendChild(densityCtl());
+  // 首屏多空平衡儀表（2026-12-24 平衡調整1）：偏向置中、左多右空，一眼判斷偏哪邊
+  (function () {
+    var OL0 = MARKET.outlook, b0 = (OL0 && OL0.bias) || {};
+    var lp = (PICKS && PICKS.picks) || [], sp = (PICKS && PICKS.shorts) || [];
+    var topScore = function (list, side) {
+      return list.length ? Math.max.apply(null, list.map(function (x) { return candScore(x, side).score; })) : null;
+    };
+    var nearCnt = function (list) {
+      if (!liveFresh() || !LIVE.quotes) return null;
+      return list.filter(function (x) {
+        var q = LIVE.quotes[x.symbol];
+        return q && q.p != null && x.entryPrice && Math.abs(q.p / x.entryPrice - 1) * 100 <= 0.5;
+      }).length;
+    };
+    var sideBox = function (cls2, lab, list, side) {
+      var ts = topScore(list, side), nc = nearCnt(list);
+      return h("div", {class: "balside " + cls2},
+        h("div", {class: "ballab"}, lab),
+        h("div", {class: "balnum"}, list.length + " 檔"),
+        h("div", {class: "balmeta"}, "最高優先 " + (ts == null ? "—" : ts) +
+          "・接近進場 " + (nc == null ? "—（非盤中）" : nc + " 檔")));
+    };
+    box.appendChild(h("div", {class: "balmeter"},
+      sideBox("long", "🔴 做多", lp, "long"),
+      h("div", {class: "balmid"},
+        h("div", {class: "balmeta"}, "大盤偏向"),
+        h("div", {class: "balbias " + (b0.score > 0 ? "up" : b0.score < 0 ? "down" : "")},
+          (b0.label || "—") + " " + (b0.score == null ? "" : (b0.score > 0 ? "+" : "") + b0.score)),
+        h("div", {class: "balmeta"}, "左多・右空")),
+      sideBox("short", "做空 🟢", sp, "short")));
+  })();
   var OL = MARKET.outlook;
   if (OL && OL.bias) {
     var sc = OL.bias.score, of = PICKS && PICKS.outlookFilter;
@@ -3403,7 +3497,7 @@ function entryChecklist(x) {
       h("div", {class: "nums"},
         h("span", {}, (side === "short" ? "空進 " : "進場 "), h("b", {class: "en"}, f2(x.entryPrice))), h("span", {}, "停損 ", h("b", {class: side === "short" ? "up" : "down"}, f2(x.stopPrice))),
         h("span", {}, "目標 ", h("b", {class: side === "short" ? "down" : "up"}, f2(x.targetPrice))), h("span", {}, "風報比 ", h("b", {class: x.riskReward != null && x.riskReward < 1.2 ? "warn" : ""}, f2(x.riskReward) + (x.riskReward != null && x.riskReward < 1.2 ? " ⚠️<1.2 不對不進" : "")))),
-      x.fibZone ? h("div", {class: "sub"}, "🧭 斐波" + x.fibZone + "（位置 " + f2(x.fibPos) + "）・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距60日高 " + fp(x.tgtHiPct) : "") + "・量比 " + f2(x.volumeRatio) + "（標記觀察，不計分）") : null,
+      x.fibZone ? h("div", {class: "sub research-only"}, "🧭 斐波" + x.fibZone + "（位置 " + f2(x.fibPos) + "）・MA20乖離 " + fp(x.ma20Dev) + (x.tgtHiPct != null ? "・目標距60日高 " + fp(x.tgtHiPct) : "") + "・量比 " + f2(x.volumeRatio) + "（標記觀察，不計分）") : null,
       h("div", {class: "sub"}, x.reason),
       x.openMin != null ? h("div", {class: "sub"}, "開盤需在 " + f2(x.openMin) + "～" + f2(x.openHi != null ? x.openHi : x.openMax) + " 才做（昨收 " + f2(x.prevClose) + "；開低不做，開到進場價 " + f2(x.entryPrice) + " 以上算跳空不追）" + (x.openHi != null && x.openHi <= x.openMin ? "。昨天收最高，等於只剩平盤開出才做" : "")) : null,
       x.posMax ? h("div", {class: "sub"}, "單筆上限約 " + fi(x.posMax[0]) + "～" + fi(x.posMax[1]) + " 萬（近5日均成交值的 1%～2%）") : null,
@@ -3597,10 +3691,40 @@ function equityBox() {
     return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {class: x[3], style: "font-size:17px"}, x[1]),
       x[2] ? h("div", {class: "tag"}, x[2]) : null);
   })));
-  var bucketLine = (P.buckets || []).map(function (b) {
-    return b.label + "≤" + b.capPct + "%・" + b.n + "筆・" + money(b.net); }).join("｜");
-  if (bucketLine) box.appendChild(h("p", {class: "note"}, "🧺 分倉：" + bucketLine +
-    "｜風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
+  // 策略三層權重對齊分倉（2026-12-24 平衡調整2）：核心展開、觀察摺疊一行，曝險條＝分倉上限
+  var CORE_KEYS = {overnight: 1, longs: 1, shorts: 1, gapShorts: 1};
+  var stratRow = function (b, tier) {
+    return h("div", {class: "stratrow"},
+      h("div", {}, h("span", {class: "sname"}, b.label),
+        h("div", {class: "smeta"}, tier + "・上限 ≤" + b.capPct + "%・" + b.n + " 筆・勝率 " +
+          (b.winRate == null ? "—" : b.winRate + "%") + "・PF " + (b.pf == null ? "—" : f2(b.pf)) +
+          (b.n < 20 ? "・⚠️ 證據不足" : ""))),
+      h("b", {class: cls(b.net)}, money(b.net)),
+      h("div", {class: "expbar", title: "分倉上限 " + b.capPct + "%"},
+        h("i", {class: tier === "核心" ? "core" : "watch", style: "width:" + Math.min(100, b.capPct) + "%"})));
+  };
+  var coreB = (P.buckets || []).filter(function (b) { return CORE_KEYS[b.key]; });
+  var watchB = (P.buckets || []).filter(function (b) { return !CORE_KEYS[b.key]; });
+  if (coreB.length) {
+    box.appendChild(h("h4", {}, "🎯 核心策略（版面權重＝資金權重）"));
+    coreB.forEach(function (b) { box.appendChild(stratRow(b, "核心")); });
+  }
+  var sigObs = (typeof SIG !== "undefined" && SIG && SIG.groups)
+    ? SIG.groups.filter(function (g) { return g.kind.indexOf("sig_") === 0 || g.kind === "ob_ratio"; }) : [];
+  var obsLine = "👀 觀察層（摺疊）：sig 策略訊號・連買連賣・反彈・波段輔助" +
+    (sigObs.length ? "（sig/內外盤樣本 " + sigObs.map(function (g) { return g.label.replace("策略訊號・", "") + " n=" + ((g.all || {}).n || 0); }).join("・") + "）" : "") +
+    "，只顯示不佔首頁，證據累積後再議。";
+  box.appendChild(h("details", {class: "grp research-only"},
+    h("summary", {}, h("span", {class: "gname"}, h("span", {class: "foldtag"}, "觀察"), "觀察層策略"),
+      h("span", {class: "gsub"}, "sig・連買・反彈・波段，一行收納")),
+    h("div", {class: "foldbody"},
+      watchB.map(function (b) { return stratRow(b, "觀察"); }),
+      h("p", {class: "note"}, (function () { var sm = smcStats();
+        return "🧭 SMC影子（BOS+訂單塊/FVG回測＋掃損反轉，2026-12-25起前向記錄、不推播不佔分倉）：" +
+          (sm.n ? sm.n + " 筆・勝率 " + sm.winRate + "%・平均 " + fp(sm.avg) + "・PF " + (sm.pf == null ? "—" : f2(sm.pf)) : "累積中 0 筆") +
+          (sm.n < 20 ? "・⚠️ 證據不足" : "") + "，2027-01-08 彙報只建議去留。"; })()),
+      h("p", {class: "note"}, obsLine))));
+  box.appendChild(h("p", {class: "note"}, "🧺 風控：單筆風險0.75%・單日-1.5%停・連虧2停（已擋 " + (P.gatedSkipped || 0) + " 筆）"));
   return box;
 }
 function stratModal(r) {
@@ -3632,6 +3756,107 @@ function stratModal(r) {
   bg.appendChild(sheet);
   document.body.appendChild(bg);
 }
+// ---------- SMC 影子＋凱利倉位＋績效比較圖（2026-12-24，使用者拍板，先觀察） ----------
+function smcStats() {
+  var gs = (typeof SIG !== "undefined" && SIG && SIG.groups) ? SIG.groups.filter(function (g) { return g.kind === "smc"; }) : [];
+  var n = 0, win = 0, sum = 0, cum = [];
+  gs.forEach(function (g) {
+    var a = g.all || {}; n += a.n || 0; win += Math.round((a.win || 0) * (a.n || 0) / 100); sum += a.sum || 0;
+    (g.cum || []).forEach(function (p) { cum.push(p); });
+  });
+  cum.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+  var pf = null, gw = 0, gl = 0;
+  gs.forEach(function (g) { var a = g.all || {}; if (a.avgWin) gw += a.avgWin * Math.round((a.win || 0) * (a.n || 0) / 100);
+    if (a.avgLoss) gl += -a.avgLoss * ((a.n || 0) - Math.round((a.win || 0) * (a.n || 0) / 100)); });
+  if (gl > 0) pf = gw / gl;
+  return {n: n, winRate: n ? Math.round(win / n * 100) : null, avg: n ? sum / n : null, pf: pf, cum: cum};
+}
+function kellyRows(P) {
+  // 每核心策略凱利：f* = p - (1-p)/b，b=平均賺/平均賠（逐筆 pct 實測）；先觀察不改倉位
+  var KIND2BUCKET = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"};
+  var pcts = {};
+  Object.keys(P.tradesByDay || {}).forEach(function (d) {
+    (P.tradesByDay[d] || []).forEach(function (t) {
+      var k = KIND2BUCKET[t.kind] || (t.kind.indexOf("隔日沖") === 0 ? "overnight" : "flow");
+      (pcts[k] = pcts[k] || []).push(t.pct);
+    });
+  });
+  return (P.buckets || []).filter(function (b) { return b.key !== "flow"; }).map(function (b) {
+    var xs = pcts[b.key] || [], w = xs.filter(function (x) { return x > 0; }), l = xs.filter(function (x) { return x <= 0; });
+    var p = xs.length ? w.length / xs.length : null;
+    var aw = w.length ? w.reduce(function (a, x) { return a + x; }, 0) / w.length : null;
+    var al = l.length ? Math.abs(l.reduce(function (a, x) { return a + x; }, 0) / l.length) : null;
+    var f = (p != null && aw && al) ? p - (1 - p) / (aw / al) : null;
+    return {label: b.label, capPct: b.capPct, n: xs.length, winRate: p == null ? null : Math.round(p * 100),
+            payoff: (aw && al) ? aw / al : null, f: f};
+  });
+}
+function kellyBox(P) {
+  var rows = kellyRows(P);
+  if (!rows.length) return null;
+  var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "策略"), h("th", {}, "凱利 f*"),
+    h("th", {}, "半／四分之一"), h("th", {}, "現行分倉上限")));
+  rows.forEach(function (r) {
+    var fTxt = r.f == null ? "—" : (r.f * 100).toFixed(1) + "%" + (r.f <= 0 ? "（不應下注）" : "");
+    t.appendChild(h("tr", {},
+      h("td", {}, r.label, h("div", {class: "tag"}, r.n + " 筆・勝率 " + (r.winRate == null ? "—" : r.winRate + "%") +
+        "・盈虧比 " + (r.payoff == null ? "—" : f2(r.payoff)) + (r.n < 20 ? "・⚠️ 證據不足" : ""))),
+      h("td", {class: r.f != null && r.f <= 0 ? "down" : ""}, fTxt),
+      h("td", {}, r.f == null ? "—" : (r.f * 50).toFixed(1) + "%／" + (r.f * 25).toFixed(1) + "%"),
+      h("td", {}, "≤" + r.capPct + "%")));
+  });
+  return h("div", {}, h("h4", {}, "🧮 凱利倉位（先觀察，不改倉位）"), h("div", {class: "wrap"}, t),
+    h("p", {class: "note"}, "f*＝勝率 −（1−勝率）÷盈虧比，逐筆實測 pct 計算；凱利是理論上限，實務用半／四分之一。n<20 證據不足、f*≤0 不應下注。與現行分倉上限並列對照，未達自動門檻前不調整。"));
+}
+function compareChart(P) {
+  // 績效比較圖：核心紙上權益% vs SMC 影子累積%（左）＋ n/PF/四分之一凱利 vs 分倉（下表條）
+  var core = (P.curve || []).map(function (c) { return [c.date, (c.equity / P.capital - 1) * 100]; });
+  var smc = smcStats();
+  var series = [{label: "核心紙上權益", col: "#c81e23", pts: core}];
+  if (smc.cum.length) series.push({label: "SMC影子累積", col: "#7048e8", pts: smc.cum});
+  var W = 640, H = 190, pad = 34;
+  var all = [0]; series.forEach(function (s) { s.pts.forEach(function (p) { all.push(p[1]); }); });
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+  var dates = []; series.forEach(function (s) { s.pts.forEach(function (p) { if (dates.indexOf(p[0]) < 0) dates.push(p[0]); }); });
+  dates.sort();
+  var X = function (d) { return pad + (dates.length < 2 ? 0 : dates.indexOf(d) / (dates.length - 1)) * (W - pad * 2); };
+  var Y = function (v) { return 12 + (hi - v) / (hi - lo) * (H - 44); };
+  var svg = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:auto" role="img" aria-label="績效比較圖">' +
+    '<line x1="' + pad + '" y1="' + Y(0) + '" x2="' + (W - pad) + '" y2="' + Y(0) + '" stroke="var(--line)" stroke-dasharray="4 3"/>' +
+    series.map(function (s) {
+      return s.pts.length > 1 ? '<polyline points="' + s.pts.map(function (p) { return X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1); }).join(" ") +
+        '" fill="none" stroke="' + s.col + '" stroke-width="2.5"/>' : "";
+    }).join("") +
+    '<text x="2" y="' + (Y(hi) + 5) + '" font-size="14" fill="var(--mute)">' + hi.toFixed(1) + '%</text>' +
+    '<text x="2" y="' + (Y(lo) + 5) + '" font-size="14" fill="var(--mute)">' + lo.toFixed(1) + '%</text>' +
+    (dates.length ? '<text x="' + pad + '" y="' + (H - 4) + '" font-size="14" fill="var(--mute)">' + md(dates[0]) + '</text>' +
+      '<text x="' + (W - pad) + '" y="' + (H - 4) + '" font-size="14" fill="var(--mute)" text-anchor="end">' + md(dates[dates.length - 1]) + "</text>" : "") +
+    "</svg>";
+  var legend = series.map(function (s) {
+    var last = s.pts.length ? s.pts[s.pts.length - 1][1] : null;
+    return '<span style="color:' + s.col + '">━</span> ' + s.label + (last == null ? "（累積中）" : " " + (last > 0 ? "+" : "") + last.toFixed(2) + "%");
+  }).join("　");
+  var chart = h("div", {});
+  chart.innerHTML = "<h4>📈 績效比較圖（核心 vs SMC 影子）</h4>" + svg +
+    '<p class="note">' + legend + "。SMC 2026-12-25 起前向記錄、不推播不佔分倉，n=" + smc.n +
+    "・勝率 " + (smc.winRate == null ? "—" : smc.winRate + "%") + "・PF " + (smc.pf == null ? "—" : f2(smc.pf)) +
+    (smc.n < 20 ? "・⚠️ 證據不足" : "") + "，2027-01-08 兩週彙報只建議去留。</p>";
+  // n/PF 與四分之一凱利 vs 分倉上限條
+  var bars = h("div", {});
+  kellyRows(P).forEach(function (r) {
+    var q = r.f == null ? null : Math.max(0, r.f * 25);
+    bars.appendChild(h("div", {class: "cmpbar"},
+      h("span", {class: "cmpname"}, r.label),
+      h("span", {class: "cmptrack"},
+        h("i", {class: "cmpcap", style: "width:" + Math.min(100, r.capPct * 2) + "%"}),
+        q == null ? null : h("i", {class: "cmpkelly", style: "width:" + Math.min(100, q * 2) + "%"})),
+      h("span", {class: "cmpval"}, "上限" + r.capPct + "%・¼凱利" + (q == null ? "—" : q.toFixed(1) + "%") +
+        "・n=" + r.n + (r.n < 20 ? "⚠️" : ""))));
+  });
+  return h("div", {}, chart, bars,
+    h("p", {class: "note"}, "條：灰＝現行分倉上限、紫＝四分之一凱利建議（先觀察）。凱利高於上限不代表可放大，自動門檻 n≥20 且 PF>1.5 未達前不動。"));
+}
 function corePerfTable() {
   // 各策略一表（2026-12-24 B 核心）：自動交易門檻 n>=20 且 PF>1.5，資料來自紙上模擬 byKind
   var P = MARKET.paper;
@@ -3641,19 +3866,27 @@ function corePerfTable() {
   P.byKind.forEach(function (r) {
     t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
         onclick: function () { stratModal(r); }},
-      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%")),
+      h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%" +
+        (r.kind.indexOf("隔日沖") === 0 ? "・⚠️ PF 含漲停必成交假設" : ""))),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
-      h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "n不足" : "PF不足"))));
+      h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "⚠️ 證據不足" : "PF不足"))));
   });
+  // 多空證據並列（2026-12-24 平衡調整4）：做多 rr 警示 vs 做空逆風影子，不只報喜
   var sh = P.shadow || {};
-  var shLine = sh.longLowRr ? "影子對照：做多 rr<1.2 " + sh.longLowRr.n + "筆平均 " + fp(sh.longLowRr.avgPct) +
-    " vs rr≥1.2 " + sh.longHighRr.n + "筆 " + fp(sh.longHighRr.avgPct) +
-    "；做空逆風(指數≥+1%) " + sh.shortHeadwind.n + "筆" +
-    (sh.shortHeadwind.n ? "平均 " + fp(sh.shortHeadwind.avgPct) : "（尚無樣本）") +
-    " vs 一般 " + sh.shortNormal.n + "筆 " + fp(sh.shortNormal.avgPct) + "。未寫死選股，累積20筆再議。" : "";
-  return h("div", {}, h("div", {class: "wrap"}, t),
-    shLine ? h("p", {class: "note"}, "👻 " + shLine) : null,
+  var evGrid = sh.longLowRr ? h("div", {class: "evgrid"},
+    h("div", {class: "evcard warnside"}, h("b", {}, "⚠️ 做多 rr<1.2 警示"),
+      h("div", {class: "evmeta"}, "rr<1.2：" + sh.longLowRr.n + " 筆・平均 " + fp(sh.longLowRr.avgPct) +
+        "・勝率 " + sh.longLowRr.winRate + "%" + (sh.longLowRr.n < 20 ? "・證據不足" : "") +
+        "；rr≥1.2：" + sh.longHighRr.n + " 筆・平均 " + fp(sh.longHighRr.avgPct) +
+        "。風報不夠不對不進，警示不擋單、累積 20 筆再議。")),
+    h("div", {class: "evcard shadowside"}, h("b", {}, "👻 做空逆風影子"),
+      h("div", {class: "evmeta"}, "指數 ≥+1% 逆風：" + sh.shortHeadwind.n + " 筆" +
+        (sh.shortHeadwind.n ? "・平均 " + fp(sh.shortHeadwind.avgPct) + "・勝率 " + sh.shortHeadwind.winRate + "%" : "（尚無樣本）") +
+        (sh.shortHeadwind.n < 20 ? "・證據不足" : "") +
+        "；一般：" + sh.shortNormal.n + " 筆・平均 " + fp(sh.shortNormal.avgPct) +
+        "。逆風只影子記錄不進場，累積 20 筆再議。"))) : null;
+  return h("div", {}, h("div", {class: "wrap"}, t), evGrid, kellyBox(P), compareChart(P),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));
 }
