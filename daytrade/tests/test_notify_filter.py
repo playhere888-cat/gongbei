@@ -43,6 +43,17 @@ class TNotifyFilter(unittest.TestCase):
         self.assertEqual(nf.classify_text("🛑 x 觸及停損"), "candidate_stop")
         self.assertEqual(nf.classify_text("🔒 x 保本出場"), "candidate_breakeven")
         self.assertEqual(nf.classify_text("💰 x 大額成交 1 億"), "big")
+        self.assertEqual(nf.classify_text("👀 x 接近做多進場價"), "candidate_near")
+        self.assertEqual(nf.classify_text("🏁 x 移動停利出場"), "candidate_trailing")
+        self.assertEqual(nf.classify_text("📈 初步反彈"), "rebound")
+
+    def test_near_pct_bounds(self):
+        self.assertEqual(nf._merge({"nearPct": 1.0})["nearPct"], 1.0)
+        self.assertEqual(nf._merge({"nearPct": 0})["nearPct"], 0.5)
+        self.assertEqual(nf._merge({"nearPct": 99})["nearPct"], 0.5)
+        f = nf._merge({"events": {"candidate_near": False, "rebound": False}})
+        self.assertFalse(nf.allow(f, "candidate_near"))
+        self.assertFalse(nf.allow(f, "rebound"))
 
 
 if __name__ == "__main__":

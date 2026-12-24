@@ -14,7 +14,13 @@
   "overnight": true,
   "big": false,
   "wall": false,
-  "sig": false
+  "sig": false,
+  "candidate_near": true,
+  "candidate_trailing": true,
+  "rebound": true,
+  "report": true,
+  "system": true,
+  "exit": true
  },
  "fibZones": [
   "low",
@@ -27,5 +33,6 @@
   "bull",
   "neutral",
   "bear"
- ]
+ ],
+ "nearPct": 0.5
 }

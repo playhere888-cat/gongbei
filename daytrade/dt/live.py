@@ -597,7 +597,8 @@ class Monitor:
             lo_side = side == "long"
             hit_entry = z >= t["entry"] if lo_side else z <= t["entry"]
             word = "做多" if lo_side else "做空"
-            near = t["entry"] * (1 - self.lc["near_pct"] / 100) if lo_side else t["entry"] * (1 + self.lc["near_pct"] / 100)
+            _np = nf.load_filter().get("nearPct") or self.lc["near_pct"]  # 推播選項可調接近距離
+            near = t["entry"] * (1 - _np / 100) if lo_side else t["entry"] * (1 + _np / 100)
             in_near = (near <= z < t["entry"]) if lo_side else (t["entry"] < z <= near)
             late = self._mins(now_ts) >= self.lc["last_entry_min"]   # 13:00 後不提醒新進場（來不及當沖出場）
             if in_near and not late and not any((k, code) in self.sent for k in ("near", "entry", "wait")):

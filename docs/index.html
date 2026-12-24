@@ -241,6 +241,12 @@ h1,h2,h3{font-weight:700;letter-spacing:.01em}h4{font-weight:600}
 .num,.lvnum,.tile .tv{font-weight:700}
 .subnav button,.chip.btn,.btn{font-weight:600}
 .bnav button{font-weight:500}.bnav button.on{font-weight:700}
+/* 2026-12-24 版面縮放三檔：小/標準/大，全站比例，存 localStorage */
+html[data-zoom="small"]{--zscale:.9}html[data-zoom="large"]{--zscale:1.12}
+#app,footer.disclaimer{zoom:var(--zscale,1)}
+.zoomctl{display:inline-flex;gap:4px;margin-left:auto}.zoomctl button{min-height:36px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--mute);font-size:13.5px;font-weight:600}
+.zoomctl button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>

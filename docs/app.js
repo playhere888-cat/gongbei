@@ -2228,18 +2228,39 @@ function checkAlerts(qs) {
   if (changed) { try { localStorage.setItem("dt_alert_fired", JSON.stringify(fired)); } catch (e) {} }
 }
 
-var NF_EVENTS = [["candidate_entry","候選進場"],["candidate_stop","候選停損"],["candidate_target","候選目標"],["candidate_breakeven","保本/移動停利"],["short_candidate","做空候選"],["gap","竭盡缺口"],["pick_long","盤中選股多"],["pick_short","盤中選股空"],["flow","大單打入"],["streak","連買連賣"],["price_alert","到價提醒"],["overnight","隔日沖"],["big","大額成交"],["wall","掛單牆"],["sig","策略訊號"],["report","盤前盤後報告"],["system","監控啟動/異常"],["exit","出場提醒"]];
-var NF_DEF = {events:{big:false,wall:false,pick_short:false,sig:false},fibZones:["low","mid","high"],volRatioMin:0,rrMin:0,biasZones:["bull","neutral","bear"]};
+var NF_EVENTS = [["candidate_near","接近進場預警"],["candidate_entry","候選進場"],["candidate_stop","候選停損"],["candidate_target","候選目標"],["candidate_breakeven","保本"],["candidate_trailing","移動停利"],["rebound","反彈訊號"],["short_candidate","做空候選"],["gap","竭盡缺口"],["pick_long","盤中選股多"],["pick_short","盤中選股空"],["flow","大單打入"],["streak","連買連賣"],["price_alert","到價提醒"],["overnight","隔日沖"],["big","大額成交"],["wall","掛單牆"],["sig","策略訊號"],["report","盤前盤後報告"],["system","監控啟動/異常"],["exit","出場提醒"]];
+var NF_DEF = {events:{big:false,wall:false,pick_short:false,sig:false},fibZones:["low","mid","high"],volRatioMin:0,rrMin:0,biasZones:["bull","neutral","bear"],nearPct:0.5};
+
+function applyZoom() {
+  var z = "standard";
+  try { z = localStorage.getItem("dt_zoom") || "standard"; } catch (e) {}
+  if (["small", "standard", "large"].indexOf(z) < 0) z = "standard";
+  document.documentElement.setAttribute("data-zoom", z);
+  return z;
+}
+function zoomCtl() {
+  var cur = applyZoom();
+  var wrap = h("span", {class: "zoomctl"});
+  [["small", "小"], ["standard", "標準"], ["large", "大"]].forEach(function (o) {
+    wrap.appendChild(h("button", {class: cur === o[0] ? "on" : "", onclick: function () {
+      try { localStorage.setItem("dt_zoom", o[0]); } catch (e) {}
+      applyZoom(); render();
+    }}, o[1]));
+  });
+  return wrap;
+}
+applyZoom();
 function drawNotifyFilter(box) {
   var cur = null;
   try { cur = JSON.parse(localStorage.getItem("dt_notify_filter") || "null"); } catch (e) {}
   if (!cur) { cur = JSON.parse(JSON.stringify(NF_DEF)); NF_EVENTS.forEach(function (e) { if (cur.events[e[0]] === undefined) cur.events[e[0]] = true; }); }
   var wrap = h("div", {class: "card"});
-  wrap.appendChild(h("div", {class: "sh"}, h("h3", {}, "通知篩選條件")));
+  wrap.appendChild(h("div", {class: "sh"}, h("h3", {}, "通知篩選條件"), zoomCtl()));
+  wrap.appendChild(h("p", {class: "note"}, "版面縮放：小／標準／大（右上），全站生效並記住。"));
   wrap.appendChild(h("p", {class: "note"}, "不符合條件不推 DC（記錄照常）。改完按「同步通知篩選」貼給大拇哥寫入，盤中監控隔日生效。"));
   wrap.appendChild(h("button", {class: "chip btn", onclick: function () {
     // 核心模式預設（2026-12-24）：只推有證據策略，sig/連買/選股空/big/wall 停推，rr 下限 1.2
-    var core = {candidate_entry:1,candidate_stop:1,candidate_target:1,candidate_breakeven:1,short_candidate:1,gap:1,pick_long:1,flow:1,price_alert:1,overnight:1,report:1,exit:1};
+    var core = {candidate_near:1,candidate_entry:1,candidate_stop:1,candidate_target:1,candidate_breakeven:1,candidate_trailing:1,rebound:1,short_candidate:1,gap:1,pick_long:1,flow:1,price_alert:1,overnight:1,report:1,exit:1};
     NF_EVENTS.forEach(function (e) { cur.events[e[0]] = !!core[e[0]]; });
     cur.rrMin = 1.2; lsSet("dt_notify_filter", cur); render();
     alertBanner("已套用核心模式預設，按「同步通知篩選」貼給大拇哥生效");
@@ -2259,7 +2280,7 @@ function drawNotifyFilter(box) {
   }
   multi("斐波位置（候選）", "fibZones", [["low","低檔"],["mid","中段"],["high","高檔"]]);
   multi("大盤偏向（候選推播）", "biasZones", [["bull","偏多"],["neutral","中性"],["bear","偏空"]]);
-  [["volRatioMin","量比下限（0=不限）"],["rrMin","風報比下限（0=不限）"]].forEach(function (f) {
+  [["volRatioMin","量比下限（0=不限）"],["rrMin","風報比下限（0=不限）"],["nearPct","接近進場預警距離 %（預設 0.5）"]].forEach(function (f) {
     var inp = h("input", {type: "number", step: "0.1", min: "0", value: cur[f[0]] || 0, style: "width:80px"});
     inp.onchange = function () { cur[f[0]] = parseFloat(inp.value) || 0; lsSet("dt_notify_filter", cur); };
     wrap.appendChild(h("label", {style: "display:block;margin:6px 0"}, f[1] + " ", inp));
