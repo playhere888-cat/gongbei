@@ -375,7 +375,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         bucket_rows.append({"key": key, "label": label, "capPct": pct, **_agg(ts)})
     notes.append({"date": "2026-12-24", "text": "分倉驗證＋風控閘門（使用者拍板）：隔日沖曝險上限 50%%、"
                   "做多 15%%/做空 10%%/缺口 10%%/盤中訊號 15%%，總封頂 100%%；單筆風險 0.75%%、單日 -1.5%% 停手、"
-                  "連虧 2 筆停（擋下 %d 筆）；做空逆風（指數 ≥+1%%）與做多 rr<1.2 先影子對照不寫死選股。"
+                  "連虧 2 筆停（擋下 %d 筆）；做空逆風（指數 ≥+1%%）先影子對照；做多 rr<1.2 已擋進場（2026-12-24）。"
                   "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (gated_skipped, format(equity, ","),
                   (equity - CAPITAL) / CAPITAL * 100, len(trades))})
     def _led(rows):

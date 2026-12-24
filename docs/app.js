@@ -3265,7 +3265,7 @@ function perfBox() {
   box.appendChild(pfGroupTable("依斐波位置（標記觀察）", P.byFib, "進場價在60日高低區間位置：低<0.382／中0.382~0.618／高>0.618。只觀察不計分。"));
   box.appendChild(pfGroupTable("依MA20乖離（標記觀察）", P.byMaDev));
   box.appendChild(pfGroupTable("依量比（標記觀察）", P.byVol));
-  box.appendChild(pfGroupTable("依風報比（標記觀察）", P.byRr, "rr<1.2 先警示不擋進場，累積證據再決定是否設下限。"));
+  box.appendChild(pfGroupTable("依風報比（標記觀察）", P.byRr, "做多 rr<1.2 已擋進場（2026-12-24 套用），分組為歷史對照。"));
   box.appendChild(pfGroupTable("依排名", P.byRank));
   box.appendChild(pfGroupTable("依標籤（一檔可能有多個標籤）", P.byTag));
   box.appendChild(pfGroupTable("上市／上櫃", P.byMarket));
