@@ -113,6 +113,12 @@ RR_SHADOW = 1.2          # 做多 rr<1.2 影子對照門檻
 # 一筆跳空穿停損 -7.74% 吃掉大半獲利；高檔/高乖離紙上股數減半，不改選股與進出場。
 TAIL_MA_DEV = 15.0
 
+def bucket_of(kind):
+    """交易類別（顯示名稱）→ 策略 key。"""
+    return {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"}.get(
+        kind, "overnight" if kind.startswith("隔日沖") else "flow")
+
+
 def tail_half_reason(pk):
     """做多尾巴減半原因（無則 None）：斐波高檔或 MA20 乖離>15%。"""
     pk = pk or {}
@@ -124,13 +130,14 @@ def tail_half_reason(pk):
     return "＋".join(why) or None
 
 
-def _ev_notional(e, day_start):
+def _ev_notional(e, day_start, solo=False):
     """盤中訊號／隔日沖每筆名目（做空減半），不超過 10 萬／5 萬，也要放得進自己的分倉額度：
     - 盤中訊號：額度的 2/3（空 1/3）。2026-12-25 修：12/24 額度由 15% 降到 5%（約 5 萬）後每筆仍是 10 萬，做多一筆都進不來；
       比例沿用原本 15 萬額度配 10 萬／5 萬。
-    - 隔日沖：權益的 10%（空 5%），權益低於 100 萬時才不會少進一筆。"""
+    - 隔日沖：權益的 10%（空 5%），權益低於 100 萬時才不會少進一筆。
+    - 獨立帳戶（solo）：沒有 5% 分倉，盤中訊號也用權益的 10%（空 5%），即縮額度前的每筆金額。"""
     short = e.get("side") == "short"
-    share = 0.1 if e["type"] == "on" else BUCKETS["flow"][1] / 100 * 2 / 3
+    share = 0.1 if solo or e["type"] == "on" else BUCKETS["flow"][1] / 100 * 2 / 3
     return min(50_000 if short else 100_000, int(day_start * share / (2 if short else 1)))
 
 
@@ -162,11 +169,14 @@ NOTES = [{"date": d, "text": t} for d, t in (
     ("2026-12-25", "修正：盤中訊號額度降到 5% 後每筆仍用 10 萬，做多訊號一筆都進不了帳；改成依額度縮小每筆金額，歷史重算"),
     ("2026-12-25", "隔日沖只算買得到的（使用者拍板）：收漲停／跌停的股票，盤中 12:00 後有買得到（放空是賣得到）的紀錄才進帳，其餘另列對照；12/22 前沒留紀錄，一律不進帳，歷史重算"),
     ("2026-12-25", "做空候選每天最多 5 檔改 2 檔（使用者拍板），12/28 選股起生效；以前的紀錄不重算"),
+    ("2026-12-25", "各策略分開計算（使用者要求）：每個策略各自一個 100 萬帳戶從頭重算，不再互相搶額度或觸發停手；原本的共用帳戶保留當對照，數字不變"),
 )]
 
 
-def build(reviews_dir="data/reviews", flow_dir="data/flow",
-          overnight_dir="data/overnight", taiex_path="data/taiex_hist.json"):
+def _simulate(reviews, flow_by_date, picks_by_date, idx_changes, only=None):
+    """逐日紙上交易。only=None：五個策略共用一個帳戶（分倉額度）；
+    only=策略 key：這個策略自己一個帳戶，額度就是整個帳戶，同檔去重與停手規則也只看自己的交易（2026-12-25）。"""
+    cap_pct = {k: (EXPOSURE_CAP_PCT if only else pct) for k, (_, pct) in BUCKETS.items()}
     equity = CAPITAL
     curve, trades = [], []
     skipped = 0            # 曝險上限截斷筆數
@@ -174,6 +184,168 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     shadow = []            # 逆風/rr/品質/投信 影子對照（候選逐筆）
     time_gated = 0         # 盤中訊號 11:00 後時段閘門擋下筆數（只記錄不佔曝險）
     late_flow = []         # 時段閘門擋下的盤中訊號影子結算
+    ledger = {"actual": [], "truncated": [], "gated": []}  # 影子帳本三組（2026-12-24）
+    floor_saved = 0        # 封頂救回金額（原始 ret 低於 FLOOR_PCT 的部分）
+    old_net_total = 0      # 舊口徑雙軌：同批交易舊假設淨損益合計
+    for date in sorted(set(reviews) | set(flow_by_date)):
+        cap = equity * EXPOSURE_CAP_PCT / 100   # 當日開始權益 100%
+        day_start = equity
+        used, day_net = 0, 0
+        bucket_used = {k: 0 for k in BUCKETS}
+        lose_streak = 0
+        gated = False
+        seen = set()   # 同檔同日只進一筆（優先序高者保留，2026-12-23）
+        d = reviews.get(date) or {}
+        evs = flow_by_date.get(date, [])
+        if only:   # 獨立帳戶：這天只看得到自己這個策略的交易
+            d = {only: d.get(only)} if only in ("longs", "shorts", "gapShorts") else {}
+            evs = [e for e in evs if only == ("overnight" if e["type"] == "on" else "flow")]
+        # 分倉後佇列依實際時序：盤中（缺口/訊號/候選）先、隔日沖收盤進場最後；
+        # 各倉額度保留，不再互相擠掉（2026-12-24 取代隔日沖優先序）
+        def _rr(t):
+            return (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
+                    if t.get("target") and t.get("stop") and t.get("entry") != t["stop"] else 0)
+        # 額度依機會品質分配（2026-12-24 使用者拍板）：候選依風報比、盤中訊號依量比排序，
+        # 不再先到先得；分倉額度保留盤中候選、總曝險維持 100% 不加槓桿
+        queue = [("cand", "gapShorts", t) for t in sorted(d.get("gapShorts") or [], key=lambda t: -_rr(t))]
+        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] != "on"],
+                                             key=lambda e: -(e.get("ratio") or 0))]
+        for kind in ("longs", "shorts"):
+            queue += [("cand", kind, t) for t in sorted(d.get(kind) or [], key=lambda t: -_rr(t))]
+        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))]
+        for item in queue:
+            if item[0] == "cand":
+                _, kind, t = item
+                if t.get("result") in ("skip", None) or t.get("net") is None:
+                    continue
+                rr0 = (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
+                       if t.get("target") and t.get("stop") and t["entry"] != t["stop"] else None)
+                _pk = picks_by_date.get(date, {}).get(t["symbol"], {}) if kind == "longs" else {}
+                shadow.append({"date": date, "kind": kind, "code": t["symbol"],
+                               "net": t.get("netPct") or 0, "rr": rr0, "idxChg": idx_changes.get(date),
+                               "qualityTier": _pk.get("qualityTier") or (quality_tier(quality_score(
+                                   _pk.get("volumeRatio"), _pk.get("fibZone"), _pk.get("ma20Dev")))
+                                   if _pk else None),
+                               "tags": _pk.get("tags") or []})
+                dist = abs(t["entry"] - t["stop"]) if t.get("stop") else t["entry"] * 0.03
+                shares = int(day_start * RISK_PCT / 100 / dist) if dist else 0
+                shares = min(shares, int(day_start * 0.25 / t["entry"]),
+                             int(day_start * cap_pct[kind] / 100 / t["entry"]))
+                tail = tail_half_reason(_pk) if kind == "longs" else None
+                if tail:
+                    shares //= 2
+                notional = shares * t["entry"]
+                hypo = {"date": date, "code": t["symbol"], "kind": kind,
+                        "net": _cand_net(t, shares, short=kind != "longs"),
+                        "pct": round(_cand_net(t, shares, short=kind != "longs") / notional * 100, 2) if notional else 0}
+                if t["symbol"] in seen:
+                    skipped += 1; ledger["truncated"].append(hypo); continue
+                if gated:
+                    gated_skipped += 1; ledger["gated"].append(hypo); continue
+                bcap = day_start * cap_pct[kind] / 100
+                if used + notional > cap or bucket_used[kind] + notional > bcap:
+                    skipped += 1; ledger["truncated"].append(hypo); continue
+                used += notional
+                bucket_used[kind] += notional
+                seen.add(t["symbol"])
+                net = _cand_net(t, shares, short=kind != "longs")
+                old_net_total += _cand_net(t, shares, short=kind != "longs", stop_slip=False)
+                day_net += net
+                lose_streak = lose_streak + 1 if net < 0 else 0
+                if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
+                    gated = True
+                ledger["actual"].append(hypo)
+                trades.append({"date": date, "code": t["symbol"], "name": t.get("name", ""),
+                               "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
+                               "result": t["result"], "net": net,
+                               "pct": round(net / notional * 100, 2) if notional else t.get("netPct"),
+                               "shares": shares, "entry": t.get("entry"), "exit": t.get("exit"),
+                               "whyIn": "候選觸發進場價" + (f"（⚠️ 尾巴減半倉：{tail}）" if tail else ""),
+                               "tailHalf": tail,
+                               "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場",
+                                          "breakeven": "保本出場（達目標70%後回進場價）",
+                                          "trail": "移動停損（達標後回落目標距離50%）"}.get(t["result"], t["result"])})
+            else:
+                e = item[1]
+                orig_notional = _ev_notional(e, day_start, solo=bool(only))
+                notional = round(orig_notional * e.get("_fill", 1.0))
+                bucket = "overnight" if e["type"] == "on" else "flow"
+                hypo = {"date": date, "code": e.get("code", ""), "kind": bucket,
+                        "net": round(notional * max(e["_ret"], FLOOR_PCT) / 100),
+                        "pct": round(max(e["_ret"], FLOOR_PCT), 2)}
+                if e["type"] != "on" and (e.get("t") or "")[:5] >= FLOW_CUTOFF:
+                    time_gated += 1; late_flow.append({"net": hypo["pct"]}); continue
+                if e.get("code") and e["code"] in seen:
+                    skipped += 1; ledger["truncated"].append(hypo); continue
+                if gated and (e["type"] != "on" or day_net <= day_start * DAILY_STOP_PCT / 100):
+                    gated_skipped += 1; ledger["gated"].append(hypo); continue
+                bcap = day_start * cap_pct[bucket] / 100
+                if used + orig_notional > cap or bucket_used[bucket] + orig_notional > bcap:
+                    skipped += 1; ledger["truncated"].append(hypo); continue
+                used += orig_notional
+                bucket_used[bucket] += orig_notional
+                if e.get("code"):
+                    seen.add(e["code"])
+                ret = e["_ret"]
+                if ret < FLOOR_PCT:
+                    floor_saved += round(notional * (FLOOR_PCT - ret) / 100)
+                net = round(notional * max(ret, FLOOR_PCT) / 100)  # 封頂含滑價
+                old_net_total += round(orig_notional * max(ret, -3.0) / 100)
+                day_net += net
+                if e["type"] != "on":  # 隔日沖收盤同時進場，結果隔日才知，不擋同批
+                    lose_streak = lose_streak + 1 if net < 0 else 0
+                    if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
+                        gated = True
+                ledger["actual"].append(hypo)
+                trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
+                               "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
+                               "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, FLOOR_PCT), 2),
+                               "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("封頂 -3.2%（含滑價）" if ret < FLOOR_PCT else "收盤出場"),
+                               "shares": int(notional / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
+        equity += day_net
+        curve.append({"date": date, "equity": equity, "net": day_net, "exposure": round(used), "cap": round(cap)})
+    trades.sort(key=lambda t: t["date"])
+    # maxDD 逐筆：每筆結算後權益路徑（2026-12-24，不再只看每日點）
+    peak, max_dd, run_eq = CAPITAL, 0.0, CAPITAL
+    for t in trades:
+        run_eq += t["net"]
+        peak = max(peak, run_eq)
+        max_dd = min(max_dd, (run_eq - peak) / peak * 100)
+    return {"equity": equity, "curve": curve, "trades": trades, "ledger": ledger, "shadow": shadow, "late_flow": late_flow,
+            "skipped": skipped, "gated": gated_skipped, "time_gated": time_gated, "floor_saved": floor_saved,
+            "old_net": old_net_total, "max_dd": round(max_dd, 2)}
+
+
+MIN_TRADES = 20   # 筆數不到這個數字，勝率、報酬還不能拿來比較（同自動交易門檻）
+
+
+def solo_accounts(reviews, flow_by_date, picks_by_date, idx_changes, shared_trades):
+    """每個策略各自一個 NT$100 萬帳戶，從頭重算（2026-12-25 使用者要求）。
+    成本、滑價、買得到才算、11:00 閘門、單筆風險、單日與連虧停手都跟共用帳戶同一套，只是不再跟別的策略搶額度。"""
+    out = []
+    for key, (label, _) in BUCKETS.items():
+        sim = _simulate(reviews, flow_by_date, picks_by_date, idx_changes, only=key)
+        ts = sim["trades"]
+        kinds = {}
+        for t in ts:
+            kinds.setdefault(t["kind"], []).append(t)
+        out.append({"key": key, "label": label, **_agg(ts), "equity": sim["equity"],
+                    "retPct": round((sim["equity"] / CAPITAL - 1) * 100, 2), "maxDD": sim["max_dd"],
+                    "avgPct": round(sum(t["pct"] or 0 for t in ts) / len(ts), 2) if ts else None,
+                    "days": len({t["date"] for t in ts}), "first": ts[0]["date"] if ts else None,
+                    "enough": len(ts) >= MIN_TRADES,
+                    "sharedN": sum(1 for t in shared_trades if bucket_of(t["kind"]) == key),
+                    "skipped": sim["skipped"], "gated": sim["gated"],
+                    "curve": [{"date": c["date"], "equity": c["equity"]} for c in sim["curve"]],
+                    "byKind": [{"kind": k, **_agg(v)} for k, v in kinds.items()],
+                    "list": [{k: t.get(k) for k in ("date", "code", "name", "kind", "net", "pct", "entry", "exit", "whyIn", "whyOut")} for t in ts]})
+    # 名次看報酬；筆數不夠的排在後面，免得一兩筆就排第一
+    out.sort(key=lambda r: (not r["enough"], -r["retPct"]))
+    return out
+
+
+def build(reviews_dir="data/reviews", flow_dir="data/flow",
+          overnight_dir="data/overnight", taiex_path="data/taiex_hist.json"):
     picks_by_date = {}     # picks 封存（量比/斐波/乖離/標籤）供品質與投信影子回連
     _picks_dir = os.path.join(os.path.dirname(os.path.normpath(reviews_dir)), "picks")
     for f in sorted(glob.glob(os.path.join(_picks_dir, "*.json"))):
@@ -182,12 +354,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         except Exception:
             continue
         picks_by_date[os.path.basename(f)[:-5]] = {pk.get("symbol"): pk for pk in d.get("picks") or []}
-    ledger = {"actual": [], "truncated": [], "gated": []}  # 影子帳本三組（2026-12-24）
     funnel = {"total": 0, "triggered": 0, "miss": 0, "gap": 0, "openskip": 0, "nodata": 0, "other": 0}
     second_entry = []      # 第二進場影子：被開盤濾網/跳空擋掉者若照做的 whatIf 結算
     idx_changes = taiex_changes(taiex_path)
-    floor_saved = 0        # 封頂救回金額（原始 ret 低於 FLOOR_PCT 的部分）
-    old_net_total = 0      # 舊口徑雙軌：同批交易舊假設淨損益合計
     # 盤中訊號（大單打入/盤中選股/大單連買連賣）：名目見 _ev_notional，ret 已扣 0.35% 成本、再扣滑價
     flow_by_date = {}
     for f in sorted(glob.glob(os.path.join(flow_dir, "*.json"))):
@@ -258,128 +427,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             if res in ("gap", "openskip") and wi.get("netPct") is not None:
                 second_entry.append({"date": _d, "code": t.get("symbol"), "reason": res,
                                      "pct": wi["netPct"], "net": round(100000 * wi["netPct"] / 100)})
-    for date in sorted(set(reviews) | set(flow_by_date)):
-        cap = equity * EXPOSURE_CAP_PCT / 100   # 當日開始權益 100%
-        day_start = equity
-        used, day_net = 0, 0
-        bucket_used = {k: 0 for k in BUCKETS}
-        lose_streak = 0
-        gated = False
-        seen = set()   # 同檔同日只進一筆（優先序高者保留，2026-12-23）
-        d = reviews.get(date) or {}
-        evs = flow_by_date.get(date, [])
-        # 分倉後佇列依實際時序：盤中（缺口/訊號/候選）先、隔日沖收盤進場最後；
-        # 各倉額度保留，不再互相擠掉（2026-12-24 取代隔日沖優先序）
-        def _rr(t):
-            return (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
-                    if t.get("target") and t.get("stop") and t.get("entry") != t["stop"] else 0)
-        # 額度依機會品質分配（2026-12-24 使用者拍板）：候選依風報比、盤中訊號依量比排序，
-        # 不再先到先得；分倉額度保留盤中候選、總曝險維持 100% 不加槓桿
-        queue = [("cand", "gapShorts", t) for t in sorted(d.get("gapShorts") or [], key=lambda t: -_rr(t))]
-        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] != "on"],
-                                             key=lambda e: -(e.get("ratio") or 0))]
-        for kind in ("longs", "shorts"):
-            queue += [("cand", kind, t) for t in sorted(d.get(kind) or [], key=lambda t: -_rr(t))]
-        queue += [("ev", e) for e in sorted([e for e in evs if e["type"] == "on"], key=lambda e: -e.get("_val", 0))]
-        for item in queue:
-            if item[0] == "cand":
-                _, kind, t = item
-                if t.get("result") in ("skip", None) or t.get("net") is None:
-                    continue
-                rr0 = (abs(t["target"] - t["entry"]) / abs(t["entry"] - t["stop"])
-                       if t.get("target") and t.get("stop") and t["entry"] != t["stop"] else None)
-                _pk = picks_by_date.get(date, {}).get(t["symbol"], {}) if kind == "longs" else {}
-                shadow.append({"date": date, "kind": kind, "code": t["symbol"],
-                               "net": t.get("netPct") or 0, "rr": rr0, "idxChg": idx_changes.get(date),
-                               "qualityTier": _pk.get("qualityTier") or (quality_tier(quality_score(
-                                   _pk.get("volumeRatio"), _pk.get("fibZone"), _pk.get("ma20Dev")))
-                                   if _pk else None),
-                               "tags": _pk.get("tags") or []})
-                dist = abs(t["entry"] - t["stop"]) if t.get("stop") else t["entry"] * 0.03
-                shares = int(day_start * RISK_PCT / 100 / dist) if dist else 0
-                shares = min(shares, int(day_start * 0.25 / t["entry"]),
-                             int(day_start * BUCKETS[kind][1] / 100 / t["entry"]))
-                tail = tail_half_reason(_pk) if kind == "longs" else None
-                if tail:
-                    shares //= 2
-                notional = shares * t["entry"]
-                hypo = {"date": date, "code": t["symbol"], "kind": kind,
-                        "net": _cand_net(t, shares, short=kind != "longs"),
-                        "pct": round(_cand_net(t, shares, short=kind != "longs") / notional * 100, 2) if notional else 0}
-                if t["symbol"] in seen:
-                    skipped += 1; ledger["truncated"].append(hypo); continue
-                if gated:
-                    gated_skipped += 1; ledger["gated"].append(hypo); continue
-                bcap = day_start * BUCKETS[kind][1] / 100
-                if used + notional > cap or bucket_used[kind] + notional > bcap:
-                    skipped += 1; ledger["truncated"].append(hypo); continue
-                used += notional
-                bucket_used[kind] += notional
-                seen.add(t["symbol"])
-                net = _cand_net(t, shares, short=kind != "longs")
-                old_net_total += _cand_net(t, shares, short=kind != "longs", stop_slip=False)
-                day_net += net
-                lose_streak = lose_streak + 1 if net < 0 else 0
-                if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
-                    gated = True
-                ledger["actual"].append(hypo)
-                trades.append({"date": date, "code": t["symbol"], "name": t.get("name", ""),
-                               "kind": {"longs": "做多候選", "shorts": "做空候選"}.get(kind, "竭盡缺口做空"),
-                               "result": t["result"], "net": net,
-                               "pct": round(net / notional * 100, 2) if notional else t.get("netPct"),
-                               "shares": shares, "entry": t.get("entry"), "exit": t.get("exit"),
-                               "whyIn": "候選觸發進場價" + (f"（⚠️ 尾巴減半倉：{tail}）" if tail else ""),
-                               "tailHalf": tail,
-                               "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場",
-                                          "breakeven": "保本出場（達目標70%後回進場價）",
-                                          "trail": "移動停損（達標後回落目標距離50%）"}.get(t["result"], t["result"])})
-            else:
-                e = item[1]
-                orig_notional = _ev_notional(e, day_start)
-                notional = round(orig_notional * e.get("_fill", 1.0))
-                bucket = "overnight" if e["type"] == "on" else "flow"
-                hypo = {"date": date, "code": e.get("code", ""), "kind": bucket,
-                        "net": round(notional * max(e["_ret"], FLOOR_PCT) / 100),
-                        "pct": round(max(e["_ret"], FLOOR_PCT), 2)}
-                if e["type"] != "on" and (e.get("t") or "")[:5] >= FLOW_CUTOFF:
-                    time_gated += 1; late_flow.append({"net": hypo["pct"]}); continue
-                if e.get("code") and e["code"] in seen:
-                    skipped += 1; ledger["truncated"].append(hypo); continue
-                if gated and (e["type"] != "on" or day_net <= day_start * DAILY_STOP_PCT / 100):
-                    gated_skipped += 1; ledger["gated"].append(hypo); continue
-                bcap = day_start * BUCKETS[bucket][1] / 100
-                if used + orig_notional > cap or bucket_used[bucket] + orig_notional > bcap:
-                    skipped += 1; ledger["truncated"].append(hypo); continue
-                used += orig_notional
-                bucket_used[bucket] += orig_notional
-                if e.get("code"):
-                    seen.add(e["code"])
-                ret = e["_ret"]
-                if ret < FLOOR_PCT:
-                    floor_saved += round(notional * (FLOOR_PCT - ret) / 100)
-                net = round(notional * max(ret, FLOOR_PCT) / 100)  # 封頂含滑價
-                old_net_total += round(orig_notional * max(ret, -3.0) / 100)
-                day_net += net
-                if e["type"] != "on":  # 隔日沖收盤同時進場，結果隔日才知，不擋同批
-                    lose_streak = lose_streak + 1 if net < 0 else 0
-                    if day_net <= day_start * DAILY_STOP_PCT / 100 or lose_streak >= LOSE_STREAK_STOP:
-                        gated = True
-                ledger["actual"].append(hypo)
-                trades.append({"date": date, "code": e.get("code", ""), "name": e.get("name", ""),
-                               "kind": e.get("_label") or FLOW_LABEL[e["type"]] + ("多" if e.get("side") == "long" else "空"),
-                               "result": "win" if net > 0 else "loss", "net": net, "pct": round(max(ret, FLOOR_PCT), 2),
-                               "whyIn": e.get("_whyIn", ""), "whyOut": e.get("_whyOut") or ("封頂 -3.2%（含滑價）" if ret < FLOOR_PCT else "收盤出場"),
-                               "shares": int(notional / e["z"]) if e.get("z") else 0, "entry": e.get("z"), "exit": e.get("close")})
-        equity += day_net
-        curve.append({"date": date, "equity": equity, "net": day_net, "exposure": round(used), "cap": round(cap)})
-    trades.sort(key=lambda t: t["date"])
+    sim = _simulate(reviews, flow_by_date, picks_by_date, idx_changes)
+    equity, curve, trades, ledger, shadow, late_flow = (sim[k] for k in ("equity", "curve", "trades", "ledger", "shadow", "late_flow"))
     wins = sum(1 for t in trades if t["net"] > 0)
-    # maxDD 逐筆：每筆結算後權益路徑（2026-12-24，不再只看每日點）
-    peak, max_dd, run_eq = CAPITAL, 0.0, CAPITAL
-    for t in trades:
-        run_eq += t["net"]
-        peak = max(peak, run_eq)
-        max_dd = min(max_dd, (run_eq - peak) / peak * 100)
     # 各策略一表（自動交易門檻：n>=20 且 PF>1.5）
     by_kind = {}
     for t in trades:
@@ -447,11 +497,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     except Exception:  # noqa: BLE001
         shadow_out["research"] = None
     bucket_rows = []
-    kind_bucket = {"做多候選": "longs", "做空候選": "shorts", "竭盡缺口做空": "gapShorts"}
     for key, (label, pct) in BUCKETS.items():
-        ts = [t for t in trades if (kind_bucket.get(t["kind"]) == key if key != "overnight" and key != "flow"
-              else t["kind"].startswith("隔日沖") if key == "overnight"
-              else t["kind"] not in kind_bucket and not t["kind"].startswith("隔日沖"))]
+        ts = [t for t in trades if bucket_of(t["kind"]) == key]
         bucket_rows.append({"key": key, "label": label, "capPct": pct, **_agg(ts)})
     def _led(rows):
         a = _agg(rows)
@@ -460,13 +507,14 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     return {"ledger": {k: _led(v) for k, v in ledger.items()},
             "funnel": {**funnel, "triggerRate": round(funnel["triggered"] / funnel["total"] * 100) if funnel["total"] else None},
             "secondEntry": _led(second_entry),
-            "buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": gated_skipped, "timeGated": time_gated,
+            "buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": sim["gated"], "timeGated": sim["time_gated"],
+            "accounts": solo_accounts(reviews, flow_by_date, picks_by_date, idx_changes, trades), "minTrades": MIN_TRADES,
             "tradesByDay": trades_by_day, "byDay": by_day,
             "byRegime": by_regime(trades, taiex_changes(taiex_path)),
             "notes": NOTES, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
-            "maxDD": round(max_dd, 2), "curve": curve, "recent": trades[-10:][::-1],
-            "exposureCapPct": EXPOSURE_CAP_PCT, "skippedTrades": skipped, "floorSaved": floor_saved,
-            "byKind": kind_rows, "oldEquity": CAPITAL + old_net_total,
-            "oldRetPct": round(old_net_total / CAPITAL * 100, 2)}
+            "maxDD": sim["max_dd"], "curve": curve, "recent": trades[-10:][::-1],
+            "exposureCapPct": EXPOSURE_CAP_PCT, "skippedTrades": sim["skipped"], "floorSaved": sim["floor_saved"],
+            "byKind": kind_rows, "oldEquity": CAPITAL + sim["old_net"],
+            "oldRetPct": round(sim["old_net"] / CAPITAL * 100, 2)}
