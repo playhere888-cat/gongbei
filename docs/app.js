@@ -2387,7 +2387,7 @@ function searchHits(t) {
 function planLines(x) {
   if (!x.plans || !x.plans.length) return null;
   var ic = {"可進": "🟢", "觀察": "🟡", "失效": "🔴"};
-  return x.plans.map(function (p) {
+  var rows = x.plans.map(function (p) {
     return h("div", {class: "tag"}, (ic[p.state] || "") + " " + p.label + " " + p.state +
       "・進 " + f2(p.entryLow) + "–" + f2(p.entryHigh) + "・停損 " + f2(p.stop) +
       "・目標 " + f2(p.target1) + "/" + f2(p.target2) + (p.rr != null ? "・rr " + p.rr : "") +
@@ -2395,6 +2395,10 @@ function planLines(x) {
       "・移停 " + p.trail + "・" + p.timeStop +
       (p.invalid && p.invalid.length ? "（" + p.invalid.join("；") + "）" : ""));
   });
+  if (x.ema) { var e = x.ema, cr = function (c, lab) { return lab + c.state + (c.crossDaysAgo != null && c.crossDaysAgo <= 20 ? "（" + c.crossDaysAgo + "日前交叉）" : ""); };
+    rows.push(h("div", {class: "tag"}, "📈 EMA影子 " + cr(e.ema12_26, "12/26 ") + "・" + cr(e.ema50_200, "50/200 ") +
+      (e.volConfirm ? "・量能確認" : "・量能未確認") + (e.signal ? "・🟢上穿訊號" : ""))); }
+  return rows;
 }
 function swingBox() {
   var S = MARKET.swing;

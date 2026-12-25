@@ -131,6 +131,36 @@ def plans(closes, highs=None, lows=None, rsi=None, mg_warn=False, yoy=None, mom=
     return out
 
 
+# EMA 上穿影子（2026-12-25 使用者「可以，請進行進步」）：12/26 與 50/200 黃金交叉＋量能確認
+# 只記錄對照、不改選股計分；交叉後績效由 swingtrack 追蹤，滿樣本再議是否升級。
+def _ema(closes, n):
+    if not closes:
+        return []
+    k = 2 / (n + 1)
+    out = [closes[0]]
+    for c in closes[1:]:
+        out.append(out[-1] + k * (c - out[-1]))
+    return out
+
+def ema_shadow(closes, volr=None):
+    if len(closes) < 30:
+        return None
+    def cross(fast_n, slow_n):
+        f, sl = _ema(closes, fast_n), _ema(closes, slow_n)
+        state = "多頭" if f[-1] > sl[-1] else "空頭"
+        days = None
+        for i in range(len(closes) - 1, 0, -1):
+            if (f[i] - sl[i]) * (f[i - 1] - sl[i - 1]) <= 0 and f[i] != sl[i]:
+                days = len(closes) - 1 - i
+                break
+        return {"state": state, "crossDaysAgo": days,
+                "fresh": days is not None and days <= 5 and state == "多頭"}
+    a, b = cross(12, 26), cross(50, 200)
+    vol_ok = volr is not None and volr >= 1.2
+    return {"ema12_26": a, "ema50_200": b, "volr": volr, "volConfirm": vol_ok,
+            "signal": bool((a["fresh"] or b["fresh"]) and vol_ok)}
+
+
 def candidates(snaps, ext, sectors=None, excl=None, rules=None):
     """回傳通過條件的個股（含分數），未分產業。"""
     R = {**RULES, **(rules or {})}
@@ -197,7 +227,8 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                      "plans": plans(closes,
                                     [x["quotes"][c].get("high") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
                                     [x["quotes"][c].get("low") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
-                                    rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100, yoy=yoy, mom=mom)})
+                                    rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100, yoy=yoy, mom=mom),
+                     "ema": ema_shadow(closes, volr=round(v5 / v20, 2) if v20 else None)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])
         b = _pct_rank([min(r["g"], GROWTH_CAP[1]) for r in rows], reverse=True)  # 爆量成長不額外加分

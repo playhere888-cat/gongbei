@@ -22,7 +22,10 @@ def record(sw):
     plan_recs = [{"code": i["code"], "horizon": pl["horizon"], "entry": i["close"],
                   "stop": pl.get("stop"), "target1": pl.get("target1")}
                  for i in items for pl in (i.get("plans") or []) if pl.get("state") == "可進"]
-    hist[sw["date"]] = {"ai": codes, "close": {i["code"]: i["close"] for i in items}, "plans": plan_recs}
+    ema_recs = [{"code": i["code"], "entry": i["close"]} for i in items
+                if (i.get("ema") or {}).get("signal")]
+    hist[sw["date"]] = {"ai": codes, "close": {i["code"]: i["close"] for i in items},
+                        "plans": plan_recs, "ema": ema_recs}
     hist = dict(sorted(hist.items())[-120:])
     os.makedirs("data", exist_ok=True)
     with open(PATH, "w", encoding="utf-8") as f:
@@ -64,4 +67,19 @@ def perf(hist, snaps):
         pp[f"d{n}"] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
                        "win": round(sum(r > 0 for r in rets) / len(rets) * 100) if rets else None}
     out["plans"] = pp
+    ee = {}
+    for n in (5, 10, 20):
+        rets = []
+        for d, rec in hist.items():
+            i = pos.get(d)
+            if i is None or i + n >= len(snaps):
+                continue
+            fut = snaps[i + n]["quotes"]
+            for pr in rec.get("ema") or []:
+                q = fut.get(pr["code"])
+                if q and pr.get("entry"):
+                    rets.append((q["close"] / pr["entry"] - 1) * 100 - 0.571)
+        ee[f"d{n}"] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
+                       "win": round(sum(r > 0 for r in rets) / len(rets) * 100) if rets else None}
+    out["ema"] = ee
     return out

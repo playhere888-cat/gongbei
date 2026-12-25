@@ -44,3 +44,13 @@ def test_candidates_carry_plans():
     ext = {"1234": {"eps": 6.0, "pe": 10.0, "revYoY": 30.0, "revCumYoY": 30.0}}
     x = swing.build(snaps, ext, {"1234": "半導體"})["groups"][0]["items"][0]
     assert x["plans"] and x["plans"][-1]["horizon"] == "long"
+
+
+def test_ema_shadow_cross_and_volume():
+    closes = [100 - i * 0.3 for i in range(60)] + [82 + i * 1.2 for i in range(30)]
+    e = swing.ema_shadow(closes, volr=1.5)
+    assert e["ema12_26"]["state"] == "多頭" and e["volConfirm"] is True
+    e2 = swing.ema_shadow(closes, volr=0.8)
+    assert e2["signal"] is False  # 無量能確認不算訊號
+    down = swing.ema_shadow([200 - i for i in range(90)], volr=2.0)
+    assert down["ema12_26"]["state"] == "空頭" and down["signal"] is False
