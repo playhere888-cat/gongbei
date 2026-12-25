@@ -2,7 +2,7 @@
 import math
 from collections import Counter
 
-from .marks import cand_marks, candle_quality, quality_score, quality_tier, turnover_rate
+from .marks import cand_marks, candle_quality, mkt_min, quality_score, quality_tier, turnover_rate
 
 CHECK_ORDER = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可現股當沖", "昨日未跌停", "昨日收強", "昨日收在高檔",
                "三條價格可計算", "進場離漲停夠遠", "風報比", "停損距離"]
@@ -86,7 +86,8 @@ def evaluate(cfg, q, hist, excl_by, ext=None):
     amp5 = sum(amps) / len(amps) if amps else None
     pc = q.get("prev_close")
     chg = (q["close"] - pc) / pc * 100 if pc else None
-    chk("成交金額", q["value"], f">={c['turnover_min']:.0f}", q["value"] >= c["turnover_min"])
+    tmin = mkt_min(c["turnover_min"], q.get("market"), c.get("turnover_min_tpex"))
+    chk("成交金額", q["value"], f">={tmin:.0f}", q["value"] >= tmin)
     chk("量能倍數", None if ratio is None else round(ratio, 2), f">={c['vol_ratio_min']}",
         ratio is not None and ratio >= c["vol_ratio_min"])
     chk("5日平均振幅%", None if amp5 is None else round(amp5, 2), f">={c['amp5_min']}",
@@ -142,7 +143,7 @@ def round_up(p):
 SHORT_DEFAULT = {"enabled": True, "chg_max": -1.0, "close_pos_max": 0.4, "stop_pct": 0.02,
                  "high_stop_band": [1.02, 1.03], "target_min_pct": 0.03, "target_max_pct": 0.05,
                  "rr_min": 1.0, "max_picks": 5,
-                 "vol_ratio_min": 1.5, "amp5_min": 2.5, "turnover_min": 100000000,
+                 "vol_ratio_min": 1.5, "amp5_min": 2.5, "turnover_min": 100000000, "turnover_min_tpex": 50000000,
                  "pat_big_up": 4.0, "pat_flat_max": 2.0, "pat_flat_pos": 0.55, "pat_fake_pos": 0.5}
 SHORT_CHECKS = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可先賣後買當沖", "轉弱型態",
                 "昨日漲幅未逾8%", "昨日未跌停", "三條價格可計算", "進場離跌停夠遠", "風報比"]
@@ -204,7 +205,8 @@ def evaluate_short(cfg, q, hist, excl_by, ext=None, look=None):
     chg = (q["close"] - pc) / pc * 100 if pc else None
     rng = q["high"] - q["low"]
     pos = (q["close"] - q["low"]) / rng if rng > 0 else None
-    tmin = sc.get("turnover_min", c["turnover_min"])
+    tmin = mkt_min(sc.get("turnover_min", c["turnover_min"]), q.get("market"),
+                   sc.get("turnover_min_tpex", c.get("turnover_min_tpex")))
     vmin = sc.get("vol_ratio_min", c["vol_ratio_min"])
     amin = sc.get("amp5_min", c["amp5_min"])
     chk("成交金額", q["value"], f">={tmin:.0f}", q["value"] >= tmin)
@@ -384,7 +386,7 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
 
 GAP_DEFAULT = {"enabled": True, "long_enabled": False, "long_gap": -7.0, "long_floor": -9.5, "short_enabled": True, "short_mode": "exhaust", "short_min": 5.0, "short_max": 9.5,
                "skip_regimes": ["多頭趨勢"],
-               "price_min": 10.0, "value20_min": 200000000, "max_per_side": 5}
+               "price_min": 10.0, "value20_min": 200000000, "value20_min_tpex": 100000000, "max_per_side": 5}
 
 
 def gap_cfg(cfg):
@@ -411,7 +413,7 @@ def gap_universe(cfg, snaps, excl=None, ext=None, trade_date=None):
         if exhaust and not lu:
             continue
         vals = [s["quotes"][code].get("value") or 0 for s in hist if code in s["quotes"]] + [q.get("value") or 0]
-        if len(vals) < 10 or sum(vals) / len(vals) < gc["value20_min"]:
+        if len(vals) < 10 or sum(vals) / len(vals) < mkt_min(gc["value20_min"], q.get("market"), gc.get("value20_min_tpex")):
             continue
         e = (ext or {}).get(code)
         if not dt_check(e)[1]:

@@ -10,7 +10,8 @@
 
 TOP = 2
 GROWTH_CAP = (-20.0, 40.0)
-RULES = {"min_value": 1e8,      # 近 20 日均成交金額
+RULES = {"min_value": 1e8,      # 近 20 日均成交金額（上市）
+         "min_value_tpex": 5e7,  # 上櫃門檻一半（2026-12-25 上市櫃分開）
          "min_pe": 6.0,         # 目前本益比太低通常是景氣循環高峰（例如記憶體），明年 EPS 很難再成長
          "min_g": 5.0, "fpe": (5.0, 20.0), "max_peg": 1.0,
          "min_mom": -5.0,       # 今年年化 EPS 至少是近四季的 95%
@@ -78,7 +79,8 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
             continue
         e, cl = ext.get(c) or {}, q.get("close")
         vals = [s["quotes"][c]["value"] for s in snaps[-20:] if c in s["quotes"]]
-        if not cl or not vals or sum(vals) / len(vals) < R["min_value"]:
+        _mv = R["min_value_tpex"] if q.get("market") == "TPEX" else R["min_value"]
+        if not cl or not vals or sum(vals) / len(vals) < _mv:
             continue
         eps9, yoy, cyoy, pe = e.get("eps"), e.get("revYoY"), e.get("revCumYoY"), e.get("pe")
         if not eps9 or eps9 <= 0 or yoy is None or cyoy is None or not pe or pe < R["min_pe"]:

@@ -20,7 +20,8 @@
     "limit_down_pct": -9.4,
     "cluster_min": 2,
     "max_picks": 8,
-    "stop_max_pct": 3.5
+    "stop_max_pct": 3.5,
+    "turnover_min_tpex": 100000000
   },
   "outlook_filter": {
     "enabled": true,
@@ -275,6 +276,7 @@
     "pat_big_up": 4.0,
     "pat_flat_max": 2.0,
     "pat_flat_pos": 0.55,
-    "pat_fake_pos": 0.5
+    "pat_fake_pos": 0.5,
+    "turnover_min_tpex": 50000000
   }
 }

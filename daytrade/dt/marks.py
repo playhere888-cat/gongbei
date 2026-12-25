@@ -8,6 +8,17 @@
 資料不足（<20 日）回 {}，前端不顯示、不硬算。"""
 
 
+TPEX_RATIO = 0.5   # 上櫃成交值門檻＝上市一半（2026-12-25 使用者定：上市櫃條件分開；
+# 實查 20 日均成交值 ≥1 億：上市 307/1092 檔（28%）、上櫃 125/886 檔（14%），上櫃流動性整體較低）
+
+
+def mkt_min(base, market, tpex=None):
+    """成交值門檻依上市櫃分開：上市用 base、上櫃用 tpex（未給＝base 一半）。market 缺值視同上市（嚴）。"""
+    if market == "TPEX":
+        return tpex if tpex is not None else base * TPEX_RATIO
+    return base
+
+
 def fib_zone(pos):
     if pos is None:
         return None

@@ -2197,7 +2197,7 @@ function chipBox(box) {
     });
     box.appendChild(t);
   }
-  box.appendChild(h("p", {class: "note"}, "規則：土洋同買＝外資、投信同買合計 ≥ 成交量 8%；投信轉買＝前 5 日沒買、今買 ≥ 3%；投信連買＝連 3 天以上、今買 ≥ 2%；外資轉買＝前 3 日都賣、今買 ≥ 8%；法人逆勢買＝合計買 ≥ 10% 但收跌 ≥ 1%；土洋同賣／投信轉賣為警示。只列近 5 日均成交值 1 億以上、主角淨額 2000 萬以上。建議只是追蹤價位，不是買賣指令。"));
+  box.appendChild(h("p", {class: "note"}, "規則：土洋同買＝外資、投信同買合計 ≥ 成交量 8%；投信轉買＝前 5 日沒買、今買 ≥ 3%；投信連買＝連 3 天以上、今買 ≥ 2%；外資轉買＝前 3 日都賣、今買 ≥ 8%；法人逆勢買＝合計買 ≥ 10% 但收跌 ≥ 1%；土洋同賣／投信轉賣為警示。只列近 5 日均成交值上市 1 億／上櫃 0.5 億以上、主角淨額 2000 萬以上。建議只是追蹤價位，不是買賣指令。"));
 }
 
 // ---------- 查詢個股 ----------
@@ -2469,7 +2469,7 @@ function swingBox() {
     h("div", {style: "padding:4px 12px 10px"}, h("ul", {class: "small"}, [
       li("今年 EPS ≈ 前三季累計 EPS × 4/3（EPS 資料 " + (A.eps || "—") + "）"),
       li("明年 EPS ≈ 今年 EPS ×（1 + 成長率）；成長率＝單月與累計營收年增的平均（營收 " + (A.revenue || "—") + "），計算時上限 40%"),
-      li("條件：近20日均成交 ≥ 1 億、營收成長 ≥ " + R.min_g + "%、單月營收年增 ≥ 0、明年本益比 " + (R.fpe || [5, 20]).join("～") + " 倍、PEG ≤ " + R.max_peg),
+      li("條件：近20日均成交上市 ≥ 1 億／上櫃 ≥ 0.5 億、營收成長 ≥ " + R.min_g + "%、單月營收年增 ≥ 0、明年本益比 " + (R.fpe || [5, 20]).join("～") + " 倍、PEG ≤ " + R.max_peg),
       li("EPS 動能＝今年年化 EPS ÷ 近四季 EPS − 1，需 ≥ " + R.min_mom + "%；回檔＝距近半年高點，需 ≤ " + R.max_dd + "%"),
       li("目前本益比 < " + R.min_pe + " 倍的排除：多半是景氣循環高峰（如記憶體），獲利難再成長"),
       li("排序：明年本益比低 35%、營收成長 25%、EPS 動能 25%、營收品質 15%（單月年增高於累計＝近月加速＋月增率）；每產業取前 2 檔，AI 概念股另取前 5"),
@@ -2560,7 +2560,7 @@ function renderSearch() {
     if (t.trim()) {
       var hits = searchHits(t);
       results.appendChild(h("h3", {}, "搜尋建議"));
-      if (!hits.length) results.appendChild(h("p", {class: "note"}, "找不到符合的個股。這裡只收錄近5日均成交額≥" + (MARKET.universe_min_turnover / 1e8) + "億、今日候選與處置／注意相關的股票。"));
+      if (!hits.length) results.appendChild(h("p", {class: "note"}, "找不到符合的個股。這裡只收錄近5日均成交額上市≥" + (MARKET.universe_min_turnover / 1e8) + "億／上櫃≥" + ((MARKET.universe_min_turnover_tpex || MARKET.universe_min_turnover / 2) / 1e8) + "億、今日候選與處置／注意相關的股票。"));
       hits.forEach(function (s) { results.appendChild(stockRow(s)); });
       return;
     }
@@ -2604,7 +2604,7 @@ function rulesBox() {
       h("p", {class: "note"}, "原則：不過度回測，依技術指標、量價關係與投信/外資動向紀律下單；績效以模擬帳戶實際結果為準。"),
       h("h4", {}, "做多候選（技術指標＋量價篩選）"),
       h("ul", {class: "small"}, [
-        li("流動性：昨日成交金額 ≥ " + fmt1((C.turnover_min || 2e8) / 1e8) + " 億；單筆金額建議 ≤ 近5日均成交值的 1%～2%（卡片上的「單筆上限」）"),
+        li("流動性：昨日成交金額上市 ≥ " + fmt1((C.turnover_min || 2e8) / 1e8) + " 億／上櫃 ≥ " + fmt1((C.turnover_min_tpex || (C.turnover_min || 2e8) / 2) / 1e8) + " 億；單筆金額建議 ≤ 近5日均成交值的 1%～2%（卡片上的「單筆上限」）"),
         li("波動度：近5日平均振幅 ≥ " + (C.amp5_min || 3) + "%（蓋過手續費＋當沖證交稅，單趟約 0.3%～0.4%）"),
         li("量能：昨日量 ≥ 前5日均量 " + (C.vol_ratio_min || 2) + " 倍，收漲 ≥ 2% 且收在當日高檔"),
         li("排序加分：同族群多檔一起發動、月營收年增 ≥ 20%（外資／投信動向標示參考）"),

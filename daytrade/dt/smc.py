@@ -137,6 +137,9 @@ def detect_trades(bars, start_date=START_DATE):
     return trades
 
 
+from .marks import mkt_min
+
+
 def collect_from_snapshots(snaps, min_avg_value=100_000_000):
     """全市場快照 → SMC 影子交易 rows（kind=smc）。流動性門檻同網站 universe。"""
     if len(snaps) < 30:
@@ -145,7 +148,7 @@ def collect_from_snapshots(snaps, min_avg_value=100_000_000):
     rows = []
     for code, q in sorted(snaps[-1]["quotes"].items()):
         vals = [s["quotes"][code]["value"] for s in last5 if code in s["quotes"]]
-        if not vals or sum(vals) / len(vals) < min_avg_value:
+        if not vals or sum(vals) / len(vals) < mkt_min(min_avg_value, q.get("market")):
             continue
         bars = []
         for s in snaps:

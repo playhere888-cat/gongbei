@@ -13,6 +13,8 @@
 歷史統計：用過去有法人資料的每一天跑同樣規則，算訊號後隔日、5 日的收盤報酬與上漲比例（未扣成本，只供參考）。
 """
 
+from .marks import mkt_min
+
 KINDS = {
     "both": ("土洋同買", 1),
     "trust_turn": ("投信轉買", 1),
@@ -51,7 +53,7 @@ def classify(snaps, i, umin=1e8, min_amt=2e7):
         if not (r and _stock(c) and q.get("close") and q.get("volume") and q.get("prev_close")):
             continue
         vals = [snaps[j]["quotes"][c]["value"] for j in range(max(0, i - 4), i + 1) if c in snaps[j]["quotes"]]
-        if not vals or sum(vals) / len(vals) < umin:
+        if not vals or sum(vals) / len(vals) < mkt_min(umin, q.get("market")):
             continue
         vol = q["volume"] / 1000
         f, t = (r.get("foreign") or 0) / 1000, (r.get("trust") or 0) / 1000
@@ -142,7 +144,7 @@ def backtest(snaps, umin=1e8, min_amt=2e7, start=None):
         if not snaps[i].get("inst"):
             continue
         for c, q in snaps[i]["quotes"].items():   # 基準：同期間所有同門檻股票（看訊號有沒有比大盤好）
-            if not (_stock(c) and q.get("close") and q.get("value", 0) >= umin):
+            if not (_stock(c) and q.get("close") and q.get("value", 0) >= mkt_min(umin, q.get("market"))):
                 continue
             for k, n in (("d1", 1), ("d5", 5)):
                 q2 = snaps[i + n]["quotes"].get(c) if i + n <= end else None

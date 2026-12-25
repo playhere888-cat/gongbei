@@ -15,7 +15,7 @@ import json
 import os
 
 from . import regime, seal
-from .marks import turnover_rate
+from .marks import mkt_min, turnover_rate
 
 DIR = os.path.join("data", "overnight")
 # 成本（%）：證交稅 0.3（非當沖）＋手續費來回約 0.171（0.1425%×0.6 折×2）＋滑價來回 0.1
@@ -97,7 +97,7 @@ def scan(snaps, i, umin=1e8, sectors=None, ext=None, seal_map=None, branch_map=N
     short_ok = label == "空頭趨勢" and m3 < 0
     rows = []
     for c, q in snaps[i]["quotes"].items():
-        if not _stock(c) or (q.get("value") or 0) < umin:
+        if not _stock(c) or (q.get("value") or 0) < mkt_min(umin, q.get("market")):
             continue
         f = features(snaps, i, c)
         k = f and kind_of(f)
