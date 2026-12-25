@@ -230,3 +230,19 @@ def test_perf_includes_shorts(tmp_path, monkeypatch):
     assert out["short"]["all"]["trades"] == 1 and out["short"]["all"]["win"] == 1
     assert out["summary"]["all"]["trades"] == 0            # 做多統計不受影響
     assert out["shortPicks"][0]["code"] == "1"
+
+
+# ---------- 網頁只有 docs/ 一份 ----------
+def test_publish_site_only_refreshes_version(tmp_path, monkeypatch):
+    from dt import web
+    web.publish_site(str(tmp_path))
+    for n in web.SITE_FILES:
+        assert (tmp_path / n).stat().st_size > 0
+    monkeypatch.setattr(web, "SITE_DIR", os.path.realpath(tmp_path))
+    before = (tmp_path / "index.html").read_text(encoding="utf-8")
+    (tmp_path / "app.js").write_text("// 直接改的內容", encoding="utf-8")
+    web.publish_site(str(tmp_path))
+    after = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert (tmp_path / "app.js").read_text(encoding="utf-8") == "// 直接改的內容"      # 不會被蓋回舊版
+    strip = lambda s: __import__("re").sub(r"app\.js\?v=\w+", "", s)
+    assert before != after and strip(before) == strip(after)

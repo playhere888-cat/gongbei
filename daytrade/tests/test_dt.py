@@ -344,11 +344,12 @@ class T(unittest.TestCase):
         run = Run("screen"); run.funnel = res["funnel"]
         with run.step("bad") as st: st.fail("x")
         output.write_outputs("2026-12-08", res, None, ["測試警示"])
-        self.assertTrue(os.path.exists("docs/index.html")); data = json.load(open("docs/picks.json", encoding="utf-8"))
+        data = json.load(open("docs/picks.json", encoding="utf-8"))
         self.assertTrue(data["picks"]); txt = output.notify_text("2026-12-08", res, None, ["測試警示"], run)
         self.assertIn("進 ", txt); self.assertIn("🔧", txt); self.assertIn("**當沖候選", txt); self.assertNotIn("<b>", txt)
         output.write_outputs("2026-12-08", res, "歷史快照不足", [])
-        self.assertIn("今天資料不足、暫不出候選", open("docs/index.html", encoding="utf-8").read())
+        blank = json.load(open("docs/picks.json", encoding="utf-8"))
+        self.assertEqual((blank["reason"], blank["picks"]), ("歷史快照不足", []))
         self.assertIn("今天資料不足", output.notify_text("2026-12-08", None, "歷史快照不足", [], run))
 
     def test_discord_chunks_and_missing_webhook(self):

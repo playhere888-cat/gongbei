@@ -1493,9 +1493,6 @@ def run_futnight(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), m
     return _finish_run(run)
 
 
-KEY_MARKS = ("🎯", "🛑", "✅", "🚫", "🔒", "🏁", "⏸️")   # 進場／停損／目標／今天不做（舊精簡頻道標記，2026-12-23 起改分類路由、不重複推）
-
-
 def prev_overnight(today):
     """上一個交易日的隔日沖名單（今天要出場的部位）；沒有就回 None。"""
     from . import overnight
@@ -2209,7 +2206,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     try:
         fe, pe, se = mon.flow_eval(), mon.flow_eval("pick"), mon.flow_eval("streak")
         ge = mon.flow_eval("sig")   # 策略訊號（sig 十類）結算入 signals（2026-12-23 稽核修復）
-        oe = mon.flow_eval("ob_ratio")   # 開盤內外盤觀察：只結算記錄，不推播
+        mon.flow_eval("ob_ratio")   # 開盤內外盤觀察：只結算記錄，不推播
         for lab, ev in (("大單打入", fe), ("盤中選股", pe), ("大單連買連賣", se)):
             if ev["long"]["n"] or ev["short"]["n"]:
                 msg = "、".join(f"{'多' if k == 'long' else '空'} {v['n']} 則 平均 {v['avg']:+.2f}% 勝率 {v['win']}%"

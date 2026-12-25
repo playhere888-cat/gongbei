@@ -757,7 +757,7 @@ function applyLiveIndex(ix) {
 var JS_ERRORS = [];
 window.addEventListener("error", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: String(e.message || e), src: e.filename, line: e.lineno}); if (JS_ERRORS.length > 50) JS_ERRORS.shift(); });
 window.addEventListener("unhandledrejection", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: "promise: " + String(e.reason && e.reason.message || e.reason)}); });
-var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
+var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "overnight", "futnight", "diagnose"];
 
 function trimRun(d) {
   // 回補類報告很大（上千個步驟）：只留摘要與有問題的步驟
