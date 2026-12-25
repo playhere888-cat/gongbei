@@ -38,6 +38,7 @@ from datetime import datetime, timedelta
 from http.cookiejar import CookieJar
 
 from . import notify_filter as nf
+from .screen import long_observe
 from . import output
 from .debug import TZ, Run, die, redact
 
@@ -121,6 +122,7 @@ class Monitor:
     def __init__(self, targets, lc):
         self.lc, self.T = lc, targets          # targets: {code: {name, side, entry, stop, target, ex}}
         self.sent, self.state, self.events = set(), {}, []
+        self.observed = 0   # 做多先只觀察：沒推播的進出場提醒則數
         self.pa_seen, self.pivot_last = set(), {}   # 到價基準（開盤已越過不推）／P 樞紐反向冷卻
         self.ustate, self.uinfo = {}, {}       # 全市場掃描：每檔狀態／基本資料（均成交值、可否當沖、是否排除）
         self.index = None                      # 加權指數（MIS 的 t00）；拿不到就不判斷大盤
@@ -658,6 +660,9 @@ class Monitor:
                 out += self._confirm_entry(q, t, st, label, word, lo_side, z, y, pct, now_ts)
             if ("entry", code) in self.sent:
                 out += self._manage(t, st, label, lo_side, z, ("gapskip", code) in self.sent, code)
+        if t.get("observe") and out:   # 做多先只觀察（2026-12-25）：狀態照走、只記則數，進場／停損／目標都不推播
+            self.observed += len(out)
+            out = []
         # 1b) 自訂到價提醒（config.live.price_alerts）
         for i, a in enumerate(self.lc["price_alerts"]):
             _k = ("pa", a.get("id") or i)
@@ -1150,13 +1155,14 @@ def load_targets(cfg, picks_path="docs/picks.json", d=None):
     if d is None:
         d = read_picks(picks_path)
     from .screen import short_cfg
+    obs = long_observe(cfg)
     sides = (("long", "picks"), ("short", "shorts")) if short_cfg(cfg)["enabled"] else (("long", "picks"),)   # 舊做空候選停用就不監控
     for side, key in sides:
         for p in d.get(key, []):
             T[p["symbol"]] = {"name": p["name"], "side": side, "entry": p["entryPrice"], "stop": p["stopPrice"],
                               "target": p["targetPrice"], "ex": "tse" if p["market"] == "TWSE" else "otc",
                               "openMin": p.get("openMin"), "openMax": p.get("openMax"), "rr": p.get("riskReward"),
-                              "avgVol5": p.get("avgVol5")}
+                              "avgVol5": p.get("avgVol5"), "observe": side == "long" and obs}
     for code in list(lc["watch"]) + [a.get("code") for a in lc["price_alerts"]]:
         T.setdefault(str(code), {"name": "", "side": None, "ex": None})
     return T
@@ -1529,7 +1535,7 @@ def daytrade_exit_text(mon):
     """13:20 當沖出場提醒：已確認進場、還沒停損／保本／移動停利出場（開盤跳空不追的不算）的部位；到目標出一半的剩餘部位也算。"""
     rows = []
     for code, t in mon.T.items():
-        if t.get("side") not in ("long", "short") or ("entry", code) not in mon.sent:
+        if t.get("side") not in ("long", "short") or t.get("observe") or ("entry", code) not in mon.sent:
             continue
         if any((k, code) in mon.sent for k in ("gapskip", "stop", "trailx")):
             continue   # 到目標已出一半的，剩下一半收盤前也要出
@@ -1846,7 +1852,7 @@ def preopen_report(mk, picks, trial=None):
         rr = x.get("riskReward")
         warn = " ⚠️風報比<1 不對不進" if isinstance(rr, (int, float)) and rr < 1 else ""
         return f"{x.get('symbol')} {x.get('name', '')}" + (f"（風報比 {rr:g}{warn}）" if isinstance(rr, (int, float)) else warn)
-    lines.append("今日候選：" + ("、".join(_cand(x) for x in pk[:5]) if pk else "無"))
+    lines.append("今日候選" + ("（做多先只觀察）" if pk and (picks or {}).get("longObserve") else "") + "：" + ("、".join(_cand(x) for x in pk[:5]) if pk else "無"))
     lines.append("資料來源：Yahoo Finance／證交所 MIS／公杯會盤後資料；資料整理，非投資建議。")
     return "\n".join(lines)
 
@@ -2000,7 +2006,7 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
             f"📡 即時監控啟動：{len(T)} 檔（做多 {sum(1 for t in T.values() if t['side'] == 'long')}、做空 "
             f"{sum(1 for t in T.values() if t['side'] == 'short')}、自訂 {sum(1 for t in T.values() if not t['side'])}），"
             f"到 {lc['end']}。通知：接近進場／進場／停損／目標、漲跌幅 ±{'/'.join(map(str, lc['pct_steps']))}%、"
-            f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:10～12:30 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
+            f"{lc['big_window_sec']}秒大額成交與委買賣大單（門檻依各檔均量調整）；做多策略 09:05 後、做空訊號 09:15 後。" + ("做多候選先只觀察，不發進場提醒。" if long_observe(cfg) else "") + ("；全市場大單打入（多／空）約每分鐘掃一次" + ("；09:10～12:30 盤中選股訊號（量比 ≥ 3＋主動買賣一面倒）" if lc["pick"] else "") + "。" if lc["flow"] and uni_chunks else ""), stats)
     last_report, quiet_polls, streak, alerted = now_fn(), 0, 0, False
     overnight_batch = OvernightBatch()
     on_prev = prev_overnight(today.strftime("%Y-%m-%d")) if (cfg.get("overnight") or {}).get("exit_notify", True) else None
@@ -2231,6 +2237,8 @@ def run_live(cfg, args, sleep=time.sleep, now_fn=lambda: datetime.now(TZ), mis=N
     except Exception as ex:  # noqa: BLE001
         run.note(f"暫定盤後檢討失敗：{ex!r}"[:200])
     save_minutes(mon, today.strftime("%Y-%m-%d"), run)
+    if mon.observed:
+        run.note(f"做多先只觀察：{mon.observed} 則進出場提醒沒有推播")
     nb, nw = sum(e["type"] == "big" for e in mon.events), sum(e["type"] == "wall" for e in mon.events)
     ns = sum(e["type"] == "sig" for e in mon.events)
     if mon.index is None:

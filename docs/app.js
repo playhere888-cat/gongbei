@@ -2694,6 +2694,7 @@ function renderPicks() {
   if (PICKS.reason) box.appendChild(h("p", {class: "note"}, PICKS.reason));
   (PICKS.warnings || []).forEach(function (w) {  // 大盤偏空那句上面已經講了，不重複
     if (!(OL && OL.bias && w.indexOf("大盤預估") === 0)) box.appendChild(h("p", {class: "warn"}, "⚠️ " + w)); });
+  if (PICKS.longObserve && PICKS.picks.length) box.appendChild(h("p", {class: "note"}, "👁️ 做多候選先只觀察：回測還看不出優勢，盤中不發進場提醒，績效照常記錄。"));
   if (!PICKS.picks.length && !PICKS.shorts.length) box.appendChild(h("p", {class: "note"}, PICKS.reason ? "今天資料不足、暫不出候選。" : "今天沒有任何一檔通過全部條件。"));
 
 // 優先分數＋通過項數（2026-12-24 顯示排序，不改選股）：既有欄位透明計分
@@ -3372,6 +3373,18 @@ function perfBox() {
   box.appendChild(pfGroupTable("被擋掉的候選若照做（濾網檢查）", P.whatIf, "開盤不符、跳空開高的候選，假設照樣做（開盤已過進場價就開盤進場，停損目標同距離平移）的結果；只做參考，不算進上面的績效。平均為負代表濾網擋得對。"));
   var G = P.gapShort;
   if (G && G.trades) box.appendChild(h("p", {class: "small"}, "🎯 竭盡缺口做空（另計）：" + G.trades + " 筆、勝率 " + G.winRate + "%、平均 " + fp(G.avg) + "、盈虧比 " + f2(G.payoff)));
+  var GS = P.gapStop;
+  if (GS) box.appendChild(GS.checked ? h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "🧪 缺口做空停損試算（只記錄）"),
+    h("div", {class: "wrap"}, h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "做法"), h("th", {}, "勝率"), h("th", {}, "平均"), h("th", {}, "最差一筆")),
+      GS.groups.map(function (g) { return h("tr", {}, h("td", {}, g.label), h("td", {}, g.winRate + "%"), h("td", {class: cls(g.avg)}, fp(g.avg)), h("td", {class: cls(g.worst)}, fp(g.worst))); }))),
+    h("p", {class: "note"}, md(GS.from) + " 起 " + GS.traded + " 筆，其中 " + GS.checked + " 筆有足夠的 1 分 K 可以核對。漲到停損就用當時的取樣價回補，沒碰到就收盤回補。"))
+    : h("p", {class: "small"}, "🧪 缺口做空停損試算：" + md(GS.from) + " 起記錄，還沒有核對得到的交易。"));
+  var MW = P.maDevWatch;
+  if (MW) box.appendChild(MW.days ? h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "🧪 月線乖離觀察（只記錄）"),
+    h("div", {class: "wrap"}, h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "分組"), h("th", {}, "進場/候選"), h("th", {}, "照計畫平均"), h("th", {}, "開盤買收盤賣")),
+      MW.groups.map(function (g) { return h("tr", {}, h("td", {}, g.label), h("td", {}, g.trades + "/" + g.n), h("td", {class: cls(g.avg)}, fp(g.avg)), h("td", {class: cls(g.openClose)}, fp(g.openClose))); }))),
+    h("p", {class: "note"}, md(MW.from) + " 起 " + MW.days + " 個交易日。「開盤買收盤賣」算全部候選、未扣成本，不受盤中先後推估影響。"))
+    : h("p", {class: "small"}, "🧪 月線乖離觀察：" + md(MW.from) + " 起記錄，還沒有資料。"));
   var SH = (P.short || {}).all;
   if (SH && SH.trades) box.appendChild(h("p", {class: "small"}, "🟩 做空候選（另計）：" + SH.trades + " 筆、勝率 " + SH.winRate + "%、平均 " + fp(SH.avg) + "、盈虧比 " + f2(SH.payoff)));
   [["long", "做多"], ["short", "做空"]].forEach(function (k) {

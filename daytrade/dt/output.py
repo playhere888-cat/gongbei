@@ -35,6 +35,7 @@ def write_outputs(trade_date, result, reason, warnings, out_dir="docs"):
     with open(os.path.join(out_dir, "picks.json"), "w", encoding="utf-8") as f:
         json.dump({"tradeDate": trade_date, "generatedAt": datetime.now(TZ).isoformat(timespec="seconds"), "reason": reason, "warnings": warnings, "picks": picks, "shorts": shorts,
                    "gap": (result or {}).get("gap") if not reason else None,
+                   "longObserve": bool((result or {}).get("long_observe")),
                    "outlookFilter": (result or {}).get("outlook_filter")},
                   f, ensure_ascii=False, indent=1)
 
@@ -105,7 +106,8 @@ def notify_text(trade_date, result, reason, warnings, run, debug_link=True, outl
         if reason:
             L.append(_md(reason))
     else:
-        L.append("📈 **做多候選**｜新口徑績效樣本不足（進場 11 筆），請控制部位")
+        L.append("📈 **做多候選**｜" + ("先只觀察：回測還看不出優勢，盤中不發進場提醒" if result.get("long_observe")
+                                    else "新口徑績效樣本不足（進場 11 筆），請控制部位"))
         for p in [x for x in result["picks"] if _ok(x, "candidate_entry")]:
             L.append(f"\n**{p['rank']}. {_md(p['symbol'])} {_md(p['name'])}** {_md(p['sector'])}"
                      f"\n進 {p['entryPrice']} ／ 損 {p['stopPrice']} ／ 標 {p['targetPrice']}｜風報比 {p['riskReward']}"

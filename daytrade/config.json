@@ -262,7 +262,8 @@
     }
   },
   "long": {
-    "w_inst": 0
+    "w_inst": 0,
+    "observe_only": true
   },
   "short": {
     "enabled": true,

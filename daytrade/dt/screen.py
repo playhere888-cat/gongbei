@@ -380,7 +380,7 @@ def run_screen(cfg, snaps, excl, sectors, trade_date, ext=None):
         del pk["score"]
     shorts = run_screen_short(cfg, snaps, excl, sectors, trade_date, ext) if short_cfg(cfg)["enabled"] else None
     return {"picks": picks, "funnel": funnel, "evals": evals, "latest_date": latest["date"],
-            "universe": len(evals), "cluster": dict(cluster), "shorts": shorts,
+            "universe": len(evals), "cluster": dict(cluster), "shorts": shorts, "long_observe": long_observe(cfg),
             "gap": gap_universe(cfg, snaps, excl, ext, trade_date)}
 
 
@@ -488,6 +488,11 @@ def gap_picks(gap, quotes):
     if not gap_active(gap):
         shorts = []
     return longs[:n], shorts[:n]
+
+
+def long_observe(cfg):
+    """做多先只觀察（2026-12-25 使用者拍板，config long.observe_only）：候選照列、績效照記，盤中不發進出場提醒。"""
+    return bool(((cfg or {}).get("long") or {}).get("observe_only"))
 
 
 def explain(cfg, code, snaps, excl, sectors, ext=None):
