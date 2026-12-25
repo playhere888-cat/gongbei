@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-28",
- "generatedAt": "2026-12-25T17:59:26+08:00",
+ "generatedAt": "2026-12-25T18:36:46+08:00",
  "reason": null,
  "warnings": [],
  "picks": [],
@@ -253,5 +253,6 @@
    "asof": "2026-12-24"
   }
  },
+ "longObserve": true,
  "outlookFilter": null
 }
