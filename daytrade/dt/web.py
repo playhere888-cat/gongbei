@@ -693,6 +693,13 @@ body[data-density="trade"] .research-only{display:none!important}
 .cmpname{font-weight:700;overflow-wrap:anywhere}.cmptrack{position:relative;height:14px;background:var(--chip,#eef2f7);border-radius:99px;overflow:hidden}
 .cmptrack i{position:absolute;left:0;top:0;height:100%;border-radius:99px}.cmpcap{background:#cbd5e1}.cmpkelly{background:#7048e8;opacity:.85;height:7px!important;top:3.5px!important}
 .cmpval{color:var(--mute);white-space:nowrap}@media(max-width:640px){.cmpbar{grid-template-columns:70px minmax(0,1fr);}.cmpval{grid-column:2}}
+/* PWA standalone safe-area：black-translucent+viewport-fit=cover 時頂部避開狀態列/瀏海 (2026-12-25) */
+#app{padding-top:calc(16px + env(safe-area-inset-top))}
+@media(max-width:640px){#app{padding-top:calc(10px + env(safe-area-inset-top))}}
+@media(min-width:900px){#app{padding-top:calc(22px + env(safe-area-inset-top))}}
+.subnav{top:env(safe-area-inset-top)}
+.overlay{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+.sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="公杯會"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#122a4a"></head>
 <body>
