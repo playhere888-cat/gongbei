@@ -3000,7 +3000,7 @@ function accountsBox() {
     box.appendChild(h("div", {class: "acrow", role: "button", tabindex: "0", title: "點看每一筆",
         onclick: function () { stratModal(Object.assign({}, a, {kind: a.label})); },
         onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } }},
-      h("div", {}, h("div", {class: "sname"}, a.label), h("div", {class: "tag"}, a.n + " 筆・勝率 " + (a.winRate == null ? "—" : a.winRate + "%")),
+      h("div", {}, h("div", {class: "sname"}, a.label), h("div", {class: "tag"}, a.n + (a.enough ? "" : "/" + need) + " 筆・勝率 " + (a.winRate == null ? "—" : a.winRate + "%")),
         h("div", {class: "acprog", title: "累積到 " + need + " 筆才夠判斷"}, h("i", {style: "width:" + Math.min(100, a.n / need * 100) + "%"}))),
       acSpark(a, P, sc[0], sc[1], 120, 40),
       h("b", {class: "acret " + (a.n ? cls(a.avgPct) : "")}, a.n ? fp(a.avgPct) : "—", h("span", {class: "acgo"}, "›"))));
