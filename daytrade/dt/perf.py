@@ -30,6 +30,7 @@ perf.json 格式（schema "perf/1"）：
   touch：{n, entry, stop, target}（候選中碰到的檔數）；results：各結果檔數
   byRank、byTag、byMarket、whatIf：[{label, ...Stats}]（筆數 < 10 時網頁標「樣本小」）
   daily：[{date, n, trades, win, sum, net, cum}]（舊到新）；curve：[[date, 累積報酬 %]]
+  gapStop、maDevWatch：缺口做空停損試算、月線乖離觀察（2026-12-28 起，見各函式說明；只記錄）
   picks：逐筆（新到舊），欄位見 _row()；pending：有候選但還沒有正式收盤檢討的日期
 """
 import gzip
@@ -306,7 +307,59 @@ def collect(cfg=None, days=None):
             for x in rv.get("gapShorts") or []:
                 gap_rows.append({"date": d, "code": x["symbol"], "name": x.get("name", ""), "result": x.get("result"),
                                  "entry": x.get("entry"), "exitPrice": x.get("exit"), "netPct": x.get("netPct"), "net": x.get("net")})
+                trial = gap_stop_trial(bars.get(x["symbol"]), x, rc) if d >= WATCH_FROM and x.get("netPct") is not None else None
+                if trial:
+                    gap_rows[-1]["stopTrial"] = trial
     return rows, short_rows, gap_rows, pending, have
+
+
+WATCH_FROM = "2026-12-28"          # 2026-12-25 使用者拍板的兩項觀察，從下一個交易日開始累積；只記錄，不改選股與通知
+MA_DEV_MIN = 5.0                   # 月線乖離分界 %
+GAP_STOPS = (3.0, 5.0)             # 竭盡缺口做空試算的停損 %（先定兩檔，不事後挑最好看的）
+
+
+def gap_stop_trial(bars, r, rc, levels=GAP_STOPS):
+    """竭盡缺口做空若設停損：進場（跌回昨收）後，1 分 K 取樣價漲到進場價 +N% 就回補，否則收盤回補。
+    回補價用當下取樣價（不用停損價），比較接近急拉時買到的價格。回傳 {"3": netPct, "5": netPct} 或 None（無法核對）。
+    收盤前沒取樣到、但收盤價已過停損：照收盤價算。全市場取樣（只有收盤價）第一筆就已跌回昨收：不知道何時進場，不硬判。"""
+    e, close = r.get("entry"), r.get("close")
+    if not e or not close:
+        return None
+    bars = clean_bars(bars, r.get("low"), r.get("high"))
+    px = lambda b: b[4] if len(b) >= 6 else b[1]
+    i = next((k for k, b in enumerate(bars) if (b[3] if len(b) >= 6 else b[1]) <= e), None)
+    if i is None or (i == 0 and len(bars[0]) < 6) or len(bars) - i < MIN_BARS:
+        return None
+    n, out = rc["shares"], {}
+    for lv in levels:
+        line = e * (1 + lv / 100)
+        ex = next((px(b) for b in bars[i + 1:] if px(b) >= line), close)
+        net = round((e - ex) * n) - review._cost(ex * n, e * n, rc, short=True)
+        out[f"{lv:g}"] = round(net / (e * n) * 100, 2)
+    return out
+
+
+def gap_stop_watch(gap_rows):
+    """缺口做空停損試算彙總：同一批核對得到的交易，並列「不停損（現行）」與各停損。"""
+    rows = [r for r in gap_rows if r["date"] >= WATCH_FROM]
+    both = [r for r in rows if r.get("stopTrial")]
+    worst = lambda xs: round(min(xs), 2) if xs else None
+    groups = [("不停損（現行）", [r["netPct"] for r in both])] + \
+             [(f"停損 {lv:g}%", [r["stopTrial"][f"{lv:g}"] for r in both]) for lv in GAP_STOPS]
+    return {"from": WATCH_FROM, "traded": len(rows), "checked": len(both),
+            "groups": [{"label": k, "worst": worst(xs), **stats([{"netPct": x} for x in xs])} for k, xs in groups]}
+
+
+def ma_dev_watch(rows):
+    """月線乖離觀察：候選依昨收離月線不到 5%／5% 以上分兩組。
+    除了照計畫的結果，另列 openClose＝所有候選「開盤買、收盤賣」的平均 %（未扣成本、不靠盤中先後推估，樣本也較多）。"""
+    rs = [r for r in rows if r["date"] >= WATCH_FROM and r.get("ma20Dev") is not None]
+    out = []
+    for label, g in ((f"乖離<{MA_DEV_MIN:g}%", [r for r in rs if r["ma20Dev"] < MA_DEV_MIN]),
+                     (f"乖離≥{MA_DEV_MIN:g}%", [r for r in rs if r["ma20Dev"] >= MA_DEV_MIN])):
+        oc = [(r["close"] / r["open"] - 1) * 100 for r in g if r.get("open") and r.get("close")]
+        out.append({"label": label, **stats(g), "openClose": round(sum(oc) / len(oc), 2) if oc else None})
+    return {"from": WATCH_FROM, "days": len({r["date"] for r in rs}), "groups": out}
 
 
 def _groups(rows, keyf, order=None):
@@ -346,6 +399,8 @@ def build(cfg=None, out_dir="docs"):
            "summary": {"all": stats(rows), "last20": stats([r for r in rows if r["date"] in last(20)]),
                        "last5": stats([r for r in rows if r["date"] in last(5)])},
            "gapShort": stats(gap_rows),
+           "gapStop": gap_stop_watch(gap_rows),
+           "maDevWatch": ma_dev_watch(rows),
            "short": {"all": stats(short_rows), "last5": stats([r for r in short_rows if r["date"] in last(5)])},
            "minuteCheck": {"long": minute_check(rows), "short": minute_check(short_rows)},
            "touch": {"n": len(tch), **{k: sum(1 for r in tch if r["touch"][k]) for k in ("entry", "stop", "target")}},
