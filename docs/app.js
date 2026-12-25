@@ -2625,9 +2625,10 @@ function renderPicks() {
   box.appendChild(h("p", {class: "note"}, "資料日 " + (MARKET.dataDate || "—") + "・更新 " + (MARKET.updated || "—") +
     (PICKS && PICKS.tradeDate ? "・候選日 " + PICKS.tradeDate : "") + (LIVE && LIVE.date ? "・即時 " + LIVE.date + " " + (LIVE.ts || "") : "")));
   box.appendChild(h("p", {class: "note", id: "live-breadth"}, ""));
-  var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["rv", "📊 績效・檢討"]]);
+  var on = subNav("picks", box, [["c", "當沖"], ["intra", "⚡ 盤中篩選"], ["on", "🌙 隔日沖"], ["rv", "📊 績效・檢討"], ["sh", "👻 影子計劃"]]);
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
+  if (on("sh")) { loadExtra(); box.appendChild(shadowPage()); return box; }
   if (on("rv")) { loadExtra();  // 2026-12-24 績效・模擬合併：權益→分倉→策略一表→明細，標籤分組縮合、預設只開重點，重複數字只出現一次
     var eq = equityBox(); if (eq) box.appendChild(eq);
     var cpt = corePerfTable();
@@ -3219,6 +3220,87 @@ function ledgerBox(P) {
   if (F && F.total) note += " 做多漏斗：" + F.total + " 檔觸發 " + F.triggered + "（" + F.triggerRate + "%）、跳空 " + F.gap + "、未觸及 " + F.miss + "、開盤不符 " + F.openskip + "。";
   if (SE && SE.n) note += " 第二進場影子 " + SE.n + " 筆・平均 " + fp(SE.avgPct) + "・PF " + (SE.pf == null ? "—" : f2(SE.pf)) + (SE.n < 20 ? "・證據不足" : "") + "，不推播。";
   return h("div", {}, h("div", {class: "wrap"}, t), h("p", {class: "note"}, note));
+}
+
+// ---------- 👻 影子計劃獨立頁（2026-12-25，使用者拍板） ----------
+// 彙整全部影子：狀態/樣本/績效/升級門檻一頁看完；只顯示，不改選股/推播/計分。
+// 升級原則：當沖類 n≥20 且 PF>1.5；波段類滿60交易日、事件去重≥30、超額單調為正；研究類累積20日再議。
+function shadowPage() {
+  var P = MARKET.paper || {}, sh = P.shadow || {}, S = MARKET.swing || {}, sp = S.perf || {};
+  var box = h("div", {});
+  box.appendChild(h("p", {class: "note"}, "👻 影子計劃：只記錄對照、不改選股/推播/計分。升級門檻：當沖類 n≥20 且 PF>1.5；波段類滿 60 交易日、事件≥30；研究類累積 20 日。樣本不足明標，不灌水。"));
+  var stat = function (x) {  // {n, avgPct/avg, winRate/win, pf}
+    if (!x || !x.n) return "樣本不足（0 筆）";
+    var avg = x.avgPct != null ? x.avgPct : x.avg, win = x.winRate != null ? x.winRate : x.win;
+    return x.n + " 筆・勝率 " + (win == null ? "—" : win + "%") + "・平均 " + fp(avg) +
+      (x.pf != null ? "・PF " + f2(x.pf) : "");
+  };
+  var eta = function (n, need) { return n >= need ? "✅ 樣本達門檻，待週檢討判讀" : "記錄中（" + n + "/" + need + "）"; };
+  var rows = [];
+  var add = function (grp, name, status, perf, gate) { rows.push([grp, name, status, perf, gate]); };
+  // 當沖/隔日沖影子
+  var sm = smcStats();
+  add("當沖", "SMC 結構進場", eta(sm.n, 20), stat({n: sm.n, avgPct: sm.avg, winRate: sm.winRate, pf: sm.pf}), "n≥20・PF>1.5・2027-01-08 彙報");
+  var kr = kellyRows(P), kn = kr.reduce(function (a, r) { return a + r.n; }, 0);
+  add("當沖", "凱利倉位顯示", "顯示觀察中（合計 " + kn + " 筆）", kr.map(function (r) { return r.label + " " + r.n + "筆" + (r.f == null ? "" : " f*" + (r.f * 100).toFixed(0) + "%"); }).join("・") || "樣本不足", "顯示觀察，不改分倉");
+  add("當沖", "做多品質分層", eta((sh.qualityHigh || {}).n || 0, 20),
+    "高 " + stat(sh.qualityHigh) + "；中 " + stat(sh.qualityMid) + "；低 " + stat(sh.qualityLow), "n≥20 再議排序加權");
+  add("當沖", "投信加權排序", eta((sh.trustBuy || {}).n || 0, 20),
+    "投信買 " + stat(sh.trustBuy) + "；無 " + stat(sh.trustNone) + "；昨漲停 " + stat(sh.prevLu), "n≥20 再議");
+  add("當沖", "做多 rr 門檻對照", "rr≥1.2 已套用（12/28 首測）",
+    "rr<1.2 " + stat(sh.longLowRr) + "；rr≥1.2 " + stat(sh.longHighRr), "持續對照");
+  add("當沖", "做空逆風", eta((sh.shortHeadwind || {}).n || 0, 20),
+    "逆風 " + stat(sh.shortHeadwind) + "；順風 " + stat(sh.shortNormal), "n≥20 再議閘門");
+  add("當沖", "盤中訊號時段閘門", "11:00 後不給曝險已套用", "晚盤 " + stat(sh.lateFlow), "持續對照");
+  add("當沖", "第二進場（VWAP 回踩）", eta((P.secondEntry || {}).n || 0, 20), stat(P.secondEntry), "n≥20・PF>1.5");
+  var L = P.ledger || {};
+  add("當沖", "影子帳本（截斷/風控擋）", "記錄中",
+    "截斷 " + stat(L.truncated) + "；風控擋 " + stat(L.gated), "只對照，不放寬風控");
+  add("隔日沖", "封板品質＋分點集中度", eta((sh.sealHigh || {}).n || 0, 20),
+    "高 " + stat(sh.sealHigh) + "；中 " + stat(sh.sealMid) + "；低 " + stat(sh.sealLow) +
+    "；品質前5 " + stat(sh.sealTop5) + " vs 成交值前5 " + stat(sh.valTop5) + "；分點官方需驗證碼查不到（明標不補值）",
+    "n≥20 再議排序");
+  add("盤中欄位", "開盤 RVOL／周轉率／K棒品質／族群加分", "待首測（12/28 盤中）",
+    "欄位已記錄顯示，績效分組累積中", "滿樣本再議加權");
+  // 研究四項（無濾網取樣，只看方向）
+  var rs = sh.research || {}, rd = rs.days || 0;
+  var rstat = function (x) { return x && x.n ? x.n + " 筆・勝率 " + x.winRate + "%・平均 " + fp(x.avgPct) : "樣本不足"; };
+  add("研究", "Day-type 行情分類", eta(rd, 20), "已分類 " + rd + " 日" +
+    (rs.dayTypes ? "・最近 " + Object.keys(rs.dayTypes).sort().pop() + " " + rs.dayTypes[Object.keys(rs.dayTypes).sort().pop()] : ""), "累積 20 日再議");
+  add("研究", "ORB 回測進場", eta(rd, 20), rstat(rs.orb) + "（無濾網取樣，初步為負）", "累積 20 日再議");
+  add("研究", "VWAP 回踩（全市場取樣）", eta(rd, 20), rstat(rs.vwapPullback) + "（無濾網取樣，初步為負）", "累積 20 日再議");
+  add("研究", "盤中相對強弱 RS", eta(rd, 20),
+    "RS強 " + rstat(rs.rsStrong) + "；RS弱 " + rstat(rs.rsWeak) + "（均值回歸方向）", "累積 20 日再議");
+  // 波段影子
+  var pp = sp.plans || {}, pn = Math.max((pp.d20 || {}).n || 0, (pp.d60 || {}).n || 0, (pp.d120 || {}).n || 0);
+  add("波段", "短中長三列可進計畫", sp.plans ? eta(pn, 30) : "待首批（12/28 盤後）",
+    sp.plans ? "20日 " + stat(pp.d20) + "；60日 " + stat(pp.d60) + "；120日 " + stat(pp.d120) : "樣本不足",
+    "滿60日・事件≥30");
+  var ee = sp.ema || {}, en = Math.max((ee.d5 || {}).n || 0, (ee.d10 || {}).n || 0, (ee.d20 || {}).n || 0);
+  add("波段", "EMA 上穿（12/26・50/200）", sp.ema ? eta(en, 30) : "待首批（12/28 盤後）",
+    sp.ema ? "5日 " + stat(ee.d5) + "；10日 " + stat(ee.d10) + "；20日 " + stat(ee.d20) : "樣本不足",
+    "滿60日・事件≥30");
+  add("波段", "法人價量方向分", sp.dir ? eta(sp.dirEvents || 0, 30) : "待首批（12/28 盤後）",
+    sp.dir ? "已記錄 " + (sp.dirEvents || 0) + " 事件（去重）" +
+      ["支撐", "中性", "出貨", "逆勢接"].map(function (k) {
+        var x = (sp.dir.d20 || {})[k]; return "；" + k + " " + (x && x.n ? stat(x) : "累積中");
+      }).join("") : "樣本不足",
+    "滿60日・事件≥30・進計分上限15%");
+  var cur = null, t = null;
+  rows.forEach(function (r) {
+    if (r[0] !== cur) {
+      cur = r[0];
+      box.appendChild(h("h4", {}, "👻 " + cur + "影子"));
+      t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "計劃"), h("th", {}, "狀態・績效・門檻")));
+      box.appendChild(h("div", {class: "wrap"}, t));
+    }
+    t.appendChild(h("tr", {}, h("td", {style: "text-align:left;white-space:normal;vertical-align:top"}, h("b", {}, r[1])),
+      h("td", {style: "text-align:left;white-space:normal;word-break:break-word"}, r[2],
+        h("div", {class: "tag", style: "white-space:normal"}, r[3]),
+        h("div", {class: "tag", style: "white-space:normal"}, "門檻：" + r[4]))));
+  });
+  box.appendChild(h("p", {class: "note"}, "原則：影子滿樣本、週檢討判讀才升級；不因短期好看提前套用。非投資建議。"));
+  return box;
 }
 function perfBox() {
   var box = h("div", {class: "rv"});
