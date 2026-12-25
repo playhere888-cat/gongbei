@@ -56,7 +56,7 @@ check("無水平溢出", await ev(`document.documentElement.scrollWidth <= 391`)
 const labels = await ev(`[...document.querySelectorAll("button")].filter(b=>b.offsetParent).map(b=>b.innerText.trim().slice(0,20)).filter(Boolean)`);
 console.log("可見按鈕:", labels.join(" | "));
 for (const lab of [...new Set(labels)].slice(0, 14)) {
-  if (lab === "精簡" || lab === "詳細") { await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="選股"); if(b)b.click();})()`); await sleep(600);
+  if (["精簡", "詳細", "⚡ 交易模式", "🔬 研究模式"].includes(lab)) { await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="選股"); if(b)b.click();})()`); await sleep(600);
     await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="當沖"); if(b)b.click();})()`); await sleep(600); }
   const clicked = await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.offsetParent&&x.innerText.trim().startsWith(${JSON.stringify(lab.slice(0, 12))})); if(!b) return false; b.click(); return true;})()`);
   await sleep(700);
@@ -74,6 +74,24 @@ await ev(`window.__dtRender(true)`);
 await sleep(300);
 const y1 = await ev(`window.scrollY`);
 check("render(true) 保留捲動", Math.abs(y1 - y0) <= 2, `${y0}->${y1}`);
+// 2026-12-25 擴充：分頁列四鈕全見、標籤不換行、搜尋輸入、桌機、client 頁
+await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="選股"); if(b)b.click();})()`); await sleep(600);
+await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="當沖"); if(b)b.click();})()`); await sleep(600);
+const subRight = await ev(`Math.max(...[...document.querySelectorAll(".subnav button")].map(b=>b.getBoundingClientRect().right))`);
+check("手機分頁列四鈕全見", subRight <= 391, `right=${Math.round(subRight)}`);
+check("標籤不換行", await ev(`[...document.querySelectorAll(".badge,.pill")].every(e=>getComputedStyle(e).whiteSpace==="nowrap")`));
+await ev(`(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.innerText.trim()==="查詢"); if(b)b.click();})()`); await sleep(700);
+const typed = await ev(`(()=>{const e=document.querySelector("#q"); if(!e) return "none"; e.focus(); document.execCommand("insertText",false,"2330"); return e.value;})()`);
+await sleep(700);
+check("搜尋輸入可打字出建議", typed === "2330" && await ev(`document.body.innerText.includes("台積電")`), String(typed));
+await S("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+await S("Page.navigate", { url }); await sleep(5000);
+check("桌機無水平溢出", await ev(`document.documentElement.scrollWidth <= 1281`), await ev(`document.documentElement.scrollWidth + "px"`));
+if (!process.argv[2]) {
+  await S("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await S("Page.navigate", { url: url.replace("index.html", "client.html") }); await sleep(4000);
+  check("client頁手機無溢出有內容", await ev(`document.documentElement.scrollWidth <= 391 && document.body.innerText.length > 200`), await ev(`document.documentElement.scrollWidth + "px"`));
+}
 check("無 JS 錯誤", errors.length === 0, errors.slice(0, 3).join("; "));
 console.log(`\nSWEEP ${pass} PASS / ${fail} FAIL`);
 if (fails.length) console.log("失敗:", fails.join("\n"));
