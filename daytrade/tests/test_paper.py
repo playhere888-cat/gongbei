@@ -170,3 +170,10 @@ def test_buckets_gate_shadow(tmp_path, monkeypatch):
     out2 = paper.build()
     assert out2["gatedSkipped"] >= 1
     assert "3" not in {t["code"] for t in out2["tradesByDay"].get("2026-12-21", [])}
+
+def test_tail_half_reason():
+    assert paper.tail_half_reason({"fibZone": "高檔", "ma20Dev": 3}) == "斐波高檔"
+    assert "乖離" in paper.tail_half_reason({"fibZone": "中段", "ma20Dev": 16.2})
+    assert paper.tail_half_reason({"fibZone": "中段", "ma20Dev": 15.0}) is None
+    assert paper.tail_half_reason({}) is None
+    assert paper.tail_half_reason(None) is None

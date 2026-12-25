@@ -108,6 +108,19 @@ DAILY_STOP_PCT = -1.5    # 單日虧損達當日權益 -1.5% 停手（紙上閘�
 LOSE_STREAK_STOP = 2     # 連虧 2 筆當日停手
 SHORT_HEADWIND_PCT = 1.0 # 做空逆風影子：指數當日漲幅 ≥+1% 的做空候選只記錄對照不寫死
 RR_SHADOW = 1.2          # 做多 rr<1.2 影子對照門檻
+# 做多尾巴減半倉（2026-12-25 使用者直接套）：斐波高檔 2 筆 PF 0.16、乖離>15% 3 筆 PF 0.21，
+# 一筆跳空穿停損 -7.74% 吃掉大半獲利；高檔/高乖離紙上股數減半，不改選股與進出場。
+TAIL_MA_DEV = 15.0
+
+def tail_half_reason(pk):
+    """做多尾巴減半原因（無則 None）：斐波高檔或 MA20 乖離>15%。"""
+    pk = pk or {}
+    why = []
+    if pk.get("fibZone") == "高檔":
+        why.append("斐波高檔")
+    if pk.get("ma20Dev") is not None and pk["ma20Dev"] > TAIL_MA_DEV:
+        why.append(f"MA20乖離{pk['ma20Dev']:+.1f}%")
+    return "＋".join(why) or None
 
 
 def _ev_notional(e, day_start):
@@ -277,6 +290,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 shares = int(day_start * RISK_PCT / 100 / dist) if dist else 0
                 shares = min(shares, int(day_start * 0.25 / t["entry"]),
                              int(day_start * BUCKETS[kind][1] / 100 / t["entry"]))
+                tail = tail_half_reason(_pk) if kind == "longs" else None
+                if tail:
+                    shares //= 2
                 notional = shares * t["entry"]
                 hypo = {"date": date, "code": t["symbol"], "kind": kind,
                         "net": _cand_net(t, shares, short=kind != "longs"),
@@ -303,7 +319,8 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                "result": t["result"], "net": net,
                                "pct": round(net / notional * 100, 2) if notional else t.get("netPct"),
                                "shares": shares, "entry": t.get("entry"), "exit": t.get("exit"),
-                               "whyIn": "候選觸發進場價",
+                               "whyIn": "候選觸發進場價" + (f"（⚠️ 尾巴減半倉：{tail}）" if tail else ""),
+                               "tailHalf": tail,
                                "whyOut": {"target": "停利", "stop": "停損", "both": "停損", "close": "收盤出場",
                                           "breakeven": "保本出場（達目標70%後回進場價）",
                                           "trail": "移動停損（達標後回落目標距離50%）"}.get(t["result"], t["result"])})
