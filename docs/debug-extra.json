@@ -1,11 +1,11 @@
 {
  "run": "extra",
- "run_id": "20261225-174852",
- "started": "2026-12-25T17:48:52.120336+08:00",
- "summary": "✅32 ⚠️2 ❌2",
+ "run_id": "20261225-180356",
+ "started": "2026-12-25T18:03:56.577390+08:00",
+ "summary": "✅28 ⚠️6 ❌2",
  "notes": [
   "附加資料：3003 檔；資料日 {'val': '2026-12-24', 'margin': '2026-12-24', 'daytrade': '2026-12-28', 'revenue': '2026-11', 'eps': '2026Q3', 'tdcc': '2026-12-24', 'tdccPrev': '2026-12-18', 'dtStat': '2026-12-24'}",
-  "處置中 10 檔、即將處置 0 檔、近期出關 16 檔、再注意一次就處置 5 檔、最新注意 35 檔"
+  "處置中 10 檔、即將處置 0 檔、近期出關 11 檔、再注意一次就處置 5 檔、最新注意 35 檔"
  ],
  "funnel": [],
  "steps": [
@@ -13,7 +13,7 @@
    "name": "extra:twse_valuation",
    "status": "ok",
    "critical": false,
-   "ms": 1732,
+   "ms": 1472,
    "infos": {
     "http": "117490B application/json",
     "url": "https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL",
@@ -35,9 +35,9 @@
   },
   {
    "name": "extra:tpex_valuation",
-   "status": "ok",
+   "status": "warn",
    "critical": false,
-   "ms": 3490,
+   "ms": 40148,
    "infos": {
     "http": "158398B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis",
@@ -53,15 +53,19 @@
     ],
     "筆數": 899
    },
-   "warnings": [],
+   "warnings": [
+    "第1次失敗 https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis → TimeoutError('The read operation timed out')"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。"
+   ]
   },
   {
    "name": "extra:twse_margin",
    "status": "ok",
    "critical": false,
-   "ms": 1902,
+   "ms": 1940,
    "infos": {
     "http": "474714B application/json",
     "url": "https://openapi.twse.com.tw/v1/exchangeReport/MI_MARGN",
@@ -80,9 +84,9 @@
   },
   {
    "name": "extra:tpex_margin",
-   "status": "ok",
+   "status": "warn",
    "critical": false,
-   "ms": 1054,
+   "ms": 52876,
    "infos": {
     "http": "557448B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance",
@@ -99,15 +103,19 @@
     ],
     "筆數": 931
    },
-   "warnings": [],
+   "warnings": [
+    "第1次失敗 https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance → TimeoutError('The read operation timed out')"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。"
+   ]
   },
   {
    "name": "extra:twse_daytrade",
    "status": "ok",
    "critical": false,
-   "ms": 1096,
+   "ms": 1727,
    "infos": {
     "http": "88646B application/json",
     "url": "https://openapi.twse.com.tw/v1/exchangeReport/TWTB4U",
@@ -129,7 +137,7 @@
    "name": "extra:tpex_daytrade",
    "status": "ok",
    "critical": false,
-   "ms": 12394,
+   "ms": 3455,
    "infos": {
     "http": "110457B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/tpex_securities",
@@ -151,7 +159,7 @@
    "name": "extra:twse_revenue",
    "status": "ok",
    "critical": false,
-   "ms": 1580,
+   "ms": 1654,
    "infos": {
     "http": "611776B application/json",
     "url": "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
@@ -173,7 +181,7 @@
    "name": "extra:tpex_revenue",
    "status": "ok",
    "critical": false,
-   "ms": 1366,
+   "ms": 1504,
    "infos": {
     "http": "502811B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O",
@@ -195,7 +203,7 @@
    "name": "extra:twse_eps",
    "status": "ok",
    "critical": false,
-   "ms": 1469,
+   "ms": 1404,
    "infos": {
     "http": "408227B application/json",
     "url": "https://openapi.twse.com.tw/v1/opendata/t187ap14_L",
@@ -213,9 +221,9 @@
   },
   {
    "name": "extra:tpex_eps",
-   "status": "ok",
+   "status": "warn",
    "critical": false,
-   "ms": 685,
+   "ms": 74065,
    "infos": {
     "http": "330002B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap14_O",
@@ -227,15 +235,20 @@
     },
     "筆數": 903
    },
-   "warnings": [],
+   "warnings": [
+    "第1次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap14_O → TimeoutError('The read operation timed out')",
+    "第2次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap14_O → TimeoutError('The read operation timed out')"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。"
+   ]
   },
   {
    "name": "extra:twse_sector",
    "status": "ok",
    "critical": false,
-   "ms": 1764,
+   "ms": 2183,
    "infos": {
     "http": "1336219B application/json",
     "url": "https://openapi.twse.com.tw/v1/opendata/t187ap03_L",
@@ -254,7 +267,7 @@
    "name": "extra:tpex_sector",
    "status": "warn",
    "critical": false,
-   "ms": 46317,
+   "ms": 86455,
    "infos": {
     "http": "1086680B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O",
@@ -266,7 +279,8 @@
     "筆數": 903
    },
    "warnings": [
-    "第1次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O → TimeoutError('The read operation timed out')"
+    "第1次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O → TimeoutError('The read operation timed out')",
+    "第2次失敗 https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O → TimeoutError('The read operation timed out')"
    ],
    "error": null,
    "hints": [
@@ -277,7 +291,7 @@
    "name": "extra:tdcc",
    "status": "ok",
    "critical": false,
-   "ms": 2227,
+   "ms": 2288,
    "infos": {
     "http": "2423291B text/csv; charset=UTF-8",
     "實際欄位": [
@@ -299,7 +313,7 @@
    "name": "extra:twse_daytrade_stat",
    "status": "ok",
    "critical": false,
-   "ms": 1280,
+   "ms": 2028,
    "infos": {
     "http": "73953B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/dayTrading/TWTB4U?date=20261224&selectType=All&response=json",
@@ -317,7 +331,7 @@
    "name": "disp:twse_punish",
    "status": "ok",
    "critical": false,
-   "ms": 1770,
+   "ms": 512,
    "infos": {
     "http": "3089B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/announcement/punish?response=json",
@@ -331,7 +345,7 @@
    "name": "disp:tpex_disposal",
    "status": "ok",
    "critical": false,
-   "ms": 3879,
+   "ms": 7615,
    "infos": {
     "http": "13058B application/json",
     "url": "https://www.tpex.org.tw/openapi/v1/tpex_disposal_information",
@@ -345,7 +359,7 @@
    "name": "disp:twse_punish_hist",
    "status": "ok",
    "critical": false,
-   "ms": 1538,
+   "ms": 1585,
    "infos": {
     "http": "68519B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/announcement/punish?response=json&startDate=20261109&endDate=20261224",
@@ -357,23 +371,27 @@
   },
   {
    "name": "disp:tpex_disposal_hist",
-   "status": "ok",
+   "status": "warn",
    "critical": false,
-   "ms": 22151,
+   "ms": 37776,
    "infos": {
     "http": "130645B application/json;charset=UTF-8",
     "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=2026/11/09&endDate=2026/12/24&response=json",
     "筆數": 106
    },
-   "warnings": [],
+   "warnings": [
+    "第1次失敗 https://www.tpex.org.tw/www/zh-tw/bulletin/disposal?startDate=2026/11/09&endDate=2026/12/24&response=json → TimeoutError('The read operation timed out')"
+   ],
    "error": null,
-   "hints": []
+   "hints": [
+    "HTTP 403/429 或逾時：可能被擋雲端 IP 或請求太快 → 調高 config.request_delay；仍失敗就改用自架 runner 或本機排程。"
+   ]
   },
   {
    "name": "disp:twse_notice_hist",
    "status": "ok",
    "critical": false,
-   "ms": 1915,
+   "ms": 1852,
    "infos": {
     "http": "173947B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/announcement/notice?response=json&querytype=1&startDate=20261109&endDate=20261224",
@@ -387,7 +405,7 @@
    "name": "disp:tpex_notice_hist",
    "status": "ok",
    "critical": false,
-   "ms": 1730,
+   "ms": 558,
    "infos": {
     "http": "221178B application/json;charset=UTF-8",
     "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/attention?startDate=2026/11/09&endDate=2026/12/24&response=json",
@@ -401,7 +419,7 @@
    "name": "disp:twse_risk",
    "status": "ok",
    "critical": false,
-   "ms": 1263,
+   "ms": 852,
    "infos": {
     "http": "2251B application/json;charset=UTF-8",
     "url": "https://www.twse.com.tw/rwd/zh/announcement/notetrans?response=json&startDate=20261224&endDate=20261224",
@@ -415,7 +433,7 @@
    "name": "disp:tpex_risk",
    "status": "ok",
    "critical": false,
-   "ms": 3860,
+   "ms": 875,
    "infos": {
     "http": "989B application/json;charset=UTF-8",
     "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/warning?date=2026/12/24&response=json",
@@ -429,7 +447,7 @@
    "name": "overview:index:TWSE",
    "status": "ok",
    "critical": false,
-   "ms": 2870,
+   "ms": 2918,
    "infos": {
     "http": "2032B application/json;charset=UTF-8",
     "天數": 78,
@@ -443,7 +461,7 @@
    "name": "overview:index:TPEX",
    "status": "ok",
    "critical": false,
-   "ms": 10746,
+   "ms": 2667,
    "infos": {
     "http": "1747B application/json;charset=UTF-8",
     "天數": 78,
@@ -544,14 +562,10 @@
    "name": "overview:futures:day",
    "status": "error",
    "critical": false,
-   "ms": 12130,
+   "ms": 72,
    "infos": {},
-   "warnings": [
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>"
-   ],
-   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 279, in fetch_futures\n    q = _taifex(st, \"getQuoteList\", {\"MarketType\": mt, \"SymbolType\": \"F\", \"KindID\": \"1\", \"CID\": \"TXF\", \"ExpireMonth\": \"\",\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 271, in _taifex\n    raise ValueError(f\"期交所 {path} 失敗：{last}\")\nValueError: 期交所 getQuoteList 失敗：<HTTPError 403: 'Forbidden'>\n",
+   "warnings": [],
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 284, in fetch_futures\n    q = _taifex(st, \"getQuoteList\", {\"MarketType\": mt, \"SymbolType\": \"F\", \"KindID\": \"1\", \"CID\": \"TXF\", \"ExpireMonth\": \"\",\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 270, in _taifex\n    raise ValueError(f\"期交所 {path} 拒絕連線（HTTP 403）\") from None\nValueError: 期交所 getQuoteList 拒絕連線（HTTP 403）\n",
    "hints": [
     "非預期例外：看上面 traceback 最後幾行的檔名與行號"
    ]
@@ -560,14 +574,10 @@
    "name": "overview:futures:night",
    "status": "error",
    "critical": false,
-   "ms": 12089,
+   "ms": 60,
    "infos": {},
-   "warnings": [
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>"
-   ],
-   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 279, in fetch_futures\n    q = _taifex(st, \"getQuoteList\", {\"MarketType\": mt, \"SymbolType\": \"F\", \"KindID\": \"1\", \"CID\": \"TXF\", \"ExpireMonth\": \"\",\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 271, in _taifex\n    raise ValueError(f\"期交所 {path} 失敗：{last}\")\nValueError: 期交所 getQuoteList 失敗：<HTTPError 403: 'Forbidden'>\n",
+   "warnings": [],
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 284, in fetch_futures\n    q = _taifex(st, \"getQuoteList\", {\"MarketType\": mt, \"SymbolType\": \"F\", \"KindID\": \"1\", \"CID\": \"TXF\", \"ExpireMonth\": \"\",\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/gongbei/gongbei/daytrade/dt/overview.py\", line 270, in _taifex\n    raise ValueError(f\"期交所 {path} 拒絕連線（HTTP 403）\") from None\nValueError: 期交所 getQuoteList 拒絕連線（HTTP 403）\n",
    "hints": [
     "非預期例外：看上面 traceback 最後幾行的檔名與行號"
    ]
@@ -576,7 +586,7 @@
    "name": "overview:exright",
    "status": "ok",
    "critical": false,
-   "ms": 1886,
+   "ms": 3028,
    "infos": {
     "http": "29834B application/json",
     "筆數": 19
@@ -589,7 +599,7 @@
    "name": "overview:fut_oi",
    "status": "ok",
    "critical": false,
-   "ms": 427,
+   "ms": 1092,
    "infos": {
     "http": "3540B application/octet-stream"
    },
@@ -601,7 +611,7 @@
    "name": "outlook:us",
    "status": "ok",
    "critical": false,
-   "ms": 8069,
+   "ms": 8197,
    "infos": {
     "http": "8094B application/json;charset=utf-8",
     "檔數": 5
@@ -614,7 +624,7 @@
    "name": "outlook:taiex",
    "status": "ok",
    "critical": false,
-   "ms": 2715,
+   "ms": 2841,
    "infos": {
     "http": "2317B application/json;charset=UTF-8",
     "月份補抓": 2,
@@ -628,33 +638,15 @@
    "name": "outlook:txo",
    "status": "warn",
    "critical": false,
-   "ms": 88154,
+   "ms": 16166,
    "infos": {
     "txo解析": "原始 0 筆，解析 0 筆，CP分布 {}，P代號 0 筆，P價格欄 0 筆，範例 ",
-    "txo到期查詢": "202612W1 失敗 期交所 getQuoteList 失敗：<HTTPError 403: 'Forbidden'>",
+    "txo到期查詢": "202612W1 失敗 期交所 getQuoteList 拒絕連線（HTTP 403）",
     "txo賣權明細": "補入 0 筆",
     "txo結算CSV": "2026/12/21 第2次 HTTP Error 403: Forbidden"
    },
    "warnings": [
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
-    "TXO 即時行情未取得，改用結算 CSV 備援：期交所 getQuoteList 失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第1次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第2次失敗：<HTTPError 403: 'Forbidden'>",
-    "期交所 getQuoteList 第3次失敗：<HTTPError 403: 'Forbidden'>",
+    "TXO 即時行情未取得，改用結算 CSV 備援：期交所 getQuoteList 拒絕連線（HTTP 403）",
     "TXO 清單無可解析報價"
    ],
    "error": null,
@@ -664,7 +656,7 @@
    "name": "web",
    "status": "ok",
    "critical": false,
-   "ms": 34279,
+   "ms": 26236,
    "infos": {
     "盤後檢討": [
      "2026-12-24",
