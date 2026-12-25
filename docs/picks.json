@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-28",
- "generatedAt": "2026-12-25T06:48:03+08:00",
+ "generatedAt": "2026-12-25T17:34:10+08:00",
  "reason": null,
  "warnings": [],
  "picks": [],
@@ -63,7 +63,7 @@
     "族群同弱",
     "外資賣超"
    ],
-   "reason": "收跌2.2%、量2.2倍、成交3.5億、資訊服務同族群5檔轉弱、外資賣超",
+   "reason": "收跌2.2%、量2.2倍、成交3.5億、資訊服務同族群6檔轉弱、外資賣超",
    "posMax": [
     179,
     359
@@ -234,6 +234,14 @@
     "name": "競國",
     "market": "TWSE",
     "prevClose": 48.95,
+    "canShort": true,
+    "prevLimitUp": true
+   },
+   {
+    "symbol": "6922",
+    "name": "宸曜",
+    "market": "TPEX",
+    "prevClose": 266.0,
     "canShort": true,
     "prevLimitUp": true
    }
