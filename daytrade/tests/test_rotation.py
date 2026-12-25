@@ -1,5 +1,5 @@
 """族群輪動觀察標籤（2026-12-21）：只顯示不計分。"""
-from dt.rotation import defense_5d, sector_rotation
+from dt.rotation import sector_rotation
 
 
 def _snap(rows):
@@ -35,25 +35,3 @@ def test_rotation_no_leader():
 def test_rotation_small_sector():
     rows = [("1000", 110, 100, 5e8), ("1001", 103, 100, 2e8)]
     assert sector_rotation(_series(rows), {"1000": "網通", "1001": "網通"}) == {}
-
-
-def test_defense_hit():
-    highs = [120] + [110] * 12
-    closes = [110] * 12 + [100]
-    assert defense_5d(highs, closes) is True
-
-
-def test_defense_new_high():
-    highs = [110] * 12 + [130]
-    closes = [110] * 12 + [100]
-    assert defense_5d(highs, closes) is False
-
-
-def test_defense_above_ma5():
-    highs = [120] + [110] * 12
-    closes = [100] * 12 + [109]
-    assert defense_5d(highs, closes) is False
-
-
-def test_defense_short_data():
-    assert defense_5d([110] * 5, [100] * 5) is False

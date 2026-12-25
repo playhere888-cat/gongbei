@@ -134,6 +134,11 @@ def next_trading_days(after, n, skip=()):
     return out
 
 
+def trading_day_from(today, skip=()):
+    """今天是交易日就回今天，不然回下一個交易日（假日、休市日重跑時不能拿休市日當交易日）。"""
+    return next_trading_days((date.fromisoformat(today) - timedelta(days=1)).isoformat(), 1, skip)[0]
+
+
 def _rows(run, cfg, key, **fmt):
     with run.step(f"disp:{key}") as st:
         if not cfg["endpoints"].get(key):

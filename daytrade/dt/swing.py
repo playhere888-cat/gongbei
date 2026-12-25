@@ -77,7 +77,7 @@ def plans(closes, highs=None, lows=None, rsi=None, mg_warn=False, yoy=None, mom=
         return []
     highs, lows = highs or [], lows or []
     cl, atr = closes[-1], _atr(closes, highs, lows) or closes[-1] * 0.02
-    ma10, ma20, ma60, ma120 = _ma(closes, 10), _ma(closes, 20), _ma(closes, 60), _ma(closes, 120)
+    ma10, ma20, ma60 = _ma(closes, 10), _ma(closes, 20), _ma(closes, 60)
     hi, lo20 = max(closes), min(closes[-20:])
     lo60 = min(closes[-60:])
     def r2(x): return round(x, 2) if x is not None else None

@@ -579,30 +579,6 @@ def fetch_txo(run, cfg, spot):
                             rows.append({"sym": _sid, "strike": float(_m.group(1)), "cp": "P", "price": _pr, "exp": _em})
                     if _np:
                         break
-                for _c in _calls[:0]:
-                    _psym = re.sub(r"(\d)C(\d)", r"\g<1>P\g<2>", _c["sym"])
-                    for _path, _body in (("getQuoteList", {"MarketType": "0", "SymbolType": "O", "KindID": "1", "CID": "TXO", "SymbolID": _psym, "RowSize": "全部", "PageNo": "1"}),
-                                         ("getQuoteDetail", {"SymbolID": _psym})):
-                        try:
-                            _q = _taifex(st, _path, _body, cfg)
-                        except Exception as _ex:
-                            st.info("txo賣權查詢失敗", f"{_path} {_psym} {_ex}"[:120])
-                            continue
-                        _lst = _q.get("QuoteList") or ([_q] if _q.get("SymbolID") else [])
-                        _hit = False
-                        for x in _lst:
-                            if str(x.get("SymbolID") or "") != _psym:
-                                continue
-                            _pr = None
-                            for _k in ("PLastPrice", "PRefPrice", "CLastPrice", "CRefPrice", "LastPrice", "RefPrice"):
-                                if x.get(_k) not in (None, "", "-"):
-                                    _pr = float(str(x[_k]).replace(",", ""))
-                                    break
-                            if _pr is not None:
-                                rows.append({"sym": _psym, "strike": _c["strike"], "cp": "P", "price": _pr, "exp": _c["exp"]})
-                                _hit = True
-                        if _hit:
-                            break
                 st.info("txo賣權明細", f"補入 {sum(1 for r in rows if r['cp'] == 'P')} 筆")
             except Exception as ex:  # noqa: BLE001
                 st.warn(f"TXO 賣權明細查詢失敗：{ex}"[:160])

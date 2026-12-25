@@ -110,6 +110,16 @@ SHORT_HEADWIND_PCT = 1.0 # 做空逆風影子：指數當日漲幅 ≥+1% 的做
 RR_SHADOW = 1.2          # 做多 rr<1.2 影子對照門檻
 
 
+def _ev_notional(e, day_start):
+    """盤中訊號／隔日沖每筆名目（做空減半），不超過 10 萬／5 萬，也要放得進自己的分倉額度：
+    - 盤中訊號：額度的 2/3（空 1/3）。2026-12-25 修：12/24 額度由 15% 降到 5%（約 5 萬）後每筆仍是 10 萬，做多一筆都進不來；
+      比例沿用原本 15 萬額度配 10 萬／5 萬。
+    - 隔日沖：權益的 10%（空 5%），權益低於 100 萬時才不會少進一筆。"""
+    short = e.get("side") == "short"
+    share = 0.1 if e["type"] == "on" else BUCKETS["flow"][1] / 100 * 2 / 3
+    return min(50_000 if short else 100_000, int(day_start * share / (2 if short else 1)))
+
+
 def _cand_net(t, shares, short, stop_slip=True):
     """候選依實際股數重算淨損益（修正舊版 net×股數/1000 把低消 20 元等比例放大的誤差）。"""
     en, ex = t.get("entry"), t.get("exit")
@@ -123,6 +133,20 @@ def _cand_net(t, shares, short, stop_slip=True):
     if stop_slip and t.get("result") in ("stop", "both"):
         cost += round(en * shares * STOP_SLIP_PCT / 100)
     return round(sell - buy) - cost
+
+
+# 口徑變更紀錄（顯示在模擬帳戶頁）。數字是當時的值：以前用程式填，每天重算後舊紀錄的數字也跟著變（2026-12-25 改成固定文字）
+NOTES = [{"date": d, "text": t} for d, t in (
+    ("2026-12-17", "模擬帳戶建立：做多候選＋竭盡缺口做空，每筆固定風險 1%"),
+    ("2026-12-18", "加入當沖訊號（盤中選股/大單打入/大單連買連賣）、隔日沖四類與做空候選；當沖停損上限 -3%、做空倉位減半"),
+    ("2026-12-20", "新增分行情檢討（大盤當日漲跌 ±0.5% 分上漲/震盪/下跌），僅顯示不計分"),
+    ("2026-12-23", "口徑修正：單日總曝險上限＝當日權益 100%、隔日沖成本 0.4%→0.571%、滑價來回 0.1%、做空借券費假設 0.08%；歷史重算（舊口徑 +53.07%、202 筆不再採用）"),
+    ("2026-12-23", "候選離場改保本＋移動停損（使用者拍板）：漲幅達目標距離 70% 停損移進場價、達標後自最高點回落目標距離 50% 出場；竭盡缺口維持收盤出"),
+    ("2026-12-24", "漲停/跌停成交率假設 50%、候選停損滑價 0.2%、封頂 -3%→-3.2%、最大回落改逐筆；自動交易門檻：單策略 n≥20 且 PF>1.5"),
+    ("2026-12-24", "分倉＋風控閘門（使用者拍板）：隔日沖 50%、做多/做空/缺口各 15%、盤中訊號 5%（11:00 前），單筆風險 0.75%、單日 -1.5% 或連虧 2 筆停手"),
+    ("2026-12-24", "影子帳本＋漏斗：被曝險上限與風控擋下的照原進出場另外結算對照；額度依風報比/量比/成交值排序"),
+    ("2026-12-25", "修正：盤中訊號額度降到 5% 後每筆仍用 10 萬，做多訊號一筆都進不了帳；改成依額度縮小每筆金額，歷史重算"),
+)]
 
 
 def build(reviews_dir="data/reviews", flow_dir="data/flow",
@@ -148,7 +172,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
     idx_changes = taiex_changes(taiex_path)
     floor_saved = 0        # 封頂救回金額（原始 ret 低於 FLOOR_PCT 的部分）
     old_net_total = 0      # 舊口徑雙軌：同批交易舊假設淨損益合計
-    # 盤中訊號（大單打入/盤中選股/大單連買連賣）：每筆固定名目 NT$10 萬（做空 5 萬），ret 已扣 0.35% 成本、再扣滑價
+    # 盤中訊號（大單打入/盤中選股/大單連買連賣）：名目見 _ev_notional，ret 已扣 0.35% 成本、再扣滑價
     flow_by_date = {}
     for f in sorted(glob.glob(os.path.join(flow_dir, "*.json"))):
         try:
@@ -177,7 +201,6 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             ret = x.get(on_exit.get(x.get("k"), "ro"))
             if ret is None:
                 continue
-            notional = 50_000 if x.get("side") == "short" else 100_000
             on_rows.append({"date": date, "code": x.get("c"), "k": x.get("k"),
                             "sealQ": x.get("sealQ"), "sealTier": x.get("sealTier"),
                             "val": x.get("val") or 0,
@@ -185,7 +208,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             flow_by_date.setdefault(date, []).append(
                 {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2),
                  "code": x.get("c"), "name": x.get("n"), "z": x.get("close"), "_val": x.get("val") or 0,
-                 "_label": on_label.get(x.get("k"), "隔日沖"), "_notional": notional,
+                 "_label": on_label.get(x.get("k"), "隔日沖"),
                  "_fill": LIMIT_FILL if x.get("k") in ("lu", "ld") else 1.0,
                  # 出場價顯示實際隔日開/收盤價：ret 已扣成本，反推時先加回 costPct（2026-12-23）
                  "close": round(x["close"] * (1 + ((ret + (d.get("costPct") or 0.4)) / 100 if x.get("side") != "short" else -(ret + (d.get("costPct") or 0.4)) / 100)), 2) if x.get("close") else None,
@@ -286,7 +309,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                                           "trail": "移動停損（達標後回落目標距離50%）"}.get(t["result"], t["result"])})
             else:
                 e = item[1]
-                orig_notional = e.get("_notional") or (50_000 if e.get("side") == "short" else 100_000)
+                orig_notional = _ev_notional(e, day_start)
                 notional = round(orig_notional * e.get("_fill", 1.0))
                 bucket = "overnight" if e["type"] == "on" else "flow"
                 hypo = {"date": date, "code": e.get("code", ""), "kind": bucket,
@@ -352,29 +375,6 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         dd = by_day.setdefault(t["date"], {})
         k = dd.setdefault(t["kind"], {"n": 0, "net": 0, "win": 0})
         k["n"] += 1; k["net"] += t["net"]; k["win"] += 1 if t["net"] > 0 else 0
-    notes = [
-        {"date": "2026-12-17", "text": "模擬帳戶建立：做多候選＋竭盡缺口做空，每筆固定風險 1%"},
-        {"date": "2026-12-18", "text": "加入當沖訊號（盤中選股/大單打入/大單連買連賣，每筆名目 10 萬）"},
-        {"date": "2026-12-18", "text": "當沖停損上限 -3%、做空訊號倉位減半"},
-        {"date": "2026-12-18", "text": "加入隔日沖四類（強勢漲停/急跌翻紅/跌停放空/弱勢放空）與做空候選；歷史全部回補重算"},
-        {"date": "2026-12-20", "text": "新增分行情檢討（大盤當日漲跌 ±0.5% 分上漲/震盪/下跌），僅顯示不計分"},
-        {"date": "2026-12-23", "text": "口徑修正：單日總曝險上限＝當日權益 100%%（超額截斷 %d 筆）、做空候選接回結算、"
-         "隔日沖成本 0.4%%→0.571%%、全系統滑價來回 0.1%%、做空借券費假設 0.08%%；歷史重算，"
-         "權益由舊口徑 NT$1,530,703（+53.07%%、202 筆）變為 NT$%s（%+.2f%%、%d 筆）"
-         % (skipped, format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))},
-        {"date": "2026-12-23", "text": "曝險優先序改隔日沖先、盤中訊號次、候選最後（使用者定）；歷史重算，"
-         "權益由候選先 NT$1,079,607（+7.96%%、58 筆）變為 NT$%s（%+.2f%%、%d 筆），截斷 %d 筆"
-         % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades), skipped)},
-        {"date": "2026-12-23", "text": "候選離場改保本＋移動停損（使用者拍板）：漲幅達目標距離 70%% 停損移進場價、"
-         "達標後自最高點回落目標距離 50%% 出場（做空鏡像；竭盡缺口無目標距離維持收盤出）；舊口徑雙軌對照見選股績效頁。"
-         "歷史重算後權益 NT$%s（%+.2f%%、%d 筆）"
-         % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))},
-    ]
-    notes.append({"date": "2026-12-24", "text": "B 核心模式績效可信化：漲停/跌停成交率假設 50%%（名目減半）、"
-                  "候選停損滑價 0.2%%、封頂 -3%%→-3.2%%、maxDD 改逐筆；同批交易舊口徑權益 NT$%s（%+.2f%%），"
-                  "新口徑 NT$%s（%+.2f%%、%d 筆）。自動交易門檻：單策略 n≥20 且 PF>1.5。"
-                  % (format(CAPITAL + old_net_total, ","), old_net_total / CAPITAL * 100,
-                     format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))})
     trades_by_day = {}
     for t in trades:
         trades_by_day.setdefault(t["date"], []).append(
@@ -425,31 +425,17 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
               else t["kind"].startswith("隔日沖") if key == "overnight"
               else t["kind"] not in kind_bucket and not t["kind"].startswith("隔日沖"))]
         bucket_rows.append({"key": key, "label": label, "capPct": pct, **_agg(ts)})
-    notes.append({"date": "2026-12-24", "text": "分倉驗證＋風控閘門（使用者拍板）：隔日沖曝險上限 50%%、"
-                  "做多 15%%/做空 10%%/缺口 10%%/盤中訊號 15%%，總封頂 100%%；單筆風險 0.75%%、單日 -1.5%% 停手、"
-                  "連虧 2 筆停（擋下 %d 筆）；做空逆風（指數 ≥+1%%）先影子對照；做多 rr<1.2 已擋進場（2026-12-24）。"
-                  "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (gated_skipped, format(equity, ","),
-                  (equity - CAPITAL) / CAPITAL * 100, len(trades))})
-    notes.append({"date": "2026-12-24", "text": "1-4 調整（使用者拍板）：做多品質分層影子（量比/斐波/乖離，"
-                  "只標記對照不改選股）、盤中訊號紙上曝險限 11:00 前（擋下 %d 筆只記錄）、分倉再分配"
-                  "盤中 15%%→5%%、做空/缺口各 10%%→15%%（總封頂 100%%）、投信買超加權影子排序（昨日漲停扣分）。"
-                  "歷史重算權益 NT$%s（%+.2f%%、%d 筆）。" % (time_gated, format(equity, ","),
-                  (equity - CAPITAL) / CAPITAL * 100, len(trades))})
     def _led(rows):
         a = _agg(rows)
         a["avgPct"] = round(sum(r["pct"] for r in rows) / len(rows), 2) if rows else None
         return a
-    notes.append({"date": "2026-12-24", "text": "影子帳本＋漏斗＋額度依品質分配（使用者拍板）：曝險截斷與風控擋下"
-                  "照原進出場結算不計權益三組對照；做多漏斗追蹤跳空/未觸及/開盤不符，第二進場影子分開結算不推播；"
-                  "額度依風報比/量比/成交值排序不再先到先得，總曝險維持 100%%。歷史重算權益 NT$%s（%+.2f%%、%d 筆）。"
-                  % (format(equity, ","), (equity - CAPITAL) / CAPITAL * 100, len(trades))})
     return {"ledger": {k: _led(v) for k, v in ledger.items()},
             "funnel": {**funnel, "triggerRate": round(funnel["triggered"] / funnel["total"] * 100) if funnel["total"] else None},
             "secondEntry": _led(second_entry),
             "buckets": bucket_rows, "shadow": shadow_out, "gatedSkipped": gated_skipped, "timeGated": time_gated,
             "tradesByDay": trades_by_day, "byDay": by_day,
             "byRegime": by_regime(trades, taiex_changes(taiex_path)),
-            "notes": notes, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
+            "notes": NOTES, "capital": CAPITAL, "equity": equity, "pnl": equity - CAPITAL,
             "retPct": round((equity - CAPITAL) / CAPITAL * 100, 2),
             "trades": len(trades), "winRate": round(wins / len(trades) * 100) if trades else None,
             "maxDD": round(max_dd, 2), "curve": curve, "recent": trades[-10:][::-1],

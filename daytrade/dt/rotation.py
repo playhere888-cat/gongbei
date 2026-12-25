@@ -50,21 +50,6 @@ def sector_rotation(snaps, sectors):
     return out
 
 
-def defense_5d(highs, closes):
-    """三天未過高且跌破五日線 → True（防守提醒）。資料不足回 False。
-
-    三天未過高：最近 3 日最高價都沒超過再往前 10 日的最高價。
-    """
-    h = [x for x in highs if x]
-    c = [x for x in closes if x]
-    if len(h) < 13 or len(c) < 5:
-        return False
-    if max(h[-3:]) > max(h[-13:-3]):
-        return False
-    ma5 = sum(c[-5:]) / 5
-    return c[-1] < ma5
-
-
 def _clamp(x, lo=0.0, hi=1.0):
     return max(lo, min(hi, x))
 

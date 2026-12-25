@@ -757,7 +757,7 @@ function applyLiveIndex(ix) {
 var JS_ERRORS = [];
 window.addEventListener("error", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: String(e.message || e), src: e.filename, line: e.lineno}); if (JS_ERRORS.length > 50) JS_ERRORS.shift(); });
 window.addEventListener("unhandledrejection", function (e) { JS_ERRORS.push({t: new Date().toISOString(), msg: "promise: " + String(e.reason && e.reason.message || e.reason)}); });
-var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "web", "rereview", "futnight", "diagnose", "backfill", "backfill-inst"];
+var DEBUG_RUNS = ["live", "afternoon", "screen", "snapshot", "extra", "overnight", "futnight", "diagnose"];
 
 function trimRun(d) {
   // 回補類報告很大（上千個步驟）：只留摘要與有問題的步驟
@@ -783,7 +783,7 @@ async function debugBundle(btn) {
              ua: navigator.userAgent, screen: screen.width + "x" + screen.height + "@" + (window.devicePixelRatio || 1),
              theme: document.documentElement.getAttribute("data-theme") || "auto", online: navigator.onLine},
       jsErrors: JS_ERRORS,
-      market: MARKET ? {updated: MARKET.updated, dataDate: MARKET.dataDate, days: (MARKET.dates || []).length, stocks: (MARKET.stocks || []).length,
+      market: MARKET ? {updated: MARKET.updated, dataDate: MARKET.dataDate, days: (MARKET.dates || []).length, stocks: STOCKS.length,
                         loaded: STOCKS.length, asof: MARKET.asof, dispDate: MARKET.dispDate} : null,
       picks: PICKS ? {tradeDate: PICKS.tradeDate, generatedAt: PICKS.generatedAt, picks: (PICKS.picks || []).map(function (x) { return x.symbol; }),
                       gap: PICKS.gap ? {rules: PICKS.gap.rules, regime: PICKS.gap.regime, universe: (PICKS.gap.universe || []).length} : null} : null,
@@ -1773,7 +1773,7 @@ function tvDrawing(chart, series, box, key) {   // 趨勢線／BBAND 按鈕（�
     if (!autoState.trend) { infoLine.textContent = ""; if (autoState.bb) drawBB(); return; }
     var D = window.__tvData && window.__tvData[key];
     if (!D) return;
-    var at = autoTrend(D.closes), last = D.closes.length - 1, ext = Math.min(20, Math.round(last * 0.05));
+    var at = autoTrend(D.closes), last = D.closes.length - 1;
     var mk = function (fit, color, pts) {
       if (!fit || !pts.length) return;
       var s2 = chart.addLineSeries({ color: color, lineWidth: 3, lineStyle: 0, priceLineVisible: false, lastValueVisible: false });
@@ -1911,18 +1911,15 @@ function drawFibTV(box, O) {
   tvDrawing(chart, price, box, "fib");
 }
 function drawOutlook(cv, O) {
-  var oscActive = (typeof OSC_DEFS !== "undefined" && S.show) ? OSC_DEFS.filter(function (od) { return S.show.osc && S.show.osc[od.key]; }) : [];
-  cv.style.height = (340 + oscActive.length * 62) + "px";
+  cv.style.height = "340px";
   var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   var g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  var fg = css("--fg", "#222"), mute = css("--mute", "#888"), grid = css("--grid", "#8884"),
-      up = css("--up", "#e03131"), down = css("--down", "#2b8a3e"), acc = css("--accent", "#1c7ed6");
+  var mute = css("--mute", "#888"), up = css("--up", "#e03131"), acc = css("--accent", "#1c7ed6");
   var dates = O.series.dates, closes = O.series.closes, n = closes.length;
   var lo = Math.min.apply(null, closes), hi = Math.max.apply(null, closes);
-  ((O.fib || {}).retr || []).forEach(function (r) { if (r.price > lo && r.price < hi) {} });
   var pad = (hi - lo) * 0.05 || 100; lo -= pad; hi += pad;
   var padL = 6, padR = 82, padT = 10, padB = 20;
   var x = function (i) { return padL + i / (n - 1) * (W - padL - padR); };
@@ -3375,11 +3372,18 @@ function perfBox() {
   box.appendChild(pfGroupTable("被擋掉的候選若照做（濾網檢查）", P.whatIf, "開盤不符、跳空開高的候選，假設照樣做（開盤已過進場價就開盤進場，停損目標同距離平移）的結果；只做參考，不算進上面的績效。平均為負代表濾網擋得對。"));
   var G = P.gapShort;
   if (G && G.trades) box.appendChild(h("p", {class: "small"}, "🎯 竭盡缺口做空（另計）：" + G.trades + " 筆、勝率 " + G.winRate + "%、平均 " + fp(G.avg) + "、盈虧比 " + f2(G.payoff)));
+  var SH = (P.short || {}).all;
+  if (SH && SH.trades) box.appendChild(h("p", {class: "small"}, "🟩 做空候選（另計）：" + SH.trades + " 筆、勝率 " + SH.winRate + "%、平均 " + fp(SH.avg) + "、盈虧比 " + f2(SH.payoff)));
+  [["long", "做多"], ["short", "做空"]].forEach(function (k) {
+    var C = (P.minuteCheck || {})[k[0]];
+    if (C && C.checked) box.appendChild(h("p", {class: "small"}, "🔎 " + k[1] + "用 1 分 K 核對（" + C.traded + " 筆進場中有 " + C.checked + " 筆核對得到）：平均 " +
+      fp(C.minute.avg) + "，同一批用日 K 推估是 " + fp(C.daily.avg) + (C.flip ? "，賺賠相反 " + C.flip + " 筆" : "")));
+  });
   var M = P.minute || {};
   box.appendChild(h("p", {class: "note"},
     "判斷規則：開盤不在開盤區間不做；開盤已到進場價視為跳空不追；盤中碰到進場價才進場，之後先碰停損停損；漲幅達目標距離70%停損移進場價（保本），達標後移動停損（自最高點回落目標距離50%出場），都沒碰到收盤出場（2026-12-23 起，舊口徑雙軌對照）。" +
     "同一天停損、目標都碰到（標＊）時，先後用日 K 推估：開盤靠近低點視為先低後高，反之先高後低。" +
-    "有盤中 1 分 K 時另外核對實際先碰哪個" + (M.checked ? "（已核對 " + M.checked + " 筆，不一致 " + (M.diff || 0) + " 筆，標 ⚠️）" : "") + "，只標示、不改結果。" +
+    "有盤中 1 分 K 時另外核對實際先碰哪個" + (M.checked ? "（已核對 " + M.checked + " 筆，不一致 " + (M.diff || 0) + " 筆，標 ⚠️）" : "") + "，只標示、不改結果。日 K 推估的移動停利從當天最高點往回算，偏樂觀；1 分 K 核對照盤中通知的做法（到目標先出一半）。" +
     "勝負以扣成本後淨損益判斷。盈虧比＝平均賺 ÷ 平均賠；獲利因子＝總賺 ÷ 總賠。僅供檢討，不代表實際成交。"));
   return box;
 }
@@ -3422,7 +3426,7 @@ function reviewBox() {
     box.appendChild(h("details", {style: "margin:6px 0"}, h("summary", {}, "最近交易（點選展開）"),
       h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")),
         (P.recent || []).map(function (t) {
-          return h("tr", {onclick: function () { openStock(t.code); }},
+          return h("tr", {onclick: function () { openDetail(t.code); }},
             h("td", {}, t.date.slice(5)), h("td", {}, t.code + " " + t.name),
             h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
         })),
@@ -3441,7 +3445,6 @@ function reviewBox() {
   }
   var pc = ((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === D.date; })[0];
   if (pc) box.appendChild(h("p", {class: "small"}, "🧪 模擬帳戶當日損益 ", h("b", {class: rvCls(pc.net)}, money(pc.net) + " 元"), "・權益 NT$" + pc.equity.toLocaleString()));
-  var S = D.sum;
   var bd0 = ((MARKET.paper || {}).byDay || {})[D.date] || {};
   var totN = 0, totW = 0, totNet = 0;
   Object.keys(bd0).forEach(function (k) { totN += bd0[k].n; totW += bd0[k].win; totNet += bd0[k].net; });
@@ -3458,7 +3461,7 @@ function reviewBox() {
     else tileDetail.appendChild(h("div", {class: "wrap"}, h("table", {class: "tbl picks"},
       h("tr", {}, h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "進場→出場"), h("th", {}, "報酬"), h("th", {}, "損益")),
       rows.map(function (t) {
-        return h("tr", {onclick: function () { openStock(t.code); }},
+        return h("tr", {onclick: function () { openDetail(t.code); }},
           h("td", {}, h("b", {}, t.code), " " + t.name), h("td", {}, t.kind),
           h("td", {}, (t.entry == null ? "—" : f2(t.entry)) + " → " + (t.exit == null ? "收盤" : f2(t.exit)), h("div", {class: "tag"}, (t.whyIn || "") + (t.whyOut ? "・" + t.whyOut : ""))),
           h("td", {class: cls(t.pct)}, t.pct == null ? "—" : fp(t.pct)),
@@ -3928,7 +3931,6 @@ function redrawChart() {
 
   drawUserLines(cv, CH);
   var p = CH.s.p, i = CH.cross == null ? chartEnd() - 1 : Math.max(0, Math.min(CH.cross, p.c.length - 1));
-  var ma = MA_PERIODS.map(function (n) { return "MA" + n + " " + f2(p.ma[n][i]); }).join("　");
   var _pc = i > 0 ? p.c[i - 1] : p.c[i];
   var _cc = p.c[i] > _pc ? "#e03131" : p.c[i] < _pc ? "#2b8a3e" : "#868e96";
   document.getElementById("info").innerHTML = "<b style=\"color:#1971c2\">" + p.dates[i] + "</b>　開" + f2(p.o[i]) + " 高<span style=\"color:#e03131\">" + f2(p.h[i]) + "</span> 低<span style=\"color:#2b8a3e\">" + f2(p.l[i]) + "</span> 收<b style=\"color:" + _cc + "\">" + f2(p.c[i]) + "</b>　量" + fi(p.v[i]) + "張";

@@ -74,8 +74,8 @@ def test_floor_saved_and_slippage(tmp_path, monkeypatch):
               open("data/flow/2026-12-22.json", "w"))
     out = paper.build()
     t = out["tradesByDay"]["2026-12-22"][0]
-    assert t["pct"] == -3.2 and t["net"] == -1600          # 做空名目 5 萬×-3.2%（封頂含滑價，2026-12-24）
-    assert out["floorSaved"] == round(50_000 * 1.9 / 100)  # 原始 -5.1%（含滑價）封頂救回 1.9%
+    assert t["pct"] == -3.2 and t["net"] == round(-16_666 * 3.2 / 100)   # 做空名目＝盤中訊號額度 5 萬的 1/3（2026-12-25）
+    assert out["floorSaved"] == round(16_666 * 1.9 / 100)  # 原始 -5.1%（含滑價）封頂救回 1.9%
 
 
 def test_cand_net_min_fee_not_scaled():
