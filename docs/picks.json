@@ -1,6 +1,6 @@
 {
  "tradeDate": "2026-12-28",
- "generatedAt": "2026-12-25T18:36:46+08:00",
+ "generatedAt": "2026-12-25T21:41:45+08:00",
  "reason": null,
  "warnings": [],
  "picks": [],
@@ -79,115 +79,6 @@
    "tgtHiPct": -25.76,
    "avgVol5": 2170745,
    "rank": 2
-  },
-  {
-   "side": "short",
-   "market": "TWSE",
-   "symbol": "3023",
-   "name": "信邦",
-   "tradeDate": "2026-12-28",
-   "entryPrice": 307.0,
-   "stopPrice": 313.5,
-   "targetPrice": 292.0,
-   "riskReward": 2.31,
-   "volumeRatio": 2.34,
-   "changePct": -1.75,
-   "turnoverYi": 19.61,
-   "amp5": 6.59,
-   "sector": "電子零組件",
-   "tags": [
-    "收弱",
-    "族群同弱",
-    "投信賣超"
-   ],
-   "reason": "收跌1.7%、量2.3倍、成交19.6億、電子零組件同族群2檔轉弱、投信賣超",
-   "posMax": [
-    1078,
-    2156
-   ],
-   "atr14": 18.14,
-   "atrStop": 325.5,
-   "atrShares": 551,
-   "atrNotionalWan": 16.9,
-   "fibPos": 0.53,
-   "fibZone": "中段",
-   "fibDays": 21,
-   "ma20Dev": 7.27,
-   "tgtHiPct": -15.73,
-   "avgVol5": 3465771,
-   "rank": 3
-  },
-  {
-   "side": "short",
-   "market": "TWSE",
-   "symbol": "6472",
-   "name": "保瑞",
-   "tradeDate": "2026-12-28",
-   "entryPrice": 367.0,
-   "stopPrice": 374.5,
-   "targetPrice": 349.0,
-   "riskReward": 2.4,
-   "volumeRatio": 2.37,
-   "changePct": 2.28,
-   "turnoverYi": 14.76,
-   "amp5": 6.43,
-   "sector": "生技醫療",
-   "tags": [
-    "假突破",
-    "族群同弱"
-   ],
-   "reason": "假突破 20 日高後收回（+2.3%）、量2.4倍、成交14.8億、生技醫療同族群2檔轉弱",
-   "posMax": [
-    717,
-    1433
-   ],
-   "atr14": 23.57,
-   "atrStop": 391.0,
-   "atrShares": 424,
-   "atrNotionalWan": 15.6,
-   "fibPos": 0.72,
-   "fibZone": "高檔",
-   "fibDays": 21,
-   "ma20Dev": 18.02,
-   "tgtHiPct": -14.25,
-   "avgVol5": 1944238,
-   "rank": 4
-  },
-  {
-   "side": "short",
-   "market": "TPEX",
-   "symbol": "6423",
-   "name": "億而得",
-   "tradeDate": "2026-12-28",
-   "entryPrice": 110.0,
-   "stopPrice": 112.5,
-   "targetPrice": 104.5,
-   "riskReward": 2.2,
-   "volumeRatio": 4.15,
-   "changePct": -3.75,
-   "turnoverYi": 3.84,
-   "amp5": 9.13,
-   "sector": "半導體",
-   "tags": [
-    "收弱",
-    "族群同弱"
-   ],
-   "reason": "收跌3.8%、量4.2倍、成交3.8億、半導體同族群3檔轉弱",
-   "posMax": [
-    148,
-    295
-   ],
-   "atr14": 9.43,
-   "atrStop": 119.5,
-   "atrShares": 1060,
-   "atrNotionalWan": 11.7,
-   "fibPos": 0.689,
-   "fibZone": "高檔",
-   "fibDays": 21,
-   "ma20Dev": 21.58,
-   "tgtHiPct": -18.68,
-   "avgVol5": 1289074,
-   "rank": 5
   }
  ],
  "gap": {
