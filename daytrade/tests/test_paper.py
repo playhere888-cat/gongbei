@@ -205,3 +205,72 @@ def test_overnight_counts_only_buyable(tmp_path, monkeypatch):
     assert {t["code"] for ts in out["tradesByDay"].values() for t in ts} == {"1", "4"}
     assert out["shadow"]["onLocked"] == {"n": 1, "avgPct": 9.0, "winRate": 100}
     assert out["shadow"]["onUnknown"]["n"] == 2
+
+
+def _cand(sym, result, exit_, entry=100.0, stop=97.0, target=105.0, short=False):
+    if short:
+        stop, target = 103.0, 95.0
+    return {"symbol": sym, "name": sym, "entry": entry, "stop": stop, "target": target, "exit": exit_,
+            "result": result, "net": 1, "netPct": 1.0}
+
+
+def _acc(out):
+    return {a["key"]: a for a in out["accounts"]}
+
+
+def test_accounts_no_shared_room(tmp_path, monkeypatch):
+    # 各策略獨立帳戶：共用帳戶裡做多每天只放得下一檔（額度 15%），自己的帳戶三檔都進
+    _paper_dirs(tmp_path, monkeypatch)
+    json.dump({"date": "2026-12-22", "longs": [_cand(str(i), "target", 105.0) for i in range(3)], "shorts": [], "gapShorts": []},
+              open("data/reviews/2026-12-22.json", "w"))
+    out = paper.build()
+    a = _acc(out)["longs"]
+    assert [b for b in out["buckets"] if b["key"] == "longs"][0]["n"] == 1 == a["sharedN"]
+    assert a["n"] == 3 and a["equity"] == paper.CAPITAL + a["net"] == a["curve"][-1]["equity"]
+    assert a["enough"] is False and a["first"] == "2026-12-22"
+
+
+def test_accounts_stop_only_by_own_losses(tmp_path, monkeypatch):
+    # 缺口做空連虧 2 筆：共用帳戶當天停手、擋掉做多；分開算時只停缺口自己，也不受同檔去重影響
+    _paper_dirs(tmp_path, monkeypatch)
+    json.dump({"date": "2026-12-22", "longs": [_cand("1", "target", 105.0)], "shorts": [],
+               "gapShorts": [_cand(s, "close", 103.0, short=True) for s in ("1", "2", "3")]},
+              open("data/reviews/2026-12-22.json", "w"))
+    json.dump({"events": [{"type": "pick", "side": "short", "t": t, "ret": -1.0, "code": c, "name": c, "z": 100.0}
+                          for t, c in (("09:30:00", "7"), ("09:40:00", "8"), ("09:50:00", "9"))]},
+              open("data/flow/2026-12-22.json", "w"))
+    out = paper.build()
+    a = _acc(out)
+    assert not [t for t in out["tradesByDay"]["2026-12-22"] if t["kind"] == "做多候選"]
+    assert a["longs"]["n"] == 1 and a["longs"]["net"] > 0
+    assert a["gapShorts"]["n"] == 2 and a["gapShorts"]["gated"] == 1   # 自己連虧 2 筆還是會停
+    assert a["flow"]["n"] == 2 and a["flow"]["gated"] == 1
+
+
+def test_accounts_keep_buyable_and_time_gate(tmp_path, monkeypatch):
+    # 買不到的漲停、11:00 後的盤中訊號，分開算也一樣不進帳；沒交易的策略維持 100 萬
+    _paper_dirs(tmp_path, monkeypatch)
+    row = lambda c: {"c": c, "n": "測", "k": "lu", "side": "long", "close": 100.0, "val": 1, "ro": 2.0}
+    json.dump({"rows": [row("1"), row("2")], "costPct": 0.571}, open("data/overnight/2026-12-24.json", "w"))
+    _entries("2026-12-24", ["1"])
+    doc = json.load(open("data/flow/2026-12-24.json"))
+    doc["events"] = [{"type": "pick", "side": "long", "t": t, "ret": 1.0, "code": c, "name": c, "z": 100.0}
+                     for t, c in (("10:00:00", "5"), ("11:30:00", "6"))]
+    json.dump(doc, open("data/flow/2026-12-24.json", "w"))
+    a = _acc(paper.build())
+    assert [t["code"] for t in a["overnight"]["list"]] == ["1"]
+    assert a["overnight"]["net"] == round(50_000 * 2.0 / 100)   # 漲停成交率 50% 照舊
+    assert [t["code"] for t in a["flow"]["list"]] == ["5"] and a["flow"]["net"] == round(100_000 * 0.9 / 100)
+    assert a["shorts"]["n"] == 0 and a["shorts"]["equity"] == paper.CAPITAL and a["shorts"]["maxDD"] == 0
+
+
+def test_accounts_rank_enough_first(tmp_path, monkeypatch):
+    # 滿 20 筆的排前面：一筆大賺不會排第一
+    _paper_dirs(tmp_path, monkeypatch)
+    for i in range(20):
+        json.dump({"date": f"2026-11-{i + 1:02d}", "longs": [_cand("1", "close", 100.6)], "shorts": [], "gapShorts": []},
+                  open(f"data/reviews/2026-11-{i + 1:02d}.json", "w"))
+    json.dump({"date": "2026-12-22", "longs": [], "shorts": [_cand("2", "target", 80.0, short=True)], "gapShorts": []},
+              open("data/reviews/2026-12-22.json", "w"))
+    out = paper.build()["accounts"]
+    assert out[0]["key"] == "longs" and out[0]["enough"] and out[1]["key"] == "shorts" and out[1]["retPct"] > out[0]["retPct"]

@@ -2627,9 +2627,10 @@ function renderPicks() {
   if (on("on")) { box.appendChild(overnightBox()); return box; }
   if (on("sh")) { loadExtra(); box.appendChild(shadowPage()); return box; }
   if (on("rv")) { loadExtra();  // 2026-12-24 績效・模擬合併：權益→分倉→策略一表→明細，標籤分組縮合、預設只開重點，重複數字只出現一次
+    var ab = accountsBox(); if (ab) box.appendChild(ab);
     var eq = equityBox(); if (eq) box.appendChild(eq);
     var cpt = corePerfTable();
-    if (cpt) box.appendChild(foldBox("核心", "🎯 各策略績效一表", "分倉驗證・自動門檻 n≥20 且 PF>1.5", true, cpt));
+    if (cpt) box.appendChild(foldBox("對照", "🎯 共用帳戶細項", "各類訊號一表・影子對照・自動門檻 n≥20 且 PF>1.5", !((MARKET.paper || {}).accounts || []).length, cpt));
     var pfFold = foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
       PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…"));
     box.appendChild(pfFold);
@@ -2678,7 +2679,7 @@ function renderPicks() {
   }
   // B 核心模式首頁摘要（2026-12-24）：紙上權益一行＋隔日沖正式名單計數，觀察訊號不佔首頁
   var PP = MARKET.paper;
-  if (PP) box.appendChild(h("p", {class: "note"}, "🧪 紙上 NT$" + PP.equity.toLocaleString() + "（" + fp(PP.retPct) + "・" + PP.trades +
+  if (PP) box.appendChild(h("p", {class: "note"}, "🧪 紙上（共用帳戶）NT$" + PP.equity.toLocaleString() + "（" + fp(PP.retPct) + "・" + PP.trades +
     " 筆・maxDD逐筆 " + PP.maxDD + "%" + (PP.oldRetPct != null ? "・舊口徑 " + fp(PP.oldRetPct) : "") + "）"));
   var ON = MARKET.ov && MARKET.ov.overnight && MARKET.ov.overnight.today;
   if (ON && ON.rows && ON.rows.length) {
@@ -2962,12 +2963,51 @@ function foldBox(tag, title, sub, open, body) {
   d.appendChild(h("div", {class: "foldbody"}, body));
   return d;
 }
+function accountsBox() {
+  // 各策略各自一個 100 萬帳戶（2026-12-25 使用者要求分開算）：不搶額度、不互相觸發停手；走勢圖共用同一個刻度才能直接比高低
+  var P = MARKET.paper || {}, A = P.accounts || [];
+  if (!A.length) return null;
+  var need = P.minTrades || 20, box = h("div", {class: "card flat rv"});
+  box.appendChild(h("h3", {}, "📊 各策略分開算"));
+  box.appendChild(h("p", {class: "note"}, "每個策略各自一個 100 萬帳戶，" + md(A[0].curve[0].date) + "～" + md(A[0].curve[A[0].curve.length - 1].date) +
+    "，成本、滑價和停手規則都一樣。點策略看每一筆。"));
+  if (!A.some(function (a) { return a.enough; })) box.appendChild(h("p", {class: "warn"}, "每個策略都不到 " + need + " 筆，還不能判斷誰比較好。"));
+  var all = [0];
+  A.forEach(function (a) { a.curve.forEach(function (c) { all.push((c.equity / P.capital - 1) * 100); }); });
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), W = 300, H = 44;
+  if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
+  var Y = function (v) { return (4 + (hi - v) / (hi - lo) * (H - 8)).toFixed(1); };
+  var cell = function (lab, val, c) { return h("div", {}, h("div", {class: "tag"}, lab), h("b", {class: c || ""}, val)); };
+  A.forEach(function (a) {
+    // 從 100 萬起算，第一天就有損益才看得出來
+    var pts = [["起始", 0]].concat(a.curve.map(function (c) { return [md(c.date), (c.equity / P.capital - 1) * 100]; }));
+    var X = function (i) { return (4 + i / (pts.length - 1) * (W - 8)).toFixed(1); }, last = pts.length - 1;
+    var sp = h("div", {class: "acspark"});
+    sp.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + a.label + " 累積報酬走勢，目前 " + fp(a.retPct) + '">' +
+      '<line x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="z"/>' +
+      '<polyline points="' + pts.map(function (p, i) { return X(i) + "," + Y(p[1]); }).join(" ") + '"/>' +
+      pts.map(function (p, i) { return '<rect x="' + ((i - 0.5) / last * W).toFixed(1) + '" y="0" width="' + (W / last).toFixed(1) + '" height="' + H + '" class="hit"><title>' + p[0] + " " + fp(p[1]) + "</title></rect>"; }).join("") + "</svg>";
+    box.appendChild(h("div", {class: "acrow", role: "button", tabindex: "0", title: "點看每一筆",
+        onclick: function () { stratModal(Object.assign({}, a, {kind: a.label})); },
+        onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } }},
+      h("div", {class: "achead"}, h("span", {class: "sname"}, a.label + " ›"),
+        a.enough ? null : h("span", {class: "badge warn"}, "資料不足"),
+        h("b", {class: "acret " + cls(a.retPct)}, a.n ? fp(a.retPct) : "—")),
+      sp,
+      h("div", {class: "acgrid"}, cell("筆數", a.n), cell("勝率", a.winRate == null ? "—" : a.winRate + "%"),
+        cell("平均每筆", fp(a.avgPct), cls(a.avgPct)), cell("獲利因子", a.pf == null ? "—" : f2(a.pf)), cell("最大回落", a.n ? a.maxDD.toFixed(2) + "%" : "—"))));
+  });
+  box.appendChild(h("p", {class: "note"}, "走勢圖都用同一個刻度，虛線是 100 萬本金。獲利因子＝總賺 ÷ 總賠，大於 1 才是賺。每筆金額照各策略原本的規則，候選最多約 25 萬、訊號和隔日沖約 5～10 萬，所以比較時也要看平均每筆。" +
+    "隔日沖漲停、跌停的股票 12/22 起才有買不買得到的紀錄，之前的不算。做多、做空候選的出場先後用日 K 推估，偏樂觀。"));
+  return box;
+}
 function equityBox() {
   // 績效・模擬合併頁首：權益→分倉，數字只出現一次（策略一表/檢討不再重複）
   var P = MARKET.paper;
   if (!P) return null;
   var box = h("div", {class: "card flat rv"});
-  box.appendChild(h("h3", {}, "📊 績效・模擬"));
+  box.appendChild(h("h3", {}, (P.accounts || []).length ? "🧺 共用帳戶（對照）" : "📊 績效・模擬"));
+  if ((P.accounts || []).length) box.appendChild(h("p", {class: "note"}, "五個策略共用一個 100 萬，會互相搶額度、一起停手，下面各策略的數字不是獨立成績。"));
   var tiles = [["紙上權益", "NT$" + P.equity.toLocaleString(), (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + " 元", cls(P.pnl)],
     ["報酬", fp(P.retPct), P.oldRetPct != null ? "舊口徑 " + fp(P.oldRetPct) : "", cls(P.retPct)],
     ["筆數・勝率", P.trades + " 筆", "勝率 " + P.winRate + "%", ""],
@@ -3015,7 +3055,8 @@ function equityBox() {
 function stratModal(r) {
   // 策略彈窗（2026-12-24）：點策略看選出的股＋進出場位子，資料來自紙上 tradesByDay 全部逐筆
   var P = MARKET.paper || {}, rows = [];
-  Object.keys(P.tradesByDay || {}).sort().reverse().forEach(function (d) {
+  if (r.list) rows = r.list.slice().reverse();   // 獨立帳戶自帶逐筆
+  else Object.keys(P.tradesByDay || {}).sort().reverse().forEach(function (d) {
     (P.tradesByDay[d] || []).forEach(function (t) { if (t.kind === r.kind) rows.push(Object.assign({date: d}, t)); });
   });
   var bg = h("div", {class: "sheetbg", onclick: function (e) { if (e.target === bg) bg.remove(); }});
@@ -3031,7 +3072,7 @@ function stratModal(r) {
     rows.forEach(function (x) {
       t.appendChild(h("tr", {class: BY_CODE[x.code] ? "clk" : "",
           onclick: BY_CODE[x.code] ? function () { bg.remove(); openDetail(x.code); } : null},
-        h("td", {}, h("b", {}, x.code), " " + x.name, h("div", {class: "tag"}, md(x.date))),
+        h("td", {}, h("b", {}, x.code), " " + x.name, h("div", {class: "tag"}, md(x.date) + (r.list && x.kind !== r.kind ? "・" + x.kind.replace("隔日沖・", "") : ""))),
         h("td", {}, pfNum(x.entry) + " → " + pfNum(x.exit),
           h("div", {class: "tag"}, (x.whyIn || "") + (x.whyOut ? "・" + x.whyOut : ""))),
         h("td", {class: cls(x.pct)}, fp(x.pct), h("div", {class: "tag"}, money(x.net) + " 元"))));
