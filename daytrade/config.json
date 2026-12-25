@@ -270,7 +270,7 @@
     "chg_max": -1.0,
     "close_pos_max": 0.4,
     "rr_min": 1.0,
-    "max_picks": 5,
+    "max_picks": 2,
     "vol_ratio_min": 1.5,
     "amp5_min": 2.5,
     "turnover_min": 100000000,

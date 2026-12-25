@@ -1,6 +1,8 @@
 import json, os, sys, tempfile, unittest
 from datetime import datetime, timedelta
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from unittest import mock
+
 from dt import live
 from dt.debug import TZ
 
@@ -847,6 +849,11 @@ class TOvernightEntry(unittest.TestCase):
         self.assertIn("未驗證、需確認融券", out[1])
         no_book = {"code": "NB", "name": "N", "z": 110.0, "y": 100.0, "l": 100.0, "h": 110.0, "v": 1}
         self.assertIn("資料不足", mon.overnight_entry(no_book, t)[1])
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(live, "FLOW_DIR", td):   # 買得到的紀錄要存檔，隔日沖績效才查得到
+            live.save_flow(mon, "2026-12-23", {})
+            with open(os.path.join(td, "2026-12-23.json"), encoding="utf-8") as f:
+                es = {e["code"]: e for e in json.load(f)["onEntry"]}
+        self.assertEqual({c: e["book"] for c, e in es.items()}, {"OU": True, "OD": True, "NB": False})
 
 
 class TUniverseSplit(unittest.TestCase):

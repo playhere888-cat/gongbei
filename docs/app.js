@@ -1340,7 +1340,7 @@ function overnightBox() {
   });
   c.appendChild(h("details", {style: "margin-top:6px"}, h("summary", {}, "📐 策略規則與回測"),
     h("div", {class: "small meta", style: "margin-top:4px"}, "大盤：" + (T.regime || "—") + "・近 3 日 " + (T.m3 > 0 ? "+" : "") + f2(T.m3) + "%；放空兩類只在空頭趨勢且大盤近 3 日下跌時列出（今天" + (T.shortOk ? "開放" : "不列") + "）"),
-    h("div", {style: "margin-top:6px"}, h("b", {class: "small"}, "近 " + N.btDays + " 日回測（扣成本 0.571%，含滑價）")), bt,
+    h("div", {style: "margin-top:6px"}, h("b", {class: "small"}, "近 " + N.btDays + " 日回測（扣成本 0.571%，含滑價；假設漲停都買得到，會高估）")), bt,
     h("p", {class: "note"}, "強勢漲停＝收漲停但盤中曾打開、長紅實體 ≥ 60%、量 < 5 日均量 3 倍；急跌翻紅＝跌 ≥ 5% 但收紅 K、收在當日上半部、不爆量；跌停放空＝跌停曾打開、長黑、上影短、不爆量、開盤沒大跳空；弱勢放空＝跌 7% 以上收最低、長黑無上影、不爆量。爆量四類都明顯變差。放空樣本多來自 2026，2024／2025 空頭日是賠的。只是觀察名單，不是買賣建議。")));
   c.appendChild(overnightHowTo());
   box.appendChild(c);
@@ -2819,7 +2819,7 @@ function gapBox() {
 // ---------- 訊號績效看板（累積勝率、期望值） ----------
 
 function cumChart(groups) {
-  var gs = groups.filter(function (g) { return g.cum && g.cum.length > 1; });
+  var gs = groups.filter(function (g) { return g.cum && g.cum.length > 1 && !/_x$/.test(g.kind); });   // _x＝隔日沖買不到的對照組，不畫進績效曲線
   if (!gs.length) return null;
   var W = 640, H = 180, pad = 28;
   var all = gs.flatMap(function (g) { return g.cum.map(function (p) { return p[1]; }); });
@@ -3152,7 +3152,7 @@ function corePerfTable() {
     t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
         onclick: function () { stratModal(r); }},
       h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%" +
-        (r.kind.indexOf("隔日沖") === 0 ? "・⚠️ PF 含漲停必成交假設" : ""))),
+        (r.kind.indexOf("隔日沖") === 0 ? "・只算買得到的" : ""))),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
       h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
       h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "⚠️ 證據不足" : "PF不足"))));
@@ -3182,6 +3182,10 @@ function corePerfTable() {
         "；昨日漲停：" + sh.prevLu.n + " 筆・平均 " + fp(sh.prevLu.avgPct) +
         "。影子排序投信 +1.5、昨日漲停 -1.0，不寫死，累積 20 筆再議。" +
         (sh.lateFlow ? " 盤中訊號 11:00 後時段閘門擋下 " + sh.lateFlow.n + " 筆・平均 " + fp(sh.lateFlow.avgPct) + "（只記錄不佔曝險）。" : ""))) : null,
+    sh.onLocked ? h("div", {class: "evcard warnside"}, h("b", {}, "⚠️ 隔日沖買不到的（不計入績效）"),
+      h("div", {class: "evmeta"}, "收漲停或跌停、盤中 12:00 後沒有買得到的紀錄：" + sh.onLocked.n + " 筆" + (sh.onLocked.n ? "・平均 " + fp(sh.onLocked.avgPct) : "") +
+        "；紀錄不足無法確認：" + sh.onUnknown.n + " 筆" + (sh.onUnknown.n ? "・平均 " + fp(sh.onUnknown.avgPct) : "") +
+        "。這些實際上可能根本沒成交，算進績效會高估。")) : null,
     sh.sealHigh ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 封板品質影子（隔日沖）"),
       h("div", {class: "evmeta"}, "高：" + sh.sealHigh.n + " 筆" + (sh.sealHigh.n ? "・平均 " + fp(sh.sealHigh.avgPct) : "") +
         "；中：" + sh.sealMid.n + " 筆" + (sh.sealMid.n ? "・平均 " + fp(sh.sealMid.avgPct) : "") +
@@ -3379,6 +3383,12 @@ function perfBox() {
       GS.groups.map(function (g) { return h("tr", {}, h("td", {}, g.label), h("td", {}, g.winRate + "%"), h("td", {class: cls(g.avg)}, fp(g.avg)), h("td", {class: cls(g.worst)}, fp(g.worst))); }))),
     h("p", {class: "note"}, md(GS.from) + " 起 " + GS.traded + " 筆，其中 " + GS.checked + " 筆有足夠的 1 分 K 可以核對。漲到停損就用當時的取樣價回補，沒碰到就收盤回補。"))
     : h("p", {class: "small"}, "🧪 缺口做空停損試算：" + md(GS.from) + " 起記錄，還沒有核對得到的交易。"));
+  var GM = P.gapMktOpen;
+  if (GM) box.appendChild(GM.n ? h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "🧪 缺口做空看大盤開盤（只記錄）"),
+    h("div", {class: "wrap"}, h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "當天大盤"), h("th", {}, "筆數/天數"), h("th", {}, "勝率"), h("th", {}, "平均")),
+      GM.groups.map(function (g) { return h("tr", {}, h("td", {}, g.label), h("td", {}, g.trades + "/" + g.days), h("td", {}, g.winRate == null ? "—" : g.winRate + "%"), h("td", {class: cls(g.avg)}, fp(g.avg))); }))),
+    h("p", {class: "note"}, md(GM.from) + " 起 " + GM.n + " 筆。大盤開盤用全市場個股的開盤跳空依成交金額加權估計。每組滿 20 筆再看要不要改規則。"))
+    : h("p", {class: "small"}, "🧪 缺口做空看大盤開盤：" + md(GM.from) + " 起記錄，還沒有交易。"));
   var MW = P.maDevWatch;
   if (MW) box.appendChild(MW.days ? h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "🧪 月線乖離觀察（只記錄）"),
     h("div", {class: "wrap"}, h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "分組"), h("th", {}, "進場/候選"), h("th", {}, "照計畫平均"), h("th", {}, "開盤買收盤賣")),

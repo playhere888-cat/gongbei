@@ -50,6 +50,13 @@ def _paper_dirs(tmp_path, monkeypatch):
         os.makedirs(d)
 
 
+def _entries(day, codes, **kv):
+    """隔日沖進場紀錄：只有留下「買得到」紀錄的漲停股才進帳（2026-12-25）。"""
+    path = f"data/flow/{day}.json"
+    json.dump({"events": [], "onEntry": [{"code": c, "side": "long", "t": "12:30:00", "z": 100.0, "book": True, **kv} for c in codes]},
+              open(path, "w"))
+
+
 def test_exposure_cap_boundary(tmp_path, monkeypatch):
     # 曝險上限＝當日權益 100%：10 筆隔日沖×10 萬剛好 100 萬全進，第 11 筆截斷（2026-12-23）
     _paper_dirs(tmp_path, monkeypatch)
@@ -57,6 +64,7 @@ def test_exposure_cap_boundary(tmp_path, monkeypatch):
              "val": 100 - i, "ro": 1.0} for i in range(11)]
     json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
               open("data/overnight/2026-12-22.json", "w"))
+    _entries("2026-12-22", [str(1000 + i) for i in range(11)])
     out = paper.build()
     # 分倉後隔日沖上限 50%：5 筆×10 萬進，其餘截斷（2026-12-24）
     assert out["trades"] == 5 and out["skippedTrades"] == 6
@@ -100,6 +108,7 @@ def test_exposure_priority_overnight_first(tmp_path, monkeypatch):
                           "exit": 103.0, "result": "target", "net": 3000}],
                "shorts": [], "gapShorts": []},
               open("data/reviews/2026-12-22.json", "w"))
+    _entries("2026-12-22", [str(1000 + i) for i in range(11)])
     out = paper.build()
     kinds = [t["kind"] for t in out["tradesByDay"]["2026-12-22"]]
     # 分倉：隔日沖 5 筆（50%）＋候選保留額度也進，不再被擠掉
@@ -135,6 +144,7 @@ def test_limit_fill_discount_and_by_kind(tmp_path, monkeypatch):
              "val": 100 - i, "ro": 2.0} for i in range(10)]
     json.dump({"date": "2026-12-22", "rows": rows, "settled": "2026-12-23"},
               open("data/overnight/2026-12-22.json", "w"))
+    _entries("2026-12-22", [str(1000 + i) for i in range(11)])
     out = paper.build()
     assert out["trades"] == 5 and out["curve"][0]["exposure"] == 500_000  # 分倉 50%
     # 每筆名目 5 萬×(2.0-0.171)% ≈ 915
@@ -157,6 +167,7 @@ def test_buckets_gate_shadow(tmp_path, monkeypatch):
         {"symbol": "9998", "name": "高rr", "entry": 100.0, "stop": 97.0, "target": 105.0,
          "exit": 105.0, "result": "target", "net": 5000, "netPct": 5.0}],
         "shorts": [], "gapShorts": []}, open("data/reviews/2026-12-22.json", "w"))
+    _entries("2026-12-22", [str(1000 + i) for i in range(11)])
     out = paper.build()
     on = [b for b in out["buckets"] if b["key"] == "overnight"][0]
     assert on["n"] == 5 and on["capPct"] == 50
@@ -177,3 +188,20 @@ def test_tail_half_reason():
     assert paper.tail_half_reason({"fibZone": "中段", "ma20Dev": 15.0}) is None
     assert paper.tail_half_reason({}) is None
     assert paper.tail_half_reason(None) is None
+
+
+def test_overnight_counts_only_buyable(tmp_path, monkeypatch):
+    # 隔日沖只算買得到的（2026-12-25 使用者拍板）：鎖死、紀錄不足的漲停不進帳，另列對照；沒收漲停的照算
+    _paper_dirs(tmp_path, monkeypatch)
+    row = lambda c, k="lu", **kv: {"c": c, "n": "測", "k": k, "side": "long", "close": 100.0, "val": 1, "ro": 2.0, "rc": 1.0, **kv}
+    json.dump({"rows": [row("1"), row("2", ro=9.0), row("3"), row("4", k="rev")], "costPct": 0.571},
+              open("data/overnight/2026-12-24.json", "w"))
+    json.dump({"rows": [row("5")], "costPct": 0.571}, open("data/overnight/2026-12-18.json", "w"))   # 那天沒留紀錄
+    _entries("2026-12-24", ["1"])
+    doc = json.load(open("data/flow/2026-12-24.json"))
+    doc["onEntry"].append({"code": "3", "side": "long", "t": "12:30:00", "z": 100.0, "book": False})   # 沒有委買賣資料、價格已在漲停
+    json.dump(doc, open("data/flow/2026-12-24.json", "w"))
+    out = paper.build()
+    assert {t["code"] for ts in out["tradesByDay"].values() for t in ts} == {"1", "4"}
+    assert out["shadow"]["onLocked"] == {"n": 1, "avgPct": 9.0, "winRate": 100}
+    assert out["shadow"]["onUnknown"]["n"] == 2

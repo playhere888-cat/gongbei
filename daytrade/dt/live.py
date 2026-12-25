@@ -300,7 +300,7 @@ class Monitor:
         if not kind or ("on_entry", code) in self.sent:
             return None
         self.sent.add(("on_entry", code))
-        self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2))
+        self._event(now_ts, type="on_entry", code=code, name=q.get("name", ""), side="long" if pct > 0 else "short", z=z, pct=round(pct, 2), book=has_book)
         return (q.get("v") or 0) * z, f"🌙 {'🟥做多' if pct > 0 else '🟩做空'} {code} {q.get('name','')} {kind}：進場價 {z:g}（{pct:+.2f}%），收盤進場、隔日開盤出{note}", "long" if pct > 0 else "short"
 
     def pick(self, q, now_ts):
@@ -1341,7 +1341,9 @@ def save_flow(mon, day, summary, pick_summary=None, sig_summary=None):
         with open(os.path.join(FLOW_DIR, f"{day}.json"), "w", encoding="utf-8") as f:
             json.dump({"date": day, "summary": summary, "pickSummary": pick_summary,
                        "sigSummary": sig_summary,
-                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig", "open_rvol")]},
+                       "events": [e for e in mon.events if e.get("type") in ("flow", "pick", "streak", "ob_ratio", "sig", "open_rvol")],
+                       # 隔日沖績效要知道當時買不買得到（overnight.buyable，2026-12-25）
+                       "onEntry": [{k: e.get(k) for k in ("code", "side", "t", "z", "book")} for e in mon.events if e.get("type") == "on_entry"]},
                       f, ensure_ascii=False, separators=(",", ":"))
     except OSError:
         pass

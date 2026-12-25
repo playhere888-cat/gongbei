@@ -142,7 +142,7 @@ def round_up(p):
 # ---------- 做空（先賣後買）：把做多規則鏡像過來 ----------
 SHORT_DEFAULT = {"enabled": True, "chg_max": -1.0, "close_pos_max": 0.4, "stop_pct": 0.02,
                  "high_stop_band": [1.02, 1.03], "target_min_pct": 0.03, "target_max_pct": 0.05,
-                 "rr_min": 1.0, "max_picks": 5,
+                 "rr_min": 1.0, "max_picks": 2,
                  "vol_ratio_min": 1.5, "amp5_min": 2.5, "turnover_min": 100000000, "turnover_min_tpex": 50000000,
                  "pat_big_up": 4.0, "pat_flat_max": 2.0, "pat_flat_pos": 0.55, "pat_fake_pos": 0.5}
 SHORT_CHECKS = ["歷史天數", "成交金額", "量能倍數", "5日平均振幅%", "非處置/注意", "可先賣後買當沖", "轉弱型態",
