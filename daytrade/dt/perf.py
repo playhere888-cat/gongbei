@@ -13,7 +13,7 @@
   只顯示不計分；觸發量能 trigVolRatio＝進場觸發分鐘累計量 ÷（近5日均量×已過交易時間比例），1 分 K 取樣估計。
 - 同一天停損、目標都碰到時誰先：盤後檢討用日 K 推估（開盤靠近低點＝先低後高，反之先高後低）。
   有盤中 1 分 K（data/minutes/D.json.gz，約 15 秒取樣）時另外用分 K 看實際先碰哪個，記在 order；
-  兩者不一致標 minuteDiff。只標示、不改檢討結果（要不要改用分 K 結算由使用者決定）。
+  兩者不一致標 minuteDiff。日 K 推估的移動停利用當天最高點回落計算，偏樂觀；minuteCheck 是同一批交易的對照。只標示、不改檢討結果（要不要改用分 K 結算由使用者決定）。
   分 K 是取樣價，可能漏掉瞬間高低點；同一分鐘兩個都碰到記「同一分鐘」，無法判斷。
 - 勝負：扣手續費、當沖稅、滑價來回 0.1%（做空另加借券費 0.08%）後淨損益 > 0 算勝（每檔 1 張，成本同盤後檢討 review.py，與 signals.json 同口徑）。
 - 假設沒濾網（whatIf）：被「開盤不符」「跳空不追」擋掉的候選，假設照樣做（開盤已過進場價就開盤進場、停損目標同距離平移）
@@ -24,6 +24,9 @@ perf.json 格式（schema "perf/1"）：
   Stats = {n 候選數, trades 實際進場筆數, win 勝筆, winRate %, avg 平均每筆淨報酬 %（＝期望值）, avgWin, avgLoss %,
            payoff 盈虧比（平均賺 ÷ 平均賠）, pf 獲利因子（總賺 ÷ 總賠）, sum 報酬加總 %, net 淨損益元（每檔 1 張）,
            maxDD 報酬加總曲線最大回落 %, loseStreak 最長連敗筆數}
+  short：做空候選的 Stats（all、last5；不併入上面的做多統計）；shortPicks：做空逐筆
+  minuteCheck.{long,short}：同一批交易「盤後檢討（日 K 推估先後）」對「1 分 K 核對（照盤中通知：到目標先出一半）」，
+    {checked 核對得到的筆數, traded 進場筆數, daily: Stats, minute: Stats, flip 賺賠相反的筆數}；逐筆在 picks[].minute
   touch：{n, entry, stop, target}（候選中碰到的檔數）；results：各結果檔數
   byRank、byTag、byMarket、whatIf：[{label, ...Stats}]（筆數 < 10 時網頁標「樣本小」）
   daily：[{date, n, trades, win, sum, net, cum}]（舊到新）；curve：[[date, 累積報酬 %]]
@@ -78,6 +81,67 @@ def stats(rows):
             "pf": round(sum(w) / -sum(l), 2) if l and sum(l) < 0 else None,
             "sum": round(sum(rets), 2), "net": sum(r.get("net") or 0 for r in tr),
             "maxDD": round(dd, 2), "loseStreak": worst}
+
+
+LAST_TRADE = "1324"   # 13:25 起是收盤集合競價的試撮價，不是成交價
+MIN_BARS = 10         # 分 K 太少（監控中途才啟動）就不拿來判斷
+
+
+def clean_bars(bars, low, high):
+    """去掉不是成交價的取樣：09:00 前、13:25 後的試撮，以及超出官方當天高低點的價格（2026-12-25：約 1.5% 的取樣有這問題）。"""
+    out = []
+    for b in bars or []:
+        if not b or not "0900" <= str(b[0]) <= LAST_TRADE:
+            continue
+        px = b[1:5] if len(b) >= 6 else b[1:2]
+        if all(isinstance(x, (int, float)) for x in px) and (not low or min(px) >= low - 1e-6) and (not high or max(px) <= high + 1e-6):
+            out.append(b)
+    return out
+
+
+def minute_settle(bars, r, rc, short=False):
+    """照盤中通知的做法，用 1 分 K 的實際先後重算一筆：碰進場價進場 → 碰停損（或走到目標 70% 後回到進場價）全出
+    → 到目標先出一半，另一半自最高點回落目標距離 50% 出 → 都沒碰到收盤出。成本同盤後檢討。
+    bars 要先過 clean_bars；價格取停損／停利線（跟盤後檢討一樣，不算滑過頭的部分）。
+    取樣約 1～4 分鐘一筆，會漏掉瞬間高低點；分 K 不夠、沒取樣到進場或漏掉關鍵高低點就回 None（無法核對）。只供對照，不改正式檢討。"""
+    sg = -1 if short else 1
+    en, sp, tp, close = (r.get(k) for k in ("entry", "stop", "target", "close"))
+    if len(bars or []) < MIN_BARS or not all((en, sp, tp, close)):
+        return None
+    en, sp, tp = en * sg, sp * sg, tp * sg
+    span = tp - en
+    if span <= 0:
+        return None
+    # 官方高低點碰過停損或目標、取樣卻從沒看到：不知道發生在什麼時候，不硬判
+    seen = [x * sg for b in bars for x in ((b[2], b[3]) if len(b) >= 6 else (b[1],))]
+    off = [x * sg for x in (r.get("high"), r.get("low")) if x]
+    if off and ((max(off) >= tp > max(seen)) or (min(off) <= sp < min(seen))):
+        return None
+    entered, at_t = bool(r.get("gapEntry")), None
+    be = half = False
+    peak, res, ex = en, "close", close * sg
+    for b in bars:
+        px = [x * sg for x in ((b[2], b[3], b[4]) if len(b) >= 6 else (b[1],))]
+        hi, lo = max(px), min(px)
+        if not entered:
+            if hi < en:
+                continue
+            entered, at_t = True, str(b[0])
+            hi = lo = px[-1]      # 進場那一分鐘不知道先後，只看那分鐘最後的價格
+        line = max(sp, en if be else sp, peak - review.TRAIL_FRAC * span if half else sp)
+        if lo <= line:
+            res, ex = ("trail" if half else "breakeven" if be else "stop"), line
+            break
+        peak = max(peak, hi)
+        be = be or peak >= en + review.BE_AT * span
+        half = half or peak >= tp
+    if not entered:
+        return None
+    n, e, x = rc["shares"], abs(en), abs((tp + ex) / 2 if half else ex)
+    buy, sell = (x * n, e * n) if short else (e * n, x * n)
+    net = round(sell - buy) - review._cost(buy, sell, rc, short=short)
+    return {"result": "half" if half else res, "exit": round(x, 2), "net": net, "netPct": round(net / (e * n) * 100, 2),
+            **({"entryT": at_t} if at_t else {})}
 
 
 def minute_order(bars, entry, stop, target, from_open=False):
@@ -151,6 +215,7 @@ def _row(d, p, r, bars, rc, hist=None):
     if mk:
         row.update(mk)
     row["volRatio"] = p.get("volumeRatio")
+    bars = clean_bars(bars, lo, hi) if ok else None
     if r.get("result") in TRADED:
         row.update(exitPrice=r.get("exit"), netPct=r.get("netPct"), pct=r.get("pct"), net=r.get("net"), amb=bool(r.get("amb")))
         if r.get("oldNetPct") is not None:
@@ -167,6 +232,9 @@ def _row(d, p, r, bars, rc, hist=None):
             if (fr == "stop" and r["result"] in ("target", "trail", "breakeven", "close")) or \
                (fr == "target" and r["result"] == "stop"):   # 分K先碰停損但日K結算獲利出場＝不一致
                 row["minuteDiff"] = True
+            ms = minute_settle(bars, r, rc)
+            if ms:
+                row["minute"] = ms
         elif r.get("amb"):
             row["order"] = {"by": "日K推估", "first": r["result"]}
     elif r.get("result") in ("openskip", "gap") and ok:
@@ -174,12 +242,35 @@ def _row(d, p, r, bars, rc, hist=None):
     return row
 
 
+def _short_row(d, p, r, bars, rc):
+    """做空候選逐筆（2026-12-25 補上；以前選股績效只有做多與竭盡缺口）。"""
+    row = {"date": d, "code": p["symbol"], "name": p.get("name", ""), "rank": p.get("rank") or r.get("rank"),
+           "entry": r.get("entry"), "stop": r.get("stop"), "target": r.get("target"), "rr": p.get("riskReward"),
+           "open": r.get("open"), "high": r.get("high"), "low": r.get("low"), "close": r.get("close"), "result": r.get("result")}
+    if r.get("result") in TRADED:
+        row.update(exitPrice=r.get("exit"), netPct=r.get("netPct"), net=r.get("net"), amb=bool(r.get("amb")))
+        if r.get("oldNetPct") is not None:
+            row.update(oldResult=r.get("oldResult"), oldNetPct=r.get("oldNetPct"), oldNet=r.get("oldNet"))
+        ms = minute_settle(clean_bars(bars, r.get("low"), r.get("high")), r, rc, short=True)
+        if ms:
+            row["minute"] = ms
+    return row
+
+
+def minute_check(rows):
+    """同一批交易：盤後檢討（日 K 推估）與 1 分 K 核對的結果並列。"""
+    both = [r for r in rows if r.get("minute")]
+    return {"checked": len(both), "traded": sum(1 for r in rows if r.get("netPct") is not None),
+            "daily": stats(both), "minute": stats([{**r, **r["minute"]} for r in both]),
+            "flip": sum(1 for r in both if (r["netPct"] > 0) != (r["minute"]["netPct"] > 0))}
+
+
 def collect(cfg=None, days=None):
     """data/picks（盤前存檔）× data/reviews（正式檢討）→ 逐筆紀錄（舊到新）與還沒有正式檢討的日期。"""
     rc = review.review_cfg(cfg)
     days = days or rc["keep_days"]
     pick_days = sorted(f[:-5] for f in (os.listdir(PICK_DIR) if os.path.isdir(PICK_DIR) else []) if f.endswith(".json"))
-    rows, gap_rows, pending, have = [], [], [], []
+    rows, short_rows, gap_rows, pending, have = [], [], [], [], []
     snap_dates = store.dates()
     snap_cache = {}
 
@@ -197,7 +288,7 @@ def collect(cfg=None, days=None):
         doc = _load(os.path.join(PICK_DIR, d + ".json")) or {}
         rv = _load(os.path.join(REVIEW_DIR, d + ".json"))
         if not rv:
-            if doc.get("picks"):
+            if doc.get("picks") or doc.get("shorts"):
                 pending.append(d)
             continue
         have.append(d)
@@ -207,11 +298,15 @@ def collect(cfg=None, days=None):
             r = by_sym.get(p["symbol"])
             if r:
                 rows.append(_row(d, p, r, bars.get(p["symbol"]), rc, hist_for(d, p["symbol"])))
+        by_short = {x["symbol"]: x for x in rv.get("shorts") or []}
+        for p in doc.get("shorts") or []:
+            if p["symbol"] in by_short:
+                short_rows.append(_short_row(d, p, by_short[p["symbol"]], bars.get(p["symbol"]), rc))
         if rv.get("gapMode") == "exhaust":
             for x in rv.get("gapShorts") or []:
                 gap_rows.append({"date": d, "code": x["symbol"], "name": x.get("name", ""), "result": x.get("result"),
                                  "entry": x.get("entry"), "exitPrice": x.get("exit"), "netPct": x.get("netPct"), "net": x.get("net")})
-    return rows, gap_rows, pending, have
+    return rows, short_rows, gap_rows, pending, have
 
 
 def _groups(rows, keyf, order=None):
@@ -229,7 +324,7 @@ def _rank_label(r):
 
 
 def build(cfg=None, out_dir="docs"):
-    rows, gap_rows, pending, have = collect(cfg)
+    rows, short_rows, gap_rows, pending, have = collect(cfg)
     rc = review.review_cfg(cfg)
     last = lambda n: set(have[-n:])
     daily, cum, curve = [], 0.0, []
@@ -251,6 +346,8 @@ def build(cfg=None, out_dir="docs"):
            "summary": {"all": stats(rows), "last20": stats([r for r in rows if r["date"] in last(20)]),
                        "last5": stats([r for r in rows if r["date"] in last(5)])},
            "gapShort": stats(gap_rows),
+           "short": {"all": stats(short_rows), "last5": stats([r for r in short_rows if r["date"] in last(5)])},
+           "minuteCheck": {"long": minute_check(rows), "short": minute_check(short_rows)},
            "touch": {"n": len(tch), **{k: sum(1 for r in tch if r["touch"][k]) for k in ("entry", "stop", "target")}},
            "results": results,
            "minute": {"checked": sum(1 for r in rows if (r.get("order") or {}).get("by") == "1分K"),
@@ -276,7 +373,8 @@ def build(cfg=None, out_dir="docs"):
                            "note": "新＝保本70%＋達標移動停損（2026-12-23 起，歷史重算）；舊＝固定停利/停損。20 筆進場後週檢討比較。"},
            "whatIf": _groups(wi, lambda r: [{"openskip": "開盤不符（濾網擋掉）", "gap": "跳空開高（不追）"}[r["result"]]]),
            "daily": daily, "curve": curve, "pending": pending,
-           "picks": sorted(rows, key=lambda r: (r["date"], -(r.get("rank") or 99)), reverse=True)}
+           "picks": sorted(rows, key=lambda r: (r["date"], -(r.get("rank") or 99)), reverse=True),
+           "shortPicks": sorted(short_rows, key=lambda r: (r["date"], -(r.get("rank") or 99)), reverse=True)}
     os.makedirs(os.path.join(out_dir, "data"), exist_ok=True)
     with open(os.path.join(out_dir, "data", "perf.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

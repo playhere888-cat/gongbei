@@ -8,6 +8,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -264,6 +265,10 @@ def _taifex(st, path, body, cfg):
                 raise LookupError(f"期交所 {path} 查無資料")
         except LookupError:
             raise
+        except urllib.error.HTTPError as ex:
+            if ex.code == 403:   # 被擋（12/25 休市維護時整天都是 403）：馬上重試也一樣，直接放棄，不白等
+                raise ValueError(f"期交所 {path} 拒絕連線（HTTP 403）") from None
+            last = repr(ex)
         except Exception as ex:  # noqa: BLE001
             last = repr(ex)
         st.warn(f"期交所 {path} 第{attempt + 1}次失敗：{last}"[:200])
@@ -292,6 +297,12 @@ def fetch_futures(run, cfg, ov, _days=None):
                          "last": num(near.get("CLastPrice")), "ref": num(near.get("CRefPrice")), "diff": num(near.get("CDiff")),
                          "rate": num(near.get("CDiffRate")), "ticks": ticks}
             st.info(sess, f"{near['SymbolID']} {len(ticks)} 根，最後 {near.get('CDate')} {near.get('CTime')}")
+
+
+def night_rate(ov, td):
+    """台指夜盤漲跌幅；只認最近一個交易日（td）收盤後那一場。期交所抓不到時 overview.json 會留著前一晚的，不能當成今天的用。"""
+    n = ((ov or {}).get("fut") or {}).get("night") or {}
+    return n.get("rate") if td and str(n.get("date") or "").replace("-", "") == td.replace("-", "") else None
 
 
 def _roc7(s):

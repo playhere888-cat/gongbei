@@ -569,7 +569,8 @@ def cmd_extra(cfg, args):
     if ds:
         td, today = ds[-1], datetime.now(TZ).date().isoformat()
         # 要交易的日子：今天的快照還沒存→今天；已存→下一個交易日
-        trade_date = today if today > td else disposal.next_trading_days(td, 1, cfg.get("skip_dates", []))[0]
+        skip = cfg.get("skip_dates", [])
+        trade_date = disposal.trading_day_from(today, skip) if today > td else disposal.next_trading_days(td, 1, skip)[0]
         try:
             disposal.build(run, cfg, trade_date, td, ds)
         except Exception as ex:  # noqa: BLE001
@@ -625,7 +626,9 @@ def build_outlook(run, cfg):
     try:
         from dt import outlook
         ov = overview.load()
-        night = ((ov.get("fut") or {}).get("night") or {}).get("rate")
+        night = overview.night_rate(ov, (store.dates() or [None])[-1])
+        if night is None and ((ov.get("fut") or {}).get("night") or {}).get("rate") is not None:
+            run.note("台指夜盤只有前一晚的舊資料，這次大盤預估不算夜盤")
         data = outlook.build_outlook(run, cfg, night_chg=night)
         with open("data/outlook.json", "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)

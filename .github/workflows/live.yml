@@ -33,6 +33,11 @@ jobs:
         run: |
           now=$(TZ=Asia/Taipei date +%H%M)
           if [ "$now" -ge 1325 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "::warning::已過 13:25（$now），不再啟動盤中監控"; fi
+          # 休市日（config.json 的 skip_dates）直接跳過：不然下一步會空等 80 分鐘今天的候選（12/25 發生過兩次）
+          today=$(TZ=Asia/Taipei date +%F)
+          if python -c "import json,sys;sys.exit(0 if sys.argv[1] in json.load(open('daytrade/config.json')).get('skip_dates',[]) else 1)" "$today"; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "$today 休市，不啟動盤中監控"
+          fi
       - name: Wait for today's picks
         if: steps.late.outputs.skip != '1'
         # 07:35 的選股常因 GitHub 排程延遲而晚完成：等它把今天的候選推上來（最多 80 分鐘），不然會監控到昨天的名單
