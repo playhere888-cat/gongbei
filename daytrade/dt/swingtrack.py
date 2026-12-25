@@ -17,7 +17,12 @@ def record(sw):
         return _load()
     hist = _load()
     codes = [i["code"] for i in (sw.get("ai") or {}).get("items", [])]
-    hist[sw["date"]] = {"ai": codes, "close": {i["code"]: i["close"] for i in (sw.get("ai") or {}).get("items", [])}}
+    items = (sw.get("ai") or {}).get("items", [])
+    # 短中長計畫影子追蹤（2026-12-25）：只記錄「可進」計畫，隔日後以 20/60/120 日報酬對照，不下單
+    plan_recs = [{"code": i["code"], "horizon": pl["horizon"], "entry": i["close"],
+                  "stop": pl.get("stop"), "target1": pl.get("target1")}
+                 for i in items for pl in (i.get("plans") or []) if pl.get("state") == "可進"]
+    hist[sw["date"]] = {"ai": codes, "close": {i["code"]: i["close"] for i in items}, "plans": plan_recs}
     hist = dict(sorted(hist.items())[-120:])
     os.makedirs("data", exist_ok=True)
     with open(PATH, "w", encoding="utf-8") as f:
@@ -44,4 +49,19 @@ def perf(hist, snaps):
         out[f"d{n}"] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
                         "win": round(sum(r > 0 for r in rets) / len(rets) * 100) if rets else None}
     out["days"] = len(hist)
+    pp = {}
+    for n in (20, 60, 120):
+        rets = []
+        for d, rec in hist.items():
+            i = pos.get(d)
+            if i is None or i + n >= len(snaps):
+                continue
+            fut = snaps[i + n]["quotes"]
+            for pr in rec.get("plans") or []:
+                q = fut.get(pr["code"])
+                if q and pr.get("entry"):
+                    rets.append((q["close"] / pr["entry"] - 1) * 100 - 0.571)  # 含來回成本
+        pp[f"d{n}"] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
+                       "win": round(sum(r > 0 for r in rets) / len(rets) * 100) if rets else None}
+    out["plans"] = pp
     return out

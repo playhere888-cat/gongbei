@@ -3103,12 +3103,25 @@ function searchHits(t) {
   });
   return hits.slice(0, 30);
 }
+function planLines(x) {
+  if (!x.plans || !x.plans.length) return null;
+  var ic = {"可進": "🟢", "觀察": "🟡", "失效": "🔴"};
+  return x.plans.map(function (p) {
+    return h("div", {class: "tag"}, (ic[p.state] || "") + " " + p.label + " " + p.state +
+      "・進 " + f2(p.entryLow) + "–" + f2(p.entryHigh) + "・停損 " + f2(p.stop) +
+      "・目標 " + f2(p.target1) + "/" + f2(p.target2) + (p.rr != null ? "・rr " + p.rr : "") +
+      (p.batches ? "・分批 " + p.batches.map(f2).join("/") : "") +
+      "・移停 " + p.trail + "・" + p.timeStop +
+      (p.invalid && p.invalid.length ? "（" + p.invalid.join("；") + "）" : ""));
+  });
+}
 function swingBox() {
   var S = MARKET.swing;
   if (!S || !S.groups || !S.groups.length) return null;
   var box = h("div", {});
   box.appendChild(h("p", {class: "note"}, "⚠️ 2027 情境：資本支出調降、AI 零組件砍單、算力供給過剩——AI 波段部位嚴格停損、不追高 PE；相對受惠看 AI 應用/邊緣運算等非資本支出族群。"));
   box.appendChild(h("p", {class: "note"}, "從近半年高點回檔 10% 以上、目前本益比不在景氣高峰，再依明年本益比、營收成長和 EPS 動能排名；PE 為明年估計。隱含成長＝葛拉漢倒推（Y=台灣10年公債1.93%，利率低故普遍偏低，看相對不看絕對，先顯示不計分）。資料日 " + S.date + "，共 " + S.n + " 檔通過。"));
+  box.appendChild(h("p", {class: "note"}, "🧭 短中長計畫（影子顯示、非投資建議）：🟢可進需 rr≥1.8 且融資未退；停損/分批停利/移動停利/時間停損先寫好，進場靠選股、出場靠紀律。可進計畫落檔追蹤 20/60/120 日。"));
   var table = function (gs) {
     var d = h("div", {});
     gs.forEach(function (g) {
@@ -3128,6 +3141,7 @@ function swingBox() {
               (x.dy == null ? "" : "・殖利率 " + x.dy + "%") +
               (x.pb == null ? "" : "・股價淨值比 " + x.pb) +
               (x.ig == null ? "" : "・隱含成長 " + x.ig + "%/年")),
+            planLines(x),
           h("div", {class: "sr"}, h("b", {}, "PE " + x.fpe), h("div", {class: "tag"}, "今 " + x.pe + "　收 " + f2(x.close)))));
       });
     });
@@ -3157,7 +3171,8 @@ function swingBox() {
             h("div", {class: "tag"}, "🏰 " + (x.roe == null ? "" : "ROE " + x.roe + "%") +
               (x.dy == null ? "" : "・殖利率 " + x.dy + "%") +
               (x.pb == null ? "" : "・股價淨值比 " + x.pb) +
-              (x.ig == null ? "" : "・隱含成長 " + x.ig + "%/年"))),
+              (x.ig == null ? "" : "・隱含成長 " + x.ig + "%/年")),
+            planLines(x)),
           h("div", {class: "sr"}, h("b", {}, x.pe == null ? "PE —" : "PE " + x.pe),
             h("div", {class: "tag"}, x.close == null ? "" : "收 " + f2(x.close)))));
       });
@@ -3168,6 +3183,8 @@ function swingBox() {
   if (S.perf && S.perf.days) {
     var pf = function (k, lab) { var x = S.perf[k]; return x && x.n ? lab + " 平均 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + " 筆・勝率 " + x.win + "%）" : lab + " 累積中"; };
     box.appendChild(h("p", {class: "note"}, "📈 AI 前5 入選後績效（已記錄 " + S.perf.days + " 天）：" + pf("d5", "5日") + "・" + pf("d10", "10日") + "・" + pf("d20", "20日")));
+    if (S.perf.plans) { var pp = S.perf.plans, pf2 = function (k, lab) { var x = pp[k]; return x && x.n ? lab + " 平均 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + " 筆・勝率 " + x.win + "%）" : lab + " 累積中"; };
+      box.appendChild(h("p", {class: "note"}, "🧭 可進計畫影子績效（含成本）：" + pf2("d20", "20日") + "・" + pf2("d60", "60日") + "・" + pf2("d120", "120日"))); }
   }
   if (S.orders && (S.orders.ict || S.orders.elec)) {
     var od = function (o) { return o ? Math.round(o.usd_m / 100) / 10 + " 億美元（年增 " + (o.yoy > 0 ? "+" : "") + o.yoy + "%、月增 " + (o.mom > 0 ? "+" : "") + o.mom + "%）" : "—"; };

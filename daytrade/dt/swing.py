@@ -58,6 +58,79 @@ def _pct_rank(vals, reverse=False):
     return out
 
 
+# 波段短中長進出場計畫（2026-12-25 使用者選定三列一次做；影子顯示+追蹤，不改選股計分、非投資建議）
+# 教訓背景：選對股抱錯段（臻鼎 659→262）缺的是出場紀律——進場區/停損/分批停利/移動停利/時間停損先寫成規則。
+def _ma(closes, n):
+    return sum(closes[-n:]) / len(closes[-n:]) if len(closes) >= n else None
+
+def _atr(closes, highs, lows, n=14):
+    trs = []
+    for i in range(1, len(closes)):
+        h = highs[i] if i < len(highs) and highs[i] else max(closes[i], closes[i-1])
+        l = lows[i] if i < len(lows) and lows[i] else min(closes[i], closes[i-1])
+        trs.append(max(h - l, abs(h - closes[i-1]), abs(l - closes[i-1])))
+    return sum(trs[-n:]) / len(trs[-n:]) if trs else (closes[-1] * 0.02 if closes else None)
+
+def plans(closes, highs=None, lows=None, rsi=None, mg_warn=False, yoy=None, mom=None):
+    """回傳 [短,中,長] 計畫 dict：state 觀察/可進/失效、進場區、停損、目標1/2、移動停利、時間停損、rr、失效條件。"""
+    if not closes:
+        return []
+    highs, lows = highs or [], lows or []
+    cl, atr = closes[-1], _atr(closes, highs, lows) or closes[-1] * 0.02
+    ma10, ma20, ma60, ma120 = _ma(closes, 10), _ma(closes, 20), _ma(closes, 60), _ma(closes, 120)
+    hi, lo20 = max(closes), min(closes[-20:])
+    lo60 = min(closes[-60:])
+    def r2(x): return round(x, 2) if x is not None else None
+    def mk(horizon, label, state, elo, ehi, trigger, stop, t1, t2, trail, tstop, invalid):
+        entry = (elo + ehi) / 2 if elo and ehi else cl
+        risk = entry - stop if stop and entry > stop else None
+        resist = next((x for x in (ma60, hi) if x and x > entry * 1.02), t2)
+        rr = round((resist - entry) / risk, 2) if risk and resist else None
+        if state == "可進" and (rr is None or rr < 1.8 or mg_warn):
+            state = "觀察"
+            invalid = invalid + (["融資未退"] if mg_warn else []) + ([f"rr {rr} < 1.8"] if rr is not None and rr < 1.8 else [])
+        return {"horizon": horizon, "label": label, "state": state, "entryLow": r2(elo), "entryHigh": r2(ehi),
+                "trigger": trigger, "stop": r2(stop), "target1": r2(t1), "target2": r2(t2),
+                "trail": trail, "timeStop": tstop, "rr": rr, "invalid": invalid}
+    out = []
+    # 短線 5–20 日：站回 MA20 後回測 MA10–20
+    if ma20:
+        elo, ehi = sorted((ma10 or ma20, ma20))
+        elo, ehi = elo - 0.5 * atr, ehi + 0.5 * atr
+        entry = (elo + ehi) / 2
+        stop = max(lo20 - 0.5 * atr, entry * 0.92)
+        risk = max(entry - stop, atr * 0.5)
+        state = "失效" if cl < ma20 * 0.97 else ("可進" if cl >= ma20 and (rsi is None or 45 <= rsi <= 65) else "觀察")
+        out.append(mk("short", "短 5–20日", state, elo, ehi, "站回月線後回測守住", stop,
+                      entry + 1.5 * risk, entry + 2.5 * risk, "守 MA10 或高點-2ATR", "10日未達+0.5R減碼",
+                      ["跌破月線3%"] if state == "失效" else []))
+    # 中線 1–3 月：MA20>MA60 趨勢中回測 MA20–60
+    if ma20 and ma60:
+        elo, ehi = sorted((ma20, ma60))
+        entry = (elo + ehi) / 2
+        stop = max(min(ma60 * 0.97, lo60), entry * 0.88)
+        risk = max(entry - stop, atr)
+        trend = ma20 > ma60
+        state = "失效" if (cl < ma60 * 0.95 or (not trend and cl < ma20)) else ("可進" if trend and elo * 0.98 <= cl <= ehi * 1.05 else "觀察")
+        out.append(mk("mid", "中 1–3月", state, elo, ehi, "月線>季線回測不破", stop,
+                      entry + 2 * risk, entry + 3.5 * risk, "守 MA20 或高點-15%", "40日未達+1R檢討",
+                      ["月線<季線且價在月線下"] if state == "失效" else []))
+    # 長線 3–12 月：估值回檔分批 + 基本面閘門 + 站回 MA60 啟動
+    fund_ok = (yoy is None or yoy >= 0) and (mom is None or mom >= -5)
+    batches = [round(hi * f, 2) for f in (0.85, 0.75, 0.65)]
+    entry = batches[1]
+    price_ok = bool(ma60 and cl >= ma60)
+    state = "失效" if not fund_ok else ("可進" if price_ok and cl <= batches[0] else "觀察")
+    p = mk("long", "長 3–12月", state, batches[2], batches[0], "回檔分批+站回季線啟動",
+           entry * 0.8, entry * 1.5, entry * 2.0, "高點-20%或破MA120", "兩季營收/EPS無進展退出",
+           [] if fund_ok else ["營收年增或EPS動能轉弱"])
+    p["batches"] = batches
+    if fund_ok and not price_ok:
+        p["invalid"] = p["invalid"] + ["基本面過、價格未站回季線（不接飛刀）"]
+    out.append(p)
+    return out
+
+
 def candidates(snaps, ext, sectors=None, excl=None, rules=None):
     """回傳通過條件的個股（含分數），未分產業。"""
     R = {**RULES, **(rules or {})}
@@ -120,7 +193,11 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                      "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
                      "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
                      "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(pe),
-                     "val": round(sum(vals) / len(vals) / 1e8, 1)})
+                     "val": round(sum(vals) / len(vals) / 1e8, 1),
+                     "plans": plans(closes,
+                                    [x["quotes"][c].get("high") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
+                                    [x["quotes"][c].get("low") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
+                                    rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100, yoy=yoy, mom=mom)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])
         b = _pct_rank([min(r["g"], GROWTH_CAP[1]) for r in rows], reverse=True)  # 爆量成長不額外加分
@@ -179,7 +256,9 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP, orders=None):
                 "dd": round((cl / max(closes) - 1) * 100, 1) if cl and closes else None,
                 "ma20": ma(20), "ma60": ma(60), "rsi": rsi,
                 "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
-                "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(e.get("pe")), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg")}
+                "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(e.get("pe")), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
+                "plans": plans(closes, rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100,
+                               yoy=e.get("revYoY"), mom=None) if closes else []}
     themes = [{"cat": cat, "items": [theme_item(c) for c in codes]} for cat, codes in THEMES.items()]
     return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES, "themes": themes,
             "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP],
