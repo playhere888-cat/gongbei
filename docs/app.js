@@ -2626,17 +2626,21 @@ function renderPicks() {
   if (on("intra")) { box.appendChild(intraBox()); return box; }
   if (on("on")) { box.appendChild(overnightBox()); return box; }
   if (on("sh")) { loadExtra(); box.appendChild(shadowPage()); return box; }
-  if (on("rv")) { loadExtra();  // 2026-12-24 績效・模擬合併：權益→分倉→策略一表→明細，標籤分組縮合、預設只開重點，重複數字只出現一次
+  if (on("rv")) { loadExtra();  // 2026-12-25 手機版面：各策略比較放最前，其餘收成一列一項、列上直接看重點數字
+    box.querySelector(".ptitle").textContent = "績效・檢討";
+    var PP = MARKET.paper || {}, hasAcc = (PP.accounts || []).length > 0;
     var ab = accountsBox(); if (ab) box.appendChild(ab);
-    var eq = equityBox(); if (eq) box.appendChild(eq);
-    var cpt = corePerfTable();
-    if (cpt) box.appendChild(foldBox("對照", "🎯 共用帳戶細項", "各類訊號一表・影子對照・自動門檻 n≥20 且 PF>1.5", !((MARKET.paper || {}).accounts || []).length, cpt));
-    var pfFold = foldBox("選股", "🎯 選股績效（做多候選）", "勝率・盈虧比・逐筆明細", false,
-      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…"));
-    box.appendChild(pfFold);
-    if (SIG) { var sg = sigBox(); box.appendChild(sg); }
-    box.appendChild(foldBox("檢討", "🧾 盤後檢討", "當日進出場・分行情・最近交易", false,
+    if (!hasAcc) { var eq0 = equityBox(); if (eq0) box.appendChild(eq0); }
+    var lastC = (PP.curve || []).slice(-1)[0], S0 = PERF && PERF.summary && PERF.summary.all;
+    box.appendChild(foldBox("每天", "盤後檢討", lastC ? md(lastC.date) + " 共用帳戶 " + money(lastC.net) + " 元" : "當日進出場・分行情・最近交易", false,
       REVIEW ? reviewBox() : h("p", {class: "note"}, "檢討資料載入中…")));
+    box.appendChild(foldBox("明細", "做多候選逐筆", S0 ? S0.trades + " 筆・勝率 " + (S0.winRate == null ? "—" : S0.winRate + "%") + "・平均 " + fp(S0.avg) : "勝率・盈虧比・逐筆明細", false,
+      PERF ? perfBox() : h("p", {class: "note"}, "績效資料載入中…")));
+    if (SIG) box.appendChild(sigBox());
+    if (PERF) { var wb = watchBox(); if (wb) box.appendChild(wb); }
+    var cpt = corePerfTable();
+    if (cpt) box.appendChild(foldBox("對照", "共用帳戶", hasAcc ? fp(PP.retPct) + "・" + PP.trades + " 筆・勝率 " + PP.winRate + "%" : "各類訊號一表・影子對照", !hasAcc,
+      h("div", {}, hasAcc ? equityBox() : null, cpt)));
     box.appendChild(rulesBox()); return box; }
   // 首屏多空平衡儀表（2026-12-24 平衡調整1）：偏向置中、左多右空，一眼判斷偏哪邊
   (function () {
@@ -2914,7 +2918,7 @@ function sigBox(open) {
       h("p", {class: "note"}, "每格是每筆平均報酬（＝期望值，已扣成本）與筆數、勝率、獲利因子 PF（總賺 ÷ 總賠）。大單打入、盤中選股是訊號價到收盤；做多候選、做空候選、竭盡缺口做空用盤後檢討（每檔 1 張）；做空候選含借券費假設 0.08%；隔日沖是收盤價進、隔日開盤出（扣成本 0.571%，含滑價 0.1%）。開盤內外盤是觀察訊號（09:04 前推估外盤佔比＋特大買單，先記錄不計分）。筆數少時參考價值低。"));
   if (open) return h("div", {class: "ov"}, h("div", {class: "ovh"}, h("h3", {}, "📊 訊號績效公開頁"), h("span", {class: "tag"}, md(SIG.from) + "～" + md(SIG.to) + "・" + SIG.days + " 個交易日")), inner);
   return h("details", {class: "grp"}, h("summary", {}, h("span", {class: "gname"}, h("span", {class: "foldtag"}, "訊號"),
-    "📊 訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）"),
+    "訊號績效（" + md(SIG.from) + "～" + md(SIG.to) + "）"),
     h("span", {class: "gsub"}, "各訊號期望值・依時段")), inner);
 }
 
@@ -2954,6 +2958,9 @@ function pfGroupTable(title, groups, note) {
   return h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, title), h("div", {class: "wrap"}, t),
     h("p", {class: "note"}, (note ? note + "　" : "") + "＊進場不到 10 筆，樣本小僅供參考。"));
 }
+function miniFold(title, body) {
+  return h("details", {class: "mf"}, h("summary", {}, title), body);
+}
 function foldBox(tag, title, sub, open, body) {
   // 標籤分組縮合（2026-12-24）：預設只開重點，其餘點標籤列展開
   var d = h("details", {class: "grp"});
@@ -2963,51 +2970,54 @@ function foldBox(tag, title, sub, open, body) {
   d.appendChild(h("div", {class: "foldbody"}, body));
   return d;
 }
-function accountsBox() {
-  // 各策略各自一個 100 萬帳戶（2026-12-25 使用者要求分開算）：不搶額度、不互相觸發停手；走勢圖共用同一個刻度才能直接比高低
-  var P = MARKET.paper || {}, A = P.accounts || [];
-  if (!A.length) return null;
-  var need = P.minTrades || 20, box = h("div", {class: "card flat rv"});
-  box.appendChild(h("h3", {}, "📊 各策略分開算"));
-  box.appendChild(h("p", {class: "note"}, "每個策略各自一個 100 萬帳戶，" + md(A[0].curve[0].date) + "～" + md(A[0].curve[A[0].curve.length - 1].date) +
-    "，成本、滑價和停手規則都一樣。點策略看每一筆。"));
-  if (!A.some(function (a) { return a.enough; })) box.appendChild(h("p", {class: "warn"}, "每個策略都不到 " + need + " 筆，還不能判斷誰比較好。"));
+function acSpark(a, P, lo, hi, W, H) {
+  // 從 100 萬起算，第一天就有損益才看得出來
+  var Y = function (v) { return (3 + (hi - v) / (hi - lo) * (H - 6)).toFixed(1); };
+  var pts = [["起始", 0]].concat(a.curve.map(function (c) { return [md(c.date), (c.equity / P.capital - 1) * 100]; }));
+  var last = pts.length - 1, X = function (i) { return (3 + i / last * (W - 6)).toFixed(1); }, sp = h("div", {class: "acspark"});
+  sp.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" style="height:' + H + 'px" preserveAspectRatio="none" role="img" aria-label="' + a.label + " 累積報酬走勢，目前 " + fp(a.retPct) + '">' +
+    '<line x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="z"/>' +
+    '<polyline points="' + pts.map(function (p, i) { return X(i) + "," + Y(p[1]); }).join(" ") + '"/>' +
+    pts.map(function (p, i) { return '<rect x="' + ((i - 0.5) / last * W).toFixed(1) + '" y="0" width="' + (W / last).toFixed(1) + '" height="' + H + '" class="hit"><title>' + p[0] + " " + fp(p[1]) + "</title></rect>"; }).join("") + "</svg>";
+  return sp;
+}
+function acScale(P) {   // 各策略走勢共用同一個刻度，才能直接比高低
   var all = [0];
-  A.forEach(function (a) { a.curve.forEach(function (c) { all.push((c.equity / P.capital - 1) * 100); }); });
-  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), W = 300, H = 44;
-  if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
-  var Y = function (v) { return (4 + (hi - v) / (hi - lo) * (H - 8)).toFixed(1); };
-  var cell = function (lab, val, c) { return h("div", {}, h("div", {class: "tag"}, lab), h("b", {class: c || ""}, val)); };
+  (P.accounts || []).forEach(function (a) { a.curve.forEach(function (c) { all.push((c.equity / P.capital - 1) * 100); }); });
+  var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  return hi - lo < 1 ? [lo - 0.5, hi + 0.5] : [lo, hi];
+}
+function accountsBox() {
+  // 各策略各自一個 100 萬帳戶（2026-12-25 使用者要求分開算）。一個策略一列；每筆金額各策略不同，所以主要數字放「平均每筆」
+  var P = MARKET.paper || {}, A = (P.accounts || []).slice();
+  if (!A.length) return null;
+  var need = P.minTrades || 20, box = h("div", {class: "card flat rv"}), sc = acScale(P);
+  A.sort(function (a, b) { return (b.n ? b.avgPct : -99) - (a.n ? a.avgPct : -99); });
+  box.appendChild(h("div", {class: "actitle"}, h("h3", {}, "各策略表現"), h("span", {class: "tag"}, md(A[0].curve[0].date) + "～" + md(A[0].curve[A[0].curve.length - 1].date))));
+  if (!A.some(function (a) { return a.enough; })) box.appendChild(h("p", {class: "warn"}, "每個策略都不到 " + need + " 筆，還不能判斷誰比較好。"));
+  box.appendChild(h("div", {class: "acrow achd tag"}, h("span", {}, "策略"), h("span", {}, "走勢"), h("span", {}, "平均每筆")));
   A.forEach(function (a) {
-    // 從 100 萬起算，第一天就有損益才看得出來
-    var pts = [["起始", 0]].concat(a.curve.map(function (c) { return [md(c.date), (c.equity / P.capital - 1) * 100]; }));
-    var X = function (i) { return (4 + i / (pts.length - 1) * (W - 8)).toFixed(1); }, last = pts.length - 1;
-    var sp = h("div", {class: "acspark"});
-    sp.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + a.label + " 累積報酬走勢，目前 " + fp(a.retPct) + '">' +
-      '<line x1="0" x2="' + W + '" y1="' + Y(0) + '" y2="' + Y(0) + '" class="z"/>' +
-      '<polyline points="' + pts.map(function (p, i) { return X(i) + "," + Y(p[1]); }).join(" ") + '"/>' +
-      pts.map(function (p, i) { return '<rect x="' + ((i - 0.5) / last * W).toFixed(1) + '" y="0" width="' + (W / last).toFixed(1) + '" height="' + H + '" class="hit"><title>' + p[0] + " " + fp(p[1]) + "</title></rect>"; }).join("") + "</svg>";
     box.appendChild(h("div", {class: "acrow", role: "button", tabindex: "0", title: "點看每一筆",
         onclick: function () { stratModal(Object.assign({}, a, {kind: a.label})); },
         onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } }},
-      h("div", {class: "achead"}, h("span", {class: "sname"}, a.label + " ›"),
-        a.enough ? null : h("span", {class: "badge warn"}, "資料不足"),
-        h("b", {class: "acret " + cls(a.retPct)}, a.n ? fp(a.retPct) : "—")),
-      sp,
-      h("div", {class: "acgrid"}, cell("筆數", a.n), cell("勝率", a.winRate == null ? "—" : a.winRate + "%"),
-        cell("平均每筆", fp(a.avgPct), cls(a.avgPct)), cell("獲利因子", a.pf == null ? "—" : f2(a.pf)), cell("最大回落", a.n ? a.maxDD.toFixed(2) + "%" : "—"))));
+      h("div", {}, h("div", {class: "sname"}, a.label), h("div", {class: "tag"}, a.n + " 筆・勝率 " + (a.winRate == null ? "—" : a.winRate + "%")),
+        h("div", {class: "acprog", title: "累積到 " + need + " 筆才夠判斷"}, h("i", {style: "width:" + Math.min(100, a.n / need * 100) + "%"}))),
+      acSpark(a, P, sc[0], sc[1], 120, 40),
+      h("b", {class: "acret " + (a.n ? cls(a.avgPct) : "")}, a.n ? fp(a.avgPct) : "—", h("span", {class: "acgo"}, "›"))));
   });
-  box.appendChild(h("p", {class: "note"}, "走勢圖都用同一個刻度，虛線是 100 萬本金。獲利因子＝總賺 ÷ 總賠，大於 1 才是賺。每筆金額照各策略原本的規則，候選最多約 25 萬、訊號和隔日沖約 5～10 萬，所以比較時也要看平均每筆。" +
-    "隔日沖漲停、跌停的股票 12/22 起才有買不買得到的紀錄，之前的不算。做多、做空候選的出場先後用日 K 推估，偏樂觀。"));
+  box.appendChild(miniFold("怎麼看這些數字", h("div", {class: "note"},
+    h("p", {}, "點策略可以看總報酬、獲利因子、最大回落和每一筆。名字下面的橫條是筆數，滿 " + need + " 筆才夠判斷。"),
+    h("p", {}, "每個策略各自一個 100 萬帳戶，成本、滑價和停手規則都一樣。每筆金額不同：候選最多約 25 萬、訊號和隔日沖約 5～10 萬，所以用平均每筆比較，不用總報酬。"),
+    h("p", {}, "走勢圖都用同一個刻度，虛線是本金。隔日沖漲停、跌停的股票 12/22 起才有買不買得到的紀錄，之前的不算。做多、做空候選的出場先後用日 K 推估，偏樂觀。"))));
   return box;
 }
 function equityBox() {
   // 績效・模擬合併頁首：權益→分倉，數字只出現一次（策略一表/檢討不再重複）
   var P = MARKET.paper;
   if (!P) return null;
-  var box = h("div", {class: "card flat rv"});
-  box.appendChild(h("h3", {}, (P.accounts || []).length ? "🧺 共用帳戶（對照）" : "📊 績效・模擬"));
-  if ((P.accounts || []).length) box.appendChild(h("p", {class: "note"}, "五個策略共用一個 100 萬，會互相搶額度、一起停手，下面各策略的數字不是獨立成績。"));
+  var hasAcc = (P.accounts || []).length > 0, box = h("div", {class: hasAcc ? "rv" : "card flat rv"});
+  if (!hasAcc) box.appendChild(h("h3", {}, "📊 績效・模擬"));
+  else box.appendChild(h("p", {class: "note"}, "五個策略共用一個 100 萬，會互相搶額度、一起停手，下面各策略的數字不是獨立成績。"));
   var tiles = [["紙上權益", "NT$" + P.equity.toLocaleString(), (P.pnl > 0 ? "+" : "") + P.pnl.toLocaleString() + " 元", cls(P.pnl)],
     ["報酬", fp(P.retPct), P.oldRetPct != null ? "舊口徑 " + fp(P.oldRetPct) : "", cls(P.retPct)],
     ["筆數・勝率", P.trades + " 筆", "勝率 " + P.winRate + "%", ""],
@@ -3030,7 +3040,7 @@ function equityBox() {
   };
   var coreB = (P.buckets || []).filter(function (b) { return CORE_KEYS[b.key]; });
   var watchB = (P.buckets || []).filter(function (b) { return !CORE_KEYS[b.key]; });
-  if (coreB.length) {
+  if (coreB.length && !hasAcc) {
     box.appendChild(h("h4", {}, "🎯 核心策略（版面權重＝資金權重）"));
     coreB.forEach(function (b) { box.appendChild(stratRow(b, "核心")); });
   }
@@ -3066,6 +3076,13 @@ function stratModal(r) {
   sheet.appendChild(h("p", {class: "note", style: "margin:2px 0 8px"},
     r.n + " 筆・勝率 " + (r.winRate == null ? "—" : r.winRate + "%") + "・平均 " + fp(r.avgPct) +
     "・PF " + (r.pf == null ? "—" : f2(r.pf)) + "・淨 " + money(r.net) + " 元（紙上模擬，點股票看 K 線）"));
+  if (r.curve && r.n) {
+    var sc = acScale(P), cell = function (lab, val, c) { return h("div", {}, h("div", {class: "tag"}, lab), h("b", {class: c || ""}, val)); };
+    sheet.appendChild(h("div", {class: "rvsum acsum"}, cell("總報酬", fp(r.retPct), cls(r.retPct)), cell("獲利因子", r.pf == null ? "—" : f2(r.pf)),
+      cell("最大回落", r.maxDD.toFixed(2) + "%")));
+    sheet.appendChild(acSpark(r, P, sc[0], sc[1], 300, 64));
+    sheet.appendChild(h("p", {class: "tag"}, "獲利因子＝總賺 ÷ 總賠，大於 1 才是賺。"));
+  }
   if (!rows.length) sheet.appendChild(h("p", {class: "note"}, "尚無進場紀錄。"));
   else {
     var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "進 → 出"), h("th", {}, "結果")));
@@ -3188,15 +3205,15 @@ function corePerfTable() {
   var P = MARKET.paper;
   if (!P || !(P.byKind || []).length) return null;
   var t = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "策略"), h("th", {}, "n/勝率"),
-    h("th", {}, "平均/PF"), h("th", {}, "自動門檻")));
+    h("th", {}, "平均/PF")));
   P.byKind.forEach(function (r) {
     t.appendChild(h("tr", {class: "clk", style: r.autoReady ? "" : "opacity:.75", title: "點看選股與進出場",
         onclick: function () { stratModal(r); }},
       h("td", {}, r.kind + " ›", h("div", {class: "tag"}, "maxDD " + r.maxDD + "%" +
-        (r.kind.indexOf("隔日沖") === 0 ? "・只算買得到的" : ""))),
+        (r.kind.indexOf("隔日沖") === 0 ? "・只算買得到的" : "") +
+        "・" + (r.autoReady ? "✅ 達標" : r.n < 20 ? "不到 20 筆" : "PF不足"))),
       h("td", {}, r.n + "・" + (r.winRate == null ? "—" : r.winRate + "%")),
-      h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf)))),
-      h("td", {}, r.autoReady ? "✅ 達標" : (r.n < 20 ? "⚠️ 證據不足" : "PF不足"))));
+      h("td", {}, h("span", {class: cls(r.avgPct)}, fp(r.avgPct)), h("div", {class: "tag"}, "PF " + (r.pf == null ? "—" : f2(r.pf))))));
   });
   // 多空證據並列（2026-12-24 平衡調整4）：做多 rr 警示 vs 做空逆風影子，不只報喜
   var sh = P.shadow || {};
@@ -3240,7 +3257,8 @@ function corePerfTable() {
         "；11:00 RS強(≥+2)後段 " + sh.research.rsStrong.n + " 筆・平均 " + fp(sh.research.rsStrong.avgPct) +
         "；RS弱(≤-2) " + sh.research.rsWeak.n + " 筆・平均 " + fp(sh.research.rsWeak.avgPct) +
         "。只統計不改選股推播，累積 20 日再議。")) : null) : null;
-  return h("div", {}, h("div", {class: "wrap"}, t), evGrid, ledgerBox(P), kellyBox(P), compareChart(P),
+  return h("div", {}, h("div", {class: "wrap"}, t), evGrid ? miniFold("影子對照（只記錄）", evGrid) : null,
+    miniFold("被擋下的單", ledgerBox(P)), miniFold("凱利倉位與走勢圖（先觀察）", h("div", {}, kellyBox(P), compareChart(P))),
     h("p", {class: "note"}, "新口徑：漲停/跌停成交率 50%、停損滑價、封頂 -3.2%、maxDD 逐筆。" +
       "自動交易門檻：單策略 n≥20 且 PF>1.5，未達標只通知不自動。"));
 }
@@ -3345,79 +3363,10 @@ function shadowPage() {
   box.appendChild(h("p", {class: "note"}, "原則：影子滿樣本、週檢討判讀才升級；不因短期好看提前套用。非投資建議。"));
   return box;
 }
-function perfBox() {
-  var box = h("div", {class: "rv"});
-  var P = PERF;
-  if (!P || !(P.picks || []).length) {
-    box.appendChild(h("p", {class: "note"}, "收盤資料（約 18:30）進來後，會把每檔候選有沒有碰到進場、停損、目標價記在這裡，並累積勝率與盈虧比。"));
-    return box;
-  }
-  box.appendChild(h("div", {class: "tag", style: "font-size:13px"}, md(P.from) + "～" + md(P.to) + "・" + P.days + " 個交易日・每檔 1 張、已扣手續費與當沖稅・更新 " + (P.updated || "").slice(5)));
-  if ((P.pending || []).length) box.appendChild(h("p", {class: "note"}, P.pending.map(md).join("、") + " 的結果，等收盤資料（約 18:30）進來後自動補上。"));
-  var win = state.pfWin || "all";
-  var WL = [["all", "全部"], ["last20", "近 20 日"], ["last5", "近 5 日"]];
-  box.appendChild(h("div", {class: "chips"}, WL.map(function (w) {
-    return h("button", {class: "chip btn" + (w[0] === win ? " on" : ""), onclick: function () { state.pfWin = w[0]; render(); }}, w[1]);
-  })));
-  var S = P.summary[win] || P.summary.all;
-  var tiles = [["勝率", S.winRate == null ? "—" : S.winRate + "%", S.win + " 勝 / " + S.trades + " 筆"],
-    ["盈虧比", f2(S.payoff), "平均賺 ÷ 平均賠"],
-    ["平均每筆", fp(S.avg), "＝期望值", cls(S.avg)],
-    ["獲利因子", f2(S.pf), "總賺 ÷ 總賠"],
-    ["平均賺", fp(S.avgWin), "", "up"], ["平均賠", fp(S.avgLoss), "", "down"],
-    ["累積報酬", fp(S.sum), money(S.net) + " 元", cls(S.sum)],
-    ["最大回落", fp(S.maxDD), "最長連敗 " + S.loseStreak + " 筆", "down"]];
-  box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x) {
-    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {class: x[3] || "", style: "font-size:18px"}, x[1]), x[2] ? h("div", {class: "tag"}, x[2]) : null);
-  })));
-  if (S.trades < 20) box.appendChild(h("p", {class: "note"}, "目前只有 " + S.trades + " 筆實際進場，勝率和盈虧比還會大幅變動，累積到 20 筆以上再下結論比較穩。"));
-  var T = P.touch, R = P.results || {};
-  box.appendChild(h("h4", {}, "全部 " + T.n + " 檔候選當天有沒有碰到"));
-  box.appendChild(h("div", {class: "rvsum"}, [["進場價", T.entry], ["目標價", T.target], ["停損價", T.stop]].map(function (x) {
-    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {style: "font-size:18px"}, pfPct(x[1], T.n)), h("div", {class: "tag"}, x[1] + " 檔"));
-  })));
-  box.appendChild(h("p", {class: "small"}, "照計畫操作的結果：" + ["target", "stop", "breakeven", "trail", "close", "miss", "gap", "openskip", "nodata"].filter(function (k) { return R[k]; })
-    .map(function (k) { return PF_RES[k] + " " + R[k]; }).join("・")));
-  var cv = pfCurve(P.daily); if (cv) box.appendChild(cv);
-  var dt = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "進場/候選"), h("th", {}, "勝"), h("th", {}, "當日"), h("th", {}, "累積")),
-    P.daily.slice().reverse().slice(0, 20).map(function (d) {
-      return h("tr", {}, h("td", {}, md(d.date)), h("td", {}, d.trades + "/" + d.n), h("td", {}, d.trades ? String(d.win) : "—"),
-        h("td", {class: cls(d.sum)}, d.trades ? fp(d.sum) : "—"), h("td", {class: cls(d.cum)}, fp(d.cum)));
-    }));
-  box.appendChild(h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "每日結算"), h("div", {class: "wrap"}, dt)));
-  var lim = state.pfAll ? 200 : 30;
-  var pt = h("table", {class: "tbl picks rvt"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "結果／進→出"), h("th", {}, "報酬")),
-    P.picks.slice(0, lim).map(function (r) {
-      var t = r.touch || {}, mark = function (k, lab) { return lab + (t[k] ? "✓" : "✗"); };
-      var wi = r.whatIf && r.whatIf.netPct != null ? "若照做 " + fp(r.whatIf.netPct) : "";
-      var od = r.order && r.order.by === "1分K" && (r.order.first === "stop" || r.order.first === "target") ? "1分K " + r.order.t.slice(0, 2) + ":" + r.order.t.slice(2) + " 先碰" + (r.order.first === "stop" ? "停損" : "目標") : "";
-      return h("tr", {onclick: function () { if (BY_CODE[r.code]) openDetail(r.code, "long"); }},
-        h("td", {}, h("b", {}, r.code), " " + r.name, h("div", {class: "tag"}, md(r.date) + (r.rank ? "・第" + r.rank + "名" : "")),
-          h("div", {class: "tag"}, mark("entry", "進") + " " + mark("target", "標") + " " + mark("stop", "損"))),
-        h("td", {}, (PF_RES[r.result] || r.result) + (r.amb ? "＊" : "") + (r.minuteDiff ? " ⚠️" : ""),
-          h("div", {class: "tag"}, pfNum(r.gapEntry ? r.tradeEntry : r.entry) + (r.exitPrice != null ? " → " + pfNum(r.exitPrice) : "")
-            + "・損" + pfNum(r.stop) + "・標" + pfNum(r.target)),
-          od ? h("div", {class: "tag"}, od) : null),
-        h("td", {class: cls(r.netPct)}, r.netPct != null ? fp(r.netPct) : "—",
-          h("div", {class: "tag"}, "高" + fp(r.mfe) + " 低" + fp(r.mae)), wi ? h("div", {class: "tag"}, wi) : null));
-    }));
-  box.appendChild(h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "逐筆紀錄（點股票看 K 線）"),
-    h("div", {class: "wrap"}, pt)));
-  if (!state.pfAll && P.picks.length > lim) box.appendChild(h("button", {class: "chip btn", onclick: function () { state.pfAll = true; render(); }}, "顯示全部 " + P.picks.length + " 筆"));
-  box.appendChild(h("p", {class: "note"}, "「進✓ 標✓ 損✗」是當天最高／最低有沒有碰到進場價、目標價、停損價（不管先後、也不管有沒有進場）；「高／低」是當天最高、最低離進場價幾 %。"));
-  if (P.exitCompare && P.exitCompare.old && P.exitCompare.old.trades) box.appendChild(h("p", {class: "small"},
-    "🔀 離場雙軌：新（保本70%＋達標移動）平均 " + fp(P.exitCompare.new.avg) + "・PF " + f2(P.exitCompare.new.pf) +
-    "；舊（固定停利）平均 " + fp(P.exitCompare.old.avg) + "・PF " + f2(P.exitCompare.old.pf) + "（" + P.exitCompare.old.trades + " 筆，20 筆後比較）"));
-  box.appendChild(pfGroupTable("依斐波位置（標記觀察）", P.byFib, "進場價在60日高低區間位置：低<0.382／中0.382~0.618／高>0.618。只觀察不計分。"));
-  box.appendChild(pfGroupTable("依MA20乖離（標記觀察）", P.byMaDev));
-  box.appendChild(pfGroupTable("依量比（標記觀察）", P.byVol));
-  box.appendChild(pfGroupTable("依風報比（標記觀察）", P.byRr, "做多 rr<1.2 已擋進場（2026-12-24 套用），分組為歷史對照。"));
-  box.appendChild(pfGroupTable("依排名", P.byRank));
-  box.appendChild(pfGroupTable("依標籤（一檔可能有多個標籤）", P.byTag));
-  box.appendChild(pfGroupTable("上市／上櫃", P.byMarket));
-  box.appendChild(pfGroupTable("被擋掉的候選若照做（濾網檢查）", P.whatIf, "開盤不符、跳空開高的候選，假設照樣做（開盤已過進場價就開盤進場，停損目標同距離平移）的結果；只做參考，不算進上面的績效。平均為負代表濾網擋得對。"));
-  var G = P.gapShort;
-  if (G && G.trades) box.appendChild(h("p", {class: "small"}, "🎯 竭盡缺口做空（另計）：" + G.trades + " 筆、勝率 " + G.winRate + "%、平均 " + fp(G.avg) + "、盈虧比 " + f2(G.payoff)));
+function watchBox() {
+  // 只記錄、不影響選股的觀察項目（2026-12-28 起累積）
+  var P = PERF, box = h("div", {class: "rv"}), W = [P.gapStop, P.gapMktOpen, P.maDevWatch].filter(Boolean);
+  if (!W.length) return null;
   var GS = P.gapStop;
   if (GS) box.appendChild(GS.checked ? h("details", {style: "margin:8px 0"}, h("summary", {style: "font-size:15px"}, "🧪 缺口做空停損試算（只記錄）"),
     h("div", {class: "wrap"}, h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "做法"), h("th", {}, "勝率"), h("th", {}, "平均"), h("th", {}, "最差一筆")),
@@ -3436,19 +3385,100 @@ function perfBox() {
       MW.groups.map(function (g) { return h("tr", {}, h("td", {}, g.label), h("td", {}, g.trades + "/" + g.n), h("td", {class: cls(g.avg)}, fp(g.avg)), h("td", {class: cls(g.openClose)}, fp(g.openClose))); }))),
     h("p", {class: "note"}, md(MW.from) + " 起 " + MW.days + " 個交易日。「開盤買收盤賣」算全部候選、未扣成本，不受盤中先後推估影響。"))
     : h("p", {class: "small"}, "🧪 月線乖離觀察：" + md(MW.from) + " 起記錄，還沒有資料。"));
+  return foldBox("觀察", "只記錄的 " + W.length + " 項", md(W[0].from) + " 起累積，不影響選股", false, box);
+}
+function perfBox() {
+  var box = h("div", {class: "rv"});
+  var P = PERF;
+  if (!P || !(P.picks || []).length) {
+    box.appendChild(h("p", {class: "note"}, "收盤資料（約 18:30）進來後，會把每檔候選有沒有碰到進場、停損、目標價記在這裡，並累積勝率與盈虧比。"));
+    return box;
+  }
+  box.appendChild(h("div", {class: "tag", style: "font-size:13px"}, md(P.from) + "～" + md(P.to) + "・" + P.days + " 個交易日・每檔 1 張、已扣手續費與當沖稅・更新 " + (P.updated || "").slice(5)));
+  if ((P.pending || []).length) box.appendChild(h("p", {class: "note"}, P.pending.map(md).join("、") + " 的結果，等收盤資料（約 18:30）進來後自動補上。"));
+  var win = state.pfWin || "all";
+  var WL = [["all", "全部"], ["last20", "近 20 日"], ["last5", "近 5 日"]];
+  box.appendChild(h("div", {class: "chips"}, WL.map(function (w) {
+    return h("button", {class: "chip btn" + (w[0] === win ? " on" : ""), onclick: function () { state.pfWin = w[0]; render(true); }}, w[1]);
+  })));
+  var S = P.summary[win] || P.summary.all;
+  var tiles = [["勝率", S.winRate == null ? "—" : S.winRate + "%", S.win + " 勝 / " + S.trades + " 筆"],
+    ["盈虧比", f2(S.payoff), "平均賺 ÷ 平均賠"],
+    ["平均每筆", fp(S.avg), "＝期望值", cls(S.avg)],
+    ["獲利因子", f2(S.pf), "總賺 ÷ 總賠"],
+    ["平均賺／平均賠", h("span", {}, h("span", {class: "up"}, fp(S.avgWin)), " ", h("span", {class: "down"}, fp(S.avgLoss))), ""],
+    ["累積／最大回落", h("span", {}, h("span", {class: cls(S.sum)}, fp(S.sum)), " ", h("span", {class: "down"}, fp(S.maxDD))), "最長連敗 " + S.loseStreak + " 筆"]];
+  box.appendChild(h("div", {class: "rvsum eqsum"}, tiles.map(function (x) {
+    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {class: x[3] || "", style: "font-size:18px"}, x[1]), x[2] ? h("div", {class: "tag"}, x[2]) : null);
+  })));
+  if (S.trades < 20) box.appendChild(h("p", {class: "note"}, "目前只有 " + S.trades + " 筆實際進場，勝率和盈虧比還會大幅變動，累積到 20 筆以上再下結論比較穩。"));
+  var cv = pfCurve(P.daily); if (cv) box.appendChild(cv);
+  var dt = h("table", {class: "tbl"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "進場/候選"), h("th", {}, "勝"), h("th", {}, "當日"), h("th", {}, "累積")),
+    P.daily.slice().reverse().slice(0, 20).map(function (d) {
+      return h("tr", {}, h("td", {}, md(d.date)), h("td", {}, d.trades + "/" + d.n), h("td", {}, d.trades ? String(d.win) : "—"),
+        h("td", {class: cls(d.sum)}, d.trades ? fp(d.sum) : "—"), h("td", {class: cls(d.cum)}, fp(d.cum)));
+    }));
+  var daily = miniFold("每日結算", h("div", {class: "wrap"}, dt));
+  var lim = state.pfAll ? 200 : 30;
+  var pt = h("table", {class: "tbl picks rvt"}, h("tr", {}, h("th", {}, "股票"), h("th", {}, "結果／進→出"), h("th", {}, "報酬")),
+    P.picks.slice(0, lim).map(function (r) {
+      var t = r.touch || {}, mark = function (k, lab) { return lab + (t[k] ? "✓" : "✗"); };
+      var wi = r.whatIf && r.whatIf.netPct != null ? "若照做 " + fp(r.whatIf.netPct) : "";
+      var od = r.order && r.order.by === "1分K" && (r.order.first === "stop" || r.order.first === "target") ? "1分K " + r.order.t.slice(0, 2) + ":" + r.order.t.slice(2) + " 先碰" + (r.order.first === "stop" ? "停損" : "目標") : "";
+      return h("tr", {onclick: function () { if (BY_CODE[r.code]) openDetail(r.code, "long"); }},
+        h("td", {}, h("b", {}, r.code), " " + r.name, h("div", {class: "tag"}, md(r.date) + (r.rank ? "・第" + r.rank + "名" : "")),
+          h("div", {class: "tag"}, mark("entry", "進") + " " + mark("target", "標") + " " + mark("stop", "損"))),
+        h("td", {}, (PF_RES[r.result] || r.result) + (r.amb ? "＊" : "") + (r.minuteDiff ? " ⚠️" : ""),
+          h("div", {class: "tag"}, pfNum(r.gapEntry ? r.tradeEntry : r.entry) + (r.exitPrice != null ? " → " + pfNum(r.exitPrice) : "")
+            + "・損" + pfNum(r.stop) + "・標" + pfNum(r.target)),
+          od ? h("div", {class: "tag"}, od) : null),
+        h("td", {class: cls(r.netPct)}, r.netPct != null ? fp(r.netPct) : "—",
+          h("div", {class: "tag"}, "高" + fp(r.mfe) + " 低" + fp(r.mae)), wi ? h("div", {class: "tag"}, wi) : null));
+    }));
+  box.appendChild(miniFold("逐筆紀錄（點股票看 K 線）", h("div", {}, h("div", {class: "wrap"}, pt),
+    !state.pfAll && P.picks.length > lim ? h("button", {class: "chip btn", onclick: function () { state.pfAll = true; render(true); }}, "顯示全部 " + P.picks.length + " 筆") : null,
+    h("p", {class: "note"}, "「進✓ 標✓ 損✗」是當天最高／最低有沒有碰到進場價、目標價、停損價（不管先後、也不管有沒有進場）；「高／低」是當天最高、最低離進場價幾 %。"))));
+  box.appendChild(daily);
+  var touchBox = h("div", {}), page = box;
+  box = touchBox;
+  var T = P.touch, R = P.results || {};
+  box.appendChild(h("h4", {}, "全部 " + T.n + " 檔候選當天有沒有碰到"));
+  box.appendChild(h("div", {class: "rvsum"}, [["進場價", T.entry], ["目標價", T.target], ["停損價", T.stop]].map(function (x) {
+    return h("div", {}, h("div", {class: "tag"}, x[0]), h("b", {style: "font-size:18px"}, pfPct(x[1], T.n)), h("div", {class: "tag"}, x[1] + " 檔"));
+  })));
+  box.appendChild(h("p", {class: "small"}, "照計畫操作的結果：" + ["target", "stop", "breakeven", "trail", "close", "miss", "gap", "openskip", "nodata"].filter(function (k) { return R[k]; })
+    .map(function (k) { return PF_RES[k] + " " + R[k]; }).join("・")));
+  box = page;
+  box.appendChild(miniFold("有沒有碰到進場、目標、停損", touchBox));
+  var grp = h("div", {}), more = h("div", {}), grpAdd = function (e) { if (e) grp.appendChild(e); };
+  if (P.exitCompare && P.exitCompare.old && P.exitCompare.old.trades) more.appendChild(h("p", {class: "small"},
+    "🔀 離場雙軌：新（保本70%＋達標移動）平均 " + fp(P.exitCompare.new.avg) + "・PF " + f2(P.exitCompare.new.pf) +
+    "；舊（固定停利）平均 " + fp(P.exitCompare.old.avg) + "・PF " + f2(P.exitCompare.old.pf) + "（" + P.exitCompare.old.trades + " 筆，20 筆後比較）"));
+  grpAdd(pfGroupTable("依斐波位置（標記觀察）", P.byFib, "進場價在60日高低區間位置：低<0.382／中0.382~0.618／高>0.618。只觀察不計分。"));
+  grpAdd(pfGroupTable("依MA20乖離（標記觀察）", P.byMaDev));
+  grpAdd(pfGroupTable("依量比（標記觀察）", P.byVol));
+  grpAdd(pfGroupTable("依風報比（標記觀察）", P.byRr, "做多 rr<1.2 已擋進場（2026-12-24 套用），分組為歷史對照。"));
+  grpAdd(pfGroupTable("依排名", P.byRank));
+  grpAdd(pfGroupTable("依標籤（一檔可能有多個標籤）", P.byTag));
+  grpAdd(pfGroupTable("上市／上櫃", P.byMarket));
+  grpAdd(pfGroupTable("被擋掉的候選若照做（濾網檢查）", P.whatIf, "開盤不符、跳空開高的候選，假設照樣做（開盤已過進場價就開盤進場，停損目標同距離平移）的結果；只做參考，不算進上面的績效。平均為負代表濾網擋得對。"));
+  var G = P.gapShort;
+  if (G && G.trades) more.appendChild(h("p", {class: "small"}, "🎯 竭盡缺口做空（另計）：" + G.trades + " 筆、勝率 " + G.winRate + "%、平均 " + fp(G.avg) + "、盈虧比 " + f2(G.payoff)));
   var SH = (P.short || {}).all;
-  if (SH && SH.trades) box.appendChild(h("p", {class: "small"}, "🟩 做空候選（另計）：" + SH.trades + " 筆、勝率 " + SH.winRate + "%、平均 " + fp(SH.avg) + "、盈虧比 " + f2(SH.payoff)));
+  if (SH && SH.trades) more.appendChild(h("p", {class: "small"}, "🟩 做空候選（另計）：" + SH.trades + " 筆、勝率 " + SH.winRate + "%、平均 " + fp(SH.avg) + "、盈虧比 " + f2(SH.payoff)));
   [["long", "做多"], ["short", "做空"]].forEach(function (k) {
     var C = (P.minuteCheck || {})[k[0]];
-    if (C && C.checked) box.appendChild(h("p", {class: "small"}, "🔎 " + k[1] + "用 1 分 K 核對（" + C.traded + " 筆進場中有 " + C.checked + " 筆核對得到）：平均 " +
+    if (C && C.checked) more.appendChild(h("p", {class: "small"}, "🔎 " + k[1] + "用 1 分 K 核對（" + C.traded + " 筆進場中有 " + C.checked + " 筆核對得到）：平均 " +
       fp(C.minute.avg) + "，同一批用日 K 推估是 " + fp(C.daily.avg) + (C.flip ? "，賺賠相反 " + C.flip + " 筆" : "")));
   });
   var M = P.minute || {};
-  box.appendChild(h("p", {class: "note"},
+  more.appendChild(h("p", {class: "note"},
     "判斷規則：開盤不在開盤區間不做；開盤已到進場價視為跳空不追；盤中碰到進場價才進場，之後先碰停損停損；漲幅達目標距離70%停損移進場價（保本），達標後移動停損（自最高點回落目標距離50%出場），都沒碰到收盤出場（2026-12-23 起，舊口徑雙軌對照）。" +
     "同一天停損、目標都碰到（標＊）時，先後用日 K 推估：開盤靠近低點視為先低後高，反之先高後低。" +
     "有盤中 1 分 K 時另外核對實際先碰哪個" + (M.checked ? "（已核對 " + M.checked + " 筆，不一致 " + (M.diff || 0) + " 筆，標 ⚠️）" : "") + "，只標示、不改結果。日 K 推估的移動停利從當天最高點往回算，偏樂觀；1 分 K 核對照盤中通知的做法（到目標先出一半）。" +
     "勝負以扣成本後淨損益判斷。盈虧比＝平均賺 ÷ 平均賠；獲利因子＝總賺 ÷ 總賠。僅供檢討，不代表實際成交。"));
+  box.appendChild(miniFold("依條件分組比較", grp));
+  box.appendChild(miniFold("其他核對與計算規則", more));
   return box;
 }
 
@@ -3470,10 +3500,10 @@ function reviewBox() {
   box.appendChild(h("h4", {}, "檢討日 " + D.date.slice(5).replace("-", "/") + (D.date === (PICKS && PICKS.tradeDate) ? "（今天）" : ""),
     D.provisional ? h("span", {class: "badge warn"}, "暫定") : null));
   if (D.provisional) box.appendChild(h("p", {class: "note"}, "用盤中監控收盤時的即時開高低收先算；晚上收盤資料更新後會換成正式版本。"));
-  if (days.length > 1) box.appendChild(h("div", {class: "chips"}, days.slice(0, 10).map(function (d, i) {
+  if (days.length > 1) box.appendChild(h("div", {class: "chips daychips"}, days.slice(0, 10).map(function (d, i) {
     return h("button", {class: "chip btn" + (i === sel ? " on" : ""), onclick: function () {
-      try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(); }},
-      d.date.slice(5).replace("-", "/") + " ", h("span", {class: rvCls((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0)}, money((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0))); })));
+      try { sessionStorage.setItem("dt_rv_day", i); } catch (e) {} render(true); }},
+      d.date.slice(5).replace("-", "/"), h("span", {class: rvCls((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0)}, money((((MARKET.paper || {}).curve || []).filter(function (c) { return c.date === d.date; })[0] || {}).net || 0))); })));
   var _curve = (MARKET.paper || {}).curve || [];
   if (_curve.length) {
     var _cum = _curve.reduce(function (s, c) { return s + (c.net || 0); }, 0);
@@ -3487,16 +3517,16 @@ function reviewBox() {
   }
   var P = MARKET.paper;
   if (P) {
-    box.appendChild(h("details", {style: "margin:6px 0"}, h("summary", {}, "最近交易（點選展開）"),
-      h("table", {class: "tbl picks"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")),
+    box.appendChild(h("details", {class: "mf"}, h("summary", {}, "最近交易"),
+      h("table", {class: "tbl picks rvt"}, h("tr", {}, h("th", {}, "日期"), h("th", {}, "股票"), h("th", {}, "訊號"), h("th", {}, "損益")),
         (P.recent || []).map(function (t) {
           return h("tr", {onclick: function () { openDetail(t.code); }},
             h("td", {}, t.date.slice(5)), h("td", {}, t.code + " " + t.name),
             h("td", {}, t.kind), h("td", {class: cls(t.net)}, (t.net > 0 ? "+" : "") + t.net.toLocaleString()));
         })),
       (P.notes || []).map(function (n) { return h("div", {class: "tag"}, "備註 " + n.date + "　" + n.text); })));
-    if ((P.byRegime || []).length) box.appendChild(h("details", {style: "margin:6px 0"},
-      h("summary", {}, "分行情檢討（上漲／震盪／下跌，點選展開）"),
+    if ((P.byRegime || []).length) box.appendChild(h("details", {class: "mf"},
+      h("summary", {}, "分行情檢討（上漲／震盪／下跌）"),
       h("table", {class: "tbl picks"},
         h("tr", {}, h("th", {}, "行情"), h("th", {}, "筆數"), h("th", {}, "勝率"), h("th", {}, "淨損益"), h("th", {}, "PF")),
         P.byRegime.map(function (g) {
@@ -3514,7 +3544,7 @@ function reviewBox() {
   Object.keys(bd0).forEach(function (k) { totN += bd0[k].n; totW += bd0[k].win; totNet += bd0[k].net; });
   var tiles = [["交易筆數", totN], ["勝", totW], ["負", totN - totW],
     ["勝率", totN ? Math.round(totW / totN * 100) + "%" : "—"],
-    ["當日損益", money(totNet) + " 元"], ["權益", pc ? "NT$" + pc.equity.toLocaleString() : "—"]]
+    ["當日損益", money(totNet) + " 元"]]
     .concat(Object.keys(bd0).map(function (k) { return [k, bd0[k].n + " 筆 " + money(bd0[k].net)]; }));
   var tileDetail = h("div", {});
   var showTrades = function (kind) {
@@ -3534,7 +3564,7 @@ function reviewBox() {
   };
   box.appendChild(h("div", {class: "rvsum"}, tiles.map(function (x, i) {
     return h("div", {style: "cursor:pointer", title: "點看當日進出場個股",
-      onclick: function () { showTrades(i >= 6 ? x[0] : null); }},
+      onclick: function () { showTrades(i >= 5 ? x[0] : null); }},
       h("div", {class: "tag"}, x[0]), h("b", {}, String(x[1]))); })));
   box.appendChild(tileDetail);
   tileDetail.appendChild(h("p", {class: "note"}, "點上方格子看當日進出場明細。"));
@@ -3581,16 +3611,14 @@ function reviewBox() {
   if (days.length > 1) {
     var tot = 0, tr = 0, win = 0;
     days.forEach(function (d) { tot += d.sum.net; tr += d.sum.trades; win += d.sum.win; });
-    box.appendChild(h("p", {}, "自第一天（" + days[days.length - 1].date + "）起 " + days.length + " 個交易日累計：", h("b", {class: rvCls(tot)}, money(tot) + " 元"),
+    box.appendChild(h("p", {}, "自第一天（" + days[days.length - 1].date + "）起 " + days.length + " 個交易日，候選每檔都買賣 1 張的累計：", h("b", {class: rvCls(tot)}, money(tot) + " 元"),
       "，共 " + tr + " 筆，勝率 " + (tr ? Math.round(win / tr * 100) + "%" : "—")));
   }
-  var sb = sigRowsBox(D.date); if (sb) box.appendChild(sb);
+  var sb = sigRowsBox(D.date); if (sb) box.appendChild(miniFold("當日盤中訊號", sb));
   var c = REVIEW.cost || {};
-  box.appendChild(h("p", {class: "note"}, "以當日開高低收模擬：開盤不在候選的開盤區間不做；開盤已高於進場價視為跳空不追；盤中碰到進場價才算進場。盤中先後用日 K 推估（開盤靠近低點視為先走低再走高，反之先高後低），先碰停損就停損、先碰目標就停利，都沒碰到以收盤價出場。" +
+  box.appendChild(miniFold("怎麼算的", h("p", {class: "note"}, "以當日開高低收模擬：開盤不在候選的開盤區間不做；開盤已高於進場價視為跳空不追；盤中碰到進場價才算進場。盤中先後用日 K 推估（開盤靠近低點視為先走低再走高，反之先高後低），先碰停損就停損、先碰目標就停利，都沒碰到以收盤價出場。" +
     "跳空單以開盤價進場、收盤價出場。" +
-    "成本含手續費 " + ((c.fee_rate || 0.001425) * 100).toFixed(4) + "%×" + (c.fee_discount || 0.6) + " 折（買賣各一次）＋當沖證交稅 " + ((c.tax_rate || 0.0015) * 100).toFixed(2) + "%＋滑價來回 " + ((c.slippage_rate || 0.001) * 100).toFixed(1) + "%，做空另加借券費假設 " + ((c.borrow_rate || 0.0008) * 100).toFixed(2) + "%，每檔 1 張。僅供檢討，不代表實際成交。"));
-  var sg = sigBox();
-  if (sg) { sg.className = ""; box.appendChild(h("hr", {style: "border:none;border-top:1px solid var(--line,#ddd);margin:14px 0"})); box.appendChild(sg); }
+    "成本含手續費 " + ((c.fee_rate || 0.001425) * 100).toFixed(4) + "%×" + (c.fee_discount || 0.6) + " 折（買賣各一次）＋當沖證交稅 " + ((c.tax_rate || 0.0015) * 100).toFixed(2) + "%＋滑價來回 " + ((c.slippage_rate || 0.001) * 100).toFixed(1) + "%，做空另加借券費假設 " + ((c.borrow_rate || 0.0008) * 100).toFixed(2) + "%，每檔 1 張。僅供檢討，不代表實際成交。")));
   return box;
 }
 
