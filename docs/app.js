@@ -2365,7 +2365,10 @@ function planLines(x) {
       "・移停 " + p.trail + "・" + p.timeStop +
       (p.invalid && p.invalid.length ? "（" + p.invalid.join("；") + "）" : ""));
   });
-  if (x.ema) { var e = x.ema, cr = function (c, lab) { return lab + c.state + (c.crossDaysAgo != null && c.crossDaysAgo <= 20 ? "（" + c.crossDaysAgo + "日前交叉）" : ""); };
+  if (x.instpv && !x.instpv.missing) { var d = x.instpv, sg = function (v, u) { return v == null ? "—" : (v > 0 ? "+" : "") + v + (u || ""); };
+    rows.push(h("div", {class: "tag"}, "🧭 方向 " + d.kind + " " + sg(d.score) + "（影子不計分）・外資20日 " + sg(d.f20, "張") + "（" + sg(d.fPct20, "%") + "）・投信20日 " + sg(d.t20, "張") + "（" + sg(d.tPct20, "%") + "）" +
+      (d.chg20 != null ? "・20日價 " + sg(d.chg20, "%") : "") + (x.ema ? "・EMA " + x.ema.ema12_26.state + (x.ema.signal ? "・🟢上穿" : "") : ""))); }
+  else if (x.ema) { var e = x.ema, cr = function (c, lab) { return lab + c.state + (c.crossDaysAgo != null && c.crossDaysAgo <= 20 ? "（" + c.crossDaysAgo + "日前交叉）" : ""); };
     rows.push(h("div", {class: "tag"}, "📈 EMA影子 " + cr(e.ema12_26, "12/26 ") + "・" + cr(e.ema50_200, "50/200 ") +
       (e.volConfirm ? "・量能確認" : "・量能未確認") + (e.signal ? "・🟢上穿訊號" : ""))); }
   return rows;
@@ -2440,6 +2443,8 @@ function swingBox() {
     box.appendChild(h("p", {class: "note"}, "📈 AI 前5 入選後績效（已記錄 " + S.perf.days + " 天）：" + pf("d5", "5日") + "・" + pf("d10", "10日") + "・" + pf("d20", "20日")));
     if (S.perf.plans) { var pp = S.perf.plans, pf2 = function (k, lab) { var x = pp[k]; return x && x.n ? lab + " 平均 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + " 筆・勝率 " + x.win + "%）" : lab + " 累積中"; };
       box.appendChild(h("p", {class: "note"}, "🧭 可進計畫影子績效（含成本）：" + pf2("d20", "20日") + "・" + pf2("d60", "60日") + "・" + pf2("d120", "120日"))); }
+    if (S.perf.dir) { var dk = function (k) { var x = (S.perf.dir.d20 || {})[k]; return k + (x && x.n ? "20日 " + (x.avg > 0 ? "+" : "") + x.avg + "%（" + x.n + "事件・勝率 " + x.win + "%）" : "20日累積中"); };
+      box.appendChild(h("p", {class: "note"}, "🧭 法人價量方向分影子（事件去重、含成本、不計分）：已記錄 " + (S.perf.dirEvents || 0) + " 事件・" + dk("支撐") + "・" + dk("中性") + "・" + dk("出貨") + "・" + dk("逆勢接") + "；滿60日且事件≥30才評估升級。")); }
   }
   if (S.orders && (S.orders.ict || S.orders.elec)) {
     var od = function (o) { return o ? Math.round(o.usd_m / 100) / 10 + " 億美元（年增 " + (o.yoy > 0 ? "+" : "") + o.yoy + "%、月增 " + (o.mom > 0 ? "+" : "") + o.mom + "%）" : "—"; };

@@ -54,3 +54,44 @@ def test_ema_shadow_cross_and_volume():
     assert e2["signal"] is False  # 無量能確認不算訊號
     down = swing.ema_shadow([200 - i for i in range(90)], volr=2.0)
     assert down["ema12_26"]["state"] == "空頭" and down["signal"] is False
+
+
+def _inst_snaps(f_day, t_day, vol=1_000_000, n=20):
+    return [{"date": f"d{i}", "quotes": {"1234": {"close": 100, "volume": vol, "value": 2e8}},
+             "inst": {"1234": {"foreign": f_day, "trust": t_day}}} for i in range(n)]
+
+
+def test_instpv_support_and_distribution():
+    up = [100 + i for i in range(30)]  # 20日價漲
+    d = swing.instpv(_inst_snaps(60_000, 40_000), "1234", up, volr=1.5,
+                     ema=swing.ema_shadow(up, volr=1.5))
+    assert d["kind"] == "支撐" and d["score"] >= 25 and d["instPct20"] == 10.0
+    assert d["f20"] == 1200 and d["t5"] == 200
+    down = [130 - i for i in range(30)]
+    d2 = swing.instpv(_inst_snaps(-60_000, -40_000), "1234", down, volr=1.5,
+                      ema=swing.ema_shadow(down, volr=1.5))
+    assert d2["kind"] == "出貨" and d2["score"] <= -25
+
+
+def test_instpv_contrarian_and_missing():
+    down = [130 - i for i in range(30)]  # 法人買、價跌 = 逆勢接
+    d = swing.instpv(_inst_snaps(50_000, 30_000), "1234", down, volr=1.2)
+    assert d["kind"] == "逆勢接"
+    m = swing.instpv([{"date": "d0", "quotes": {}}], "1234", [100, 101])
+    assert m["missing"] is True and m["score"] == 0 and m["kind"] == "中性"
+    # 極端法人占比 winsorize 封頂 15%，分數不爆表
+    x = swing.instpv(_inst_snaps(900_000, 900_000), "1234", [100 + i for i in range(30)], volr=3)
+    assert x["instPct20"] == 15.0 and x["score"] <= 100
+
+
+def test_dir_event_dedup_perf():
+    snaps = [{"date": f"d{i:02d}", "quotes": {"1234": {"close": 100 + i}}} for i in range(70)]
+    hist = {f"d{i:02d}": {"ai": ["1234"], "close": {"1234": 100 + i},
+                       "dir": [{"code": "1234", "entry": 100 + i, "score": 40, "kind": "支撐"}]}
+            for i in range(5)}  # 連續5日同檔同方向只算1事件
+    hist["d05"] = {"ai": [], "close": {}, "dir": []}  # 中斷一天後再出現＝新事件
+    hist["d10"] = {"ai": ["1234"], "close": {"1234": 110},
+                   "dir": [{"code": "1234", "entry": 110, "score": 40, "kind": "支撐"}]}
+    out = swingtrack.perf(hist, snaps)
+    assert out["dirEvents"] == 2
+    assert out["dir"]["d20"]["支撐"]["n"] == 2

@@ -161,6 +161,55 @@ def ema_shadow(closes, volr=None):
             "signal": bool((a["fresh"] or b["fresh"]) and vol_ok)}
 
 
+# 法人＋價量方向分影子（2026-12-25 使用者同意加進波段影子；統整建議：法人/量/趨勢各算一次防雜訊）
+# 單一方向分 -100~+100 = 法人20日占量% 50 + 價量方向 30 + EMA狀態 20；只顯示徽章+追蹤，不改選股條件與計分。
+# 升級門檻先寫死：影子滿60交易日、事件去重 n>=30、高/低組20/60日超額單調為正，才談進計分（上限15%）。
+def _clamp(x, lo, hi):
+    return max(lo, min(hi, x))
+
+def instpv(snaps, code, closes, volr=None, ema=None):
+    """法人(外資/投信5/20日)+價量+EMA 合成方向分；資料不足回中性（score 0、missing True）不判死。"""
+    rows = [x for x in snaps[-20:] if x.get("inst")]
+    chg20 = round((closes[-1] / closes[-20] - 1) * 100, 1) if len(closes) >= 20 and closes[-20] else None
+    if len(rows) < 5 or not closes:
+        return {"score": 0, "kind": "中性", "missing": True, "instDays": len(rows),
+                "f5": None, "t5": None, "f20": None, "t20": None,
+                "fPct20": None, "tPct20": None, "instPct20": None, "chg20": chg20, "volr": volr}
+    def net(rs, key):
+        return sum(((r["inst"].get(code) or {}).get(key) or 0) for r in rs)
+    vol20 = sum(((r["quotes"].get(code) or {}).get("volume") or 0) for r in rows)
+    f5, t5, f20, t20 = net(rows[-5:], "foreign"), net(rows[-5:], "trust"), net(rows, "foreign"), net(rows, "trust")
+    def pct(x):
+        return round(_clamp(x / vol20 * 100, -15, 15), 2) if vol20 else None  # winsorize 防極端值主導
+    fp, tp = pct(f20), pct(t20)
+    ip = round(_clamp((f20 + t20) / vol20 * 100, -15, 15), 2) if vol20 else None
+    inst_part = _clamp((ip or 0) / 10, -1, 1) * 50
+    pv_part = 0.0
+    if chg20 is not None:
+        pv_part = _clamp(chg20 / 15, -1, 1) * 20
+        if volr is not None and chg20:
+            pv_part += (1 if chg20 > 0 else -1) * _clamp(volr - 1, -0.5, 1) * 10
+    ema_part = 0.0
+    if ema:
+        ema_part += 6 if ema["ema12_26"]["state"] == "多頭" else -6
+        ema_part += 8 if ema["ema50_200"]["state"] == "多頭" else -8
+        if ema.get("signal"):
+            ema_part += 6
+    score = int(round(_clamp(inst_part + pv_part + _clamp(ema_part, -20, 20), -100, 100)))
+    if ip is not None and chg20 is not None and ip >= 3 and chg20 <= -3:
+        kind = "逆勢接"
+    elif score >= 25 and (ip or 0) > 0 and (chg20 or 0) > 0:
+        kind = "支撐"
+    elif score <= -25 and (ip or 0) < 0 and (chg20 or 0) < 0:
+        kind = "出貨"
+    else:
+        kind = "中性"
+    return {"score": score, "kind": kind, "missing": False, "instDays": len(rows),
+            "f5": round(f5 / 1000), "t5": round(t5 / 1000),
+            "f20": round(f20 / 1000), "t20": round(t20 / 1000),
+            "fPct20": fp, "tPct20": tp, "instPct20": ip, "chg20": chg20, "volr": volr}
+
+
 def candidates(snaps, ext, sectors=None, excl=None, rules=None):
     """回傳通過條件的個股（含分數），未分產業。"""
     R = {**RULES, **(rules or {})}
@@ -228,7 +277,8 @@ def candidates(snaps, ext, sectors=None, excl=None, rules=None):
                                     [x["quotes"][c].get("high") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
                                     [x["quotes"][c].get("low") for x in snaps if c in x["quotes"] and x["quotes"][c].get("close")],
                                     rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100, yoy=yoy, mom=mom),
-                     "ema": ema_shadow(closes, volr=round(v5 / v20, 2) if v20 else None)})
+                     "ema": (_ema_s := ema_shadow(closes, volr=round(v5 / v20, 2) if v20 else None)),
+                     "instpv": instpv(snaps, c, closes, volr=round(v5 / v20, 2) if v20 else None, ema=_ema_s)})
     if rows:
         a = _pct_rank([r["fpe"] for r in rows])
         b = _pct_rank([min(r["g"], GROWTH_CAP[1]) for r in rows], reverse=True)  # 爆量成長不額外加分
@@ -289,7 +339,9 @@ def build(snaps, ext, sectors=None, excl=None, asof=None, top=TOP, orders=None):
                 "roe": round(e["eps"] * e["pb"] / cl * 100, 1) if e.get("eps") and e.get("pb") and cl else None,
                 "dy": e.get("dy"), "pb": e.get("pb"), "ig": implied_g(e.get("pe")), "mgChg": e.get("mgChg"), "bigChg": e.get("bigChg"),
                 "plans": plans(closes, rsi=rsi, mg_warn=(e.get("mgChg") or 0) > 100,
-                               yoy=e.get("revYoY"), mom=None) if closes else []}
+                               yoy=e.get("revYoY"), mom=None) if closes else [],
+                "ema": (_te := ema_shadow(closes) if closes else None),
+                "instpv": instpv(snaps, c, closes, ema=_te) if closes else None}
     themes = [{"cat": cat, "items": [theme_item(c) for c in codes]} for cat, codes in THEMES.items()]
     return {"date": snaps[-1]["date"], "asof": asof or {}, "n": len(rows), "groups": groups, "rules": RULES, "themes": themes,
             "ai": {"n": len(ai_rows), "items": ai_rows[:AI_TOP],
