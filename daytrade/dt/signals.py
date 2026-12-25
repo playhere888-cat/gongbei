@@ -3,20 +3,22 @@
 來源（都是每天自動存的）：
 - data/flow/D.json：大單打入（flow）、盤中選股（pick）每則訊號到收盤的報酬（已扣約 flow_cost_pct 成本，統計時再扣滑價 0.1%）
 - data/reviews/D.json：做多候選、做空候選（2026-12-23 接回）、竭盡缺口做空的盤後檢討（每檔 1 張，netPct 已扣手續費、稅、滑價 0.1%，做空另含借券費假設 0.08%）
-- data/overnight/D.json：隔日沖觀察名單（收盤進場 → 隔日開盤／收盤出；成本口徑 0.571%，歷史列依 costPct 補扣差額）
+- data/overnight/D.json：隔日沖觀察名單（收盤進場 → 隔日開盤／收盤出；成本口徑 0.571%，歷史列依 costPct 補扣差額）；
+  漲停／跌停只有當時買得到的才算進 on_lu／on_ld，其餘另列 on_lu_x／on_ld_x 對照（2026-12-25）
 輸出 docs/data/signals.json（網站「訊號績效」表）。"""
 import json
 import os
 
 from . import store
-from .overnight import EXIT
+from .overnight import EXIT, buyable, load_entries
 from . import smc
 
 FLOW_DIR = os.path.join("data", "flow")
 REVIEW_DIR = os.path.join("data", "reviews")
 ON_DIR = os.path.join("data", "overnight")
 LABEL = {"flow": "大單打入", "pick": "盤中選股", "streak": "大單連買/連賣", "ob_ratio": "開盤內外盤（觀察）", "long": "做多候選", "short": "做空候選", "gap": "竭盡缺口做空",
-         "smc": "SMC影子（不推播）", "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空"}
+         "smc": "SMC影子（不推播）", "on_lu": "隔日沖・強勢漲停", "on_rev": "隔日沖・急跌翻紅", "on_ld": "隔日沖・跌停放空", "on_weak": "隔日沖・弱勢放空",
+         "on_lu_x": "隔日沖・強勢漲停（買不到或無法確認）", "on_ld_x": "隔日沖・跌停放空（賣不到或無法確認）"}
 BUCKETS = (("09:00", "10:00"), ("10:00", "11:00"), ("11:00", "12:00"), ("12:00", "13:31"))
 FLOW_STOP_PCT = 3.0
 SLIP_PCT = 0.1        # 滑價來回 0.1%（2026-12-23 口徑修正，盤中訊號統計時另扣）
@@ -67,11 +69,12 @@ def collect(days=60):
     for d in odays[-days:]:
         odoc = _load(os.path.join(ON_DIR, d + ".json")) or {}
         extra = round(ON_COST_PCT - (odoc.get("costPct") or 0.4), 3)   # 歷史列只扣 0.4%，補扣到新口徑
+        entries = load_entries(d, FLOW_DIR)
         for x in odoc.get("rows") or []:
             ret = x.get(EXIT.get(x.get("k"), "ro"))   # 依建議出場（急跌翻紅是隔日收盤出）
             if ret is not None:
                 _b = (0.08 - (odoc.get("borrowPct") or 0)) if x.get("side") == "short" else 0   # 歷史放空列補扣借券費
-                rows.append({"date": d, "kind": "on_" + x["k"], "side": x["side"], "t": "", "ret": round(ret - extra - _b, 2),
+                rows.append({"date": d, "kind": "on_" + x["k"] + ("" if buyable(x, entries) else "_x"), "side": x["side"], "t": "", "ret": round(ret - extra - _b, 2),
                              "code": x.get("code") or x.get("symbol"), "name": x.get("name")})
     # SMC 影子（2026-12-24）：前向紙上記錄，不推播、不佔分倉；快照重算確定性產生
     try:
@@ -88,7 +91,7 @@ def build(out_dir="docs", days=60, recent=20):
     dates = sorted({r["date"] for r in rows})
     cut = dates[-recent] if len(dates) >= recent else (dates[0] if dates else "")
     out = {"from": dates[0] if dates else None, "to": dates[-1] if dates else None, "days": len(dates), "recent": recent, "groups": []}
-    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "smc", "on_lu", "on_rev", "on_ld", "on_weak") + tuple(sorted({r["kind"] for r in rows if r["kind"].startswith("sig_")})):
+    for kind in ("long", "short", "gap", "pick", "flow", "streak", "ob_ratio", "smc", "on_lu", "on_rev", "on_ld", "on_weak", "on_lu_x", "on_ld_x") + tuple(sorted({r["kind"] for r in rows if r["kind"].startswith("sig_")})):
         for side in ("long", "short"):
             rs = [r for r in rows if r["kind"] == kind and r["side"] == side]
             if not rs:

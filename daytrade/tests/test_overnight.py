@@ -67,6 +67,10 @@ def test_record_settle(tmp_path, monkeypatch):
     r = doc["rows"][0]
     assert r["ro"] == round((113 / 110 - 1) * 100 - overnight.COST, 2) and r["rc"] == round((109 / 110 - 1) * 100 - overnight.COST, 2)
     from dt import signals
+    assert [x["kind"] for x in signals.collect() if x["kind"].startswith("on_")] == ["on_lu_x"]   # 沒有買得到的紀錄：不算進 on_lu
+    os.makedirs("data/flow")
+    with open("data/flow/2026-12-01.json", "w", encoding="utf-8") as fh:
+        json.dump({"events": [], "onEntry": [{"code": "1111", "side": "long", "z": 109.0}]}, fh)
     rows = signals.collect()
     assert any(x["kind"] == "on_lu" and x["ret"] == r["ro"] for x in rows)
 
@@ -169,3 +173,17 @@ def test_notify_overnight_flow(tmp_path, monkeypatch):
     assert sent and "隔夜風險：做多 🔴" in sent[0]
     R.notify_overnight({}, "2026-12-16")                                               # 同一天不重發
     assert len(sent) == 1
+
+
+def test_buyable():
+    lu = {"c": "1", "k": "lu", "side": "long", "close": 110.0}
+    ld = {"c": "1", "k": "ld", "side": "short", "close": 90.0}
+    e = lambda **kv: {"1": {"code": "1", "side": "long", "z": 110.0, **kv}}
+    assert overnight.buyable({"c": "1", "k": "rev"}, None) is True          # 沒收在漲跌停：不需要證據
+    assert overnight.buyable(lu, None) is None and overnight.buyable(lu, {}) is False
+    assert overnight.buyable(lu, e(book=True)) is True
+    assert overnight.buyable(lu, e()) is None                               # 已在漲停價、沒有委賣資料：無法確認
+    assert overnight.buyable(lu, e(z=109.5)) is True                        # 當時成交價還沒到漲停
+    assert overnight.buyable(ld, e()) is False                              # 方向不同不算
+    assert overnight.buyable(ld, e(side="short", z=90.5)) is True
+    assert overnight.buyable(ld, e(side="short", z=90.0)) is None

@@ -1,5 +1,6 @@
 """2026-12-25 使用者拍板：做多先只觀察、缺口做空停損試算、月線乖離觀察。"""
 import json
+import os
 
 from dt import live, perf, review
 from dt.screen import long_observe
@@ -85,3 +86,21 @@ def test_watches_start_date_and_groups():
     m = perf.ma_dev_watch(rows)
     assert m["days"] == 1 and [(x["n"], x["trades"], x["openClose"]) for x in m["groups"]] == [(1, 1, -1.0), (1, 0, 2.0)]
     assert perf.gap_stop_watch([])["groups"][0]["worst"] is None
+
+
+def test_gap_mkt_open_watch():
+    q = lambda o, pc, v: {"open": o, "prev_close": pc, "value": v}
+    assert perf.mkt_open_gap({"quotes": {"1": q(99, 100, 300), "2": q(102, 100, 100), "3": q(None, 100, 999)}}) == -0.25
+    assert perf.mkt_open_gap({"quotes": {"1": q(50, 100, 1)}}) == -10.0      # 除權息等極端值封頂
+    assert perf.mkt_open_gap(None) is None
+    g = lambda d, m, n: {"date": d, "mktOpen": m, "netPct": n, "net": n * 1000}
+    w = perf.gap_mkt_watch([g("2026-12-24", -1, 9), g("2026-12-28", -0.3, 2), g("2026-12-28", -0.3, 4),
+                            g("2026-12-29", 0, -1), g("2026-12-30", None, 5)])
+    a, b = w["groups"]
+    assert w["n"] == 3 and (a["trades"], a["days"], a["avg"]) == (2, 1, 3) and (b["trades"], b["avg"]) == (1, -1)
+
+
+def test_short_max_picks_is_two():
+    from dt import screen
+    cfg = json.load(open(os.path.join(os.path.dirname(__file__), "..", "config.json"), encoding="utf-8"))
+    assert cfg["short"]["max_picks"] == 2 and screen.SHORT_DEFAULT["max_picks"] == 2   # 2026-12-25 使用者拍板

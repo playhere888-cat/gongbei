@@ -20,6 +20,7 @@ import glob
 import json
 import os
 
+from . import overnight
 from .marks import quality_score, quality_tier
 
 CAPITAL = 1_000_000
@@ -159,6 +160,8 @@ NOTES = [{"date": d, "text": t} for d, t in (
     ("2026-12-24", "分倉＋風控閘門（使用者拍板）：隔日沖 50%、做多/做空/缺口各 15%、盤中訊號 5%（11:00 前），單筆風險 0.75%、單日 -1.5% 或連虧 2 筆停手"),
     ("2026-12-24", "影子帳本＋漏斗：被曝險上限與風控擋下的照原進出場另外結算對照；額度依風報比/量比/成交值排序"),
     ("2026-12-25", "修正：盤中訊號額度降到 5% 後每筆仍用 10 萬，做多訊號一筆都進不了帳；改成依額度縮小每筆金額，歷史重算"),
+    ("2026-12-25", "隔日沖只算買得到的（使用者拍板）：收漲停／跌停的股票，盤中 12:00 後有買得到（放空是賣得到）的紀錄才進帳，其餘另列對照；12/22 前沒留紀錄，一律不進帳，歷史重算"),
+    ("2026-12-25", "做空候選每天最多 5 檔改 2 檔（使用者拍板），12/28 選股起生效；以前的紀錄不重算"),
 )]
 
 
@@ -200,6 +203,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                 e["_whyIn"] = (e.get("t", "")[:5] + " 觸發" + (("・量比 " + str(e["ratio"])) if e.get("ratio") else "")).strip("・ ")
                 flow_by_date.setdefault(date, []).append(e)
     # 隔日沖：依建議出場報酬結算（強勢漲停/急跌翻紅/跌停放空/弱勢放空），做空減半；依成交值排序供曝險截斷
+    on_blocked = []   # 收在漲跌停、沒有買得到紀錄的隔日沖：不進帳，只列對照（2026-12-25）
     on_rows = []   # 封板品質影子：隔日沖逐筆（sealQ/成交值/結算%）
     on_label = {"lu": "隔日沖・強勢漲停", "rev": "隔日沖・急跌翻紅", "ld": "隔日沖・跌停放空", "weak": "隔日沖・弱勢放空"}
     on_exit = {"lu": "ro", "rev": "rc", "ld": "ro", "weak": "ro"}
@@ -210,6 +214,7 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
             continue
         date = os.path.basename(f)[:-5]
         extra = round(ON_COST_PCT - (d.get("costPct") or 0.4), 3)   # 歷史列只扣 0.4%，補扣到新口徑
+        entries = overnight.load_entries(date, flow_dir)
         for x in d.get("rows") or []:
             ret = x.get(on_exit.get(x.get("k"), "ro"))
             if ret is None:
@@ -218,6 +223,10 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
                             "sealQ": x.get("sealQ"), "sealTier": x.get("sealTier"),
                             "val": x.get("val") or 0,
                             "net": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2)})
+            ok = overnight.buyable(x, entries)
+            if not ok:
+                on_blocked.append({"net": on_rows[-1]["net"], "locked": ok is False})
+                continue
             flow_by_date.setdefault(date, []).append(
                 {"type": "on", "side": x.get("side"), "ret": ret, "_ret": round(ret - extra - ((0.08 - (d.get("borrowPct") or 0)) if x.get("side") == "short" else 0), 2),
                  "code": x.get("c"), "name": x.get("n"), "z": x.get("close"), "_val": x.get("val") or 0,
@@ -416,7 +425,9 @@ def build(reviews_dir="data/reviews", flow_dir="data/flow",
         "trustBuy": _shadow_agg([r for r in shadow if "投信買超" in (r.get("tags") or [])]),
         "trustNone": _shadow_agg([r for r in shadow if r["kind"] == "longs" and "投信買超" not in (r.get("tags") or [])]),
         "prevLu": _shadow_agg([r for r in shadow if "昨日漲停" in (r.get("tags") or [])]),
-        "lateFlow": _shadow_agg(late_flow)}
+        "lateFlow": _shadow_agg(late_flow),
+        "onLocked": _shadow_agg([r for r in on_blocked if r["locked"]]),
+        "onUnknown": _shadow_agg([r for r in on_blocked if not r["locked"]])}
     # 封板品質影子對照（2026-12-24）：高/低品質組＋每日依品質分取前5 vs 依成交值取前5（假設績效，不改進場）
     def _top5(key):
         by = {}

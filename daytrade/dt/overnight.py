@@ -14,7 +14,7 @@
 import json
 import os
 
-from . import regime, seal
+from . import regime, seal, store
 from .marks import mkt_min, turnover_rate
 
 DIR = os.path.join("data", "overnight")
@@ -196,6 +196,29 @@ def enrich_shadow(doc, snaps=None, sectors=None, ext=None, fetch=True):
         for n, r in enumerate(sorted([x for x in doc["rows"] if x["k"] == k], key=lambda x: -x["sealQ"]), 1):
             r["sealRank"] = n
     return doc
+
+
+def load_entries(day, flow_dir=os.path.join("data", "flow")):
+    """當天盤中「隔日沖進場通知」紀錄 {代號: 紀錄}；那天沒有留紀錄回 None。"""
+    es = (store.load_json(os.path.join(flow_dir, f"{day}.json")) or {}).get("onEntry")
+    return None if es is None else {e.get("code"): e for e in es}
+
+
+def buyable(row, entries):
+    """漲停／跌停股當時做不做得到（2026-12-25 使用者拍板：隔日沖績效只計入買得到的單）。
+    True＝12:00 後有做得到的證據：通知當下另一邊有掛單，或當時成交價還沒到漲跌停價；
+    False＝整天沒有做得到的紀錄；None＝那天沒留紀錄，或紀錄不足以判斷。沒收在漲跌停的（急跌翻紅、弱勢放空）一律 True。"""
+    if row.get("k") not in ("lu", "ld"):
+        return True
+    if entries is None:
+        return None
+    e = entries.get(row.get("c"))
+    if not e or e.get("side") != row.get("side"):
+        return False
+    if e.get("book"):
+        return True   # 有委買賣資料且另一邊沒掛單時，盤中就不會留紀錄
+    z, close = e.get("z"), row.get("close")
+    return True if z and close and (z < close if row["k"] == "lu" else z > close) else None
 
 
 def settle(doc, nxt):

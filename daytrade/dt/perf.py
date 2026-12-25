@@ -30,7 +30,7 @@ perf.json 格式（schema "perf/1"）：
   touch：{n, entry, stop, target}（候選中碰到的檔數）；results：各結果檔數
   byRank、byTag、byMarket、whatIf：[{label, ...Stats}]（筆數 < 10 時網頁標「樣本小」）
   daily：[{date, n, trades, win, sum, net, cum}]（舊到新）；curve：[[date, 累積報酬 %]]
-  gapStop、maDevWatch：缺口做空停損試算、月線乖離觀察（2026-12-28 起，見各函式說明；只記錄）
+  gapStop、gapMktOpen、maDevWatch：缺口做空停損試算、缺口做空依大盤開盤分組、月線乖離觀察（2026-12-28 起，見各函式說明；只記錄）
   picks：逐筆（新到舊），欄位見 _row()；pending：有候選但還沒有正式收盤檢討的日期
 """
 import gzip
@@ -307,13 +307,15 @@ def collect(cfg=None, days=None):
             for x in rv.get("gapShorts") or []:
                 gap_rows.append({"date": d, "code": x["symbol"], "name": x.get("name", ""), "result": x.get("result"),
                                  "entry": x.get("entry"), "exitPrice": x.get("exit"), "netPct": x.get("netPct"), "net": x.get("net")})
+                if d >= WATCH_FROM and x.get("netPct") is not None:
+                    gap_rows[-1]["mktOpen"] = mkt_open_gap(store.load(d))
                 trial = gap_stop_trial(bars.get(x["symbol"]), x, rc) if d >= WATCH_FROM and x.get("netPct") is not None else None
                 if trial:
                     gap_rows[-1]["stopTrial"] = trial
     return rows, short_rows, gap_rows, pending, have
 
 
-WATCH_FROM = "2026-12-28"          # 2026-12-25 使用者拍板的兩項觀察，從下一個交易日開始累積；只記錄，不改選股與通知
+WATCH_FROM = "2026-12-28"          # 2026-12-25 使用者拍板的觀察項目，從下一個交易日開始累積；只記錄，不改選股與通知
 MA_DEV_MIN = 5.0                   # 月線乖離分界 %
 GAP_STOPS = (3.0, 5.0)             # 竭盡缺口做空試算的停損 %（先定兩檔，不事後挑最好看的）
 
@@ -348,6 +350,25 @@ def gap_stop_watch(gap_rows):
              [(f"停損 {lv:g}%", [r["stopTrial"][f"{lv:g}"] for r in both]) for lv in GAP_STOPS]
     return {"from": WATCH_FROM, "traded": len(rows), "checked": len(both),
             "groups": [{"label": k, "worst": worst(xs), **stats([{"netPct": x} for x in xs])} for k, xs in groups]}
+
+
+def mkt_open_gap(snap):
+    """大盤開盤跳空 %：全市場個股（開盤價 ÷ 昨收 − 1）依成交金額加權，單檔以 ±10% 為限；沒有資料回 None。"""
+    num = den = 0.0
+    for q in ((snap or {}).get("quotes") or {}).values():
+        if q.get("open") and q.get("prev_close") and q.get("value"):
+            num += q["value"] * max(-0.1, min(0.1, q["open"] / q["prev_close"] - 1))
+            den += q["value"]
+    return round(num / den * 100, 2) if den else None
+
+
+def gap_mkt_watch(gap_rows):
+    """缺口做空依當天大盤開盤分兩組（2026-12-25 使用者拍板，只記錄）：回測 67 筆裡，大盤開低那 16 筆明顯較好，
+    但這是看過結果才發現的，要用新資料驗證。days＝有交易的天數（同一天的多筆不算獨立樣本）。"""
+    rs = [r for r in gap_rows if r["date"] >= WATCH_FROM and r.get("mktOpen") is not None and r.get("netPct") is not None]
+    out = [{"label": k, "days": len({r["date"] for r in g}), **stats(g)}
+           for k, g in (("大盤開低", [r for r in rs if r["mktOpen"] < 0]), ("大盤開平或開高", [r for r in rs if r["mktOpen"] >= 0]))]
+    return {"from": WATCH_FROM, "n": len(rs), "groups": out}
 
 
 def ma_dev_watch(rows):
@@ -400,6 +421,7 @@ def build(cfg=None, out_dir="docs"):
                        "last5": stats([r for r in rows if r["date"] in last(5)])},
            "gapShort": stats(gap_rows),
            "gapStop": gap_stop_watch(gap_rows),
+           "gapMktOpen": gap_mkt_watch(gap_rows),
            "maDevWatch": ma_dev_watch(rows),
            "short": {"all": stats(short_rows), "last5": stats([r for r in short_rows if r["date"] in last(5)])},
            "minuteCheck": {"long": minute_check(rows), "short": minute_check(short_rows)},
