@@ -3349,6 +3349,13 @@ function shadowPage() {
         var x = (sp.dir.d20 || {})[k]; return "；" + k + " " + (x && x.n ? stat(x) : "累積中");
       }).join("") : "樣本不足",
     "滿60日・事件≥30・進計分上限15%");
+  var mx = sp.maExit || {}, mxn = (mx.maExit || {}).n || 0;
+  var mxstat = function (x) { return x && x.n ? x.n + " 筆・勝率 " + x.win + "%・平均 " + fp(x.avg) +
+    "・PF " + (x.pf == null ? "—" : f2(x.pf)) + "・回吐 " + fp(x.giveback) + "・持有 " + x.hold + "日" : "累積中"; };
+  add("波段", "均線出場對照（破5減半/破10全出 vs 移動停利）", eta(mxn, 20),
+    "均線 " + mxstat(mx.maExit) + "；移停 " + mxstat(mx.trail) +
+    "（短列可進配對完成才計，未完成 " + (mx.open || 0) + " 筆、事件 " + (mx.events || 0) + "，12/26 新增）",
+    "配對 n≥20 比 PF 與回吐再議");
   var cur = null, t = null;
   rows.forEach(function (r) {
     if (r[0] !== cur) {

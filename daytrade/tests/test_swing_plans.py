@@ -95,3 +95,53 @@ def test_dir_event_dedup_perf():
     out = swingtrack.perf(hist, snaps)
     assert out["dirEvents"] == 2
     assert out["dir"]["d20"]["支撐"]["n"] == 2
+
+
+def _ma_snaps(closes):
+    return [{"date": f"d{i:02d}", "quotes": {"1234": {"close": c, "high": c, "low": c}}}
+            for i, c in enumerate(closes)]
+
+
+def test_ma_exit_half_then_full_vs_trail():
+    # 進場100 → 漲到120 → 回落：均線組應先破MA5減半、再破MA10全出；移停組全出
+    closes = [100] * 15 + [104, 108, 112, 116, 120, 118, 114, 110, 106, 102, 98, 96, 95, 95, 95,
+                           95, 95, 95, 95, 95, 95]
+    snaps = _ma_snaps(closes)
+    hist = {"d14": {"ai": [], "close": {}, "plans": [
+        {"code": "1234", "horizon": "short", "entry": 100, "stop": 90}]}}
+    out = swingtrack.ma_exit_perf(hist, snaps)
+    assert out["events"] == 1 and out["open"] == 0
+    assert out["maExit"]["n"] == 1 and out["trail"]["n"] == 1
+    assert out["maExit"]["giveback"] is not None and out["trail"]["pf"] is None  # 單筆獲利無虧損 PF 不灌水
+
+
+def test_ma_exit_open_not_counted_and_dedup():
+    closes = [100 + i for i in range(20)]  # 進場後資料未滿20日且未觸發出場＝open
+    snaps = _ma_snaps(closes)
+    rec = {"code": "1234", "horizon": "short", "entry": 115, "stop": 100}
+    hist = {f"d{i:02d}": {"ai": [], "close": {}, "plans": [dict(rec, entry=100 + i)]}
+            for i in (15, 16, 17)}  # 連續3日同檔只算1事件
+    out = swingtrack.ma_exit_perf(hist, snaps)
+    assert out["events"] == 1 and out["open"] == 1 and out["maExit"]["n"] == 0
+
+
+def test_ma_exit_stop_both_arms():
+    closes = [100] * 15 + [98, 95, 92, 89, 88] + [88] * 16
+    snaps = _ma_snaps(closes)
+    hist = {"d14": {"ai": [], "close": {}, "plans": [
+        {"code": "1234", "horizon": "short", "entry": 100, "stop": 90}]}}
+    out = swingtrack.ma_exit_perf(hist, snaps)
+    # 兩組都先破MA10出場（98，-2.57%），早於計畫停損90
+    assert out["maExit"]["avg"] == round(-2 - 0.571, 2)
+    assert out["trail"]["avg"] == round(-2 - 0.571, 2)
+
+
+def test_record_plans_expanded_dedup(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    item = {"code": "1234", "close": 100, "plans": [{"horizon": "short", "state": "可進", "stop": 90}]}
+    other = {"code": "5678", "close": 50, "plans": [{"horizon": "short", "state": "可進", "stop": 45}]}
+    sw = {"date": "2026-12-28", "ai": {"items": [item], "cats": [{"items": [item]}]},
+          "groups": [{"items": [item, other]}]}
+    hist = swingtrack.record(sw)
+    codes = [r["code"] for r in hist["2026-12-28"]["plans"]]
+    assert codes == ["1234", "5678"]  # 展示條目擴圍＋去重
