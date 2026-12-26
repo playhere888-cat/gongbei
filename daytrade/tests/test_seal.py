@@ -62,3 +62,33 @@ class TestResearch(unittest.TestCase):
               ["1000", 101.6, 40], ["1100", 103, 60], ["1300", 104, 100],
               ["1200", 103.5, 80], ["1030", 102.5, 50], ["0950", 101.7, 35], ["0935", 102, 25]]
         assert research.vwap_pullback_trade(vw) is None or isinstance(research.vwap_pullback_trade(vw), float)
+
+
+class TestFibPullback(unittest.TestCase):
+    def test_bos_fib_pullback_target(self):
+        from dt import research
+        # 波段低 100、高 101；0915 收 102 BOS；0920 新高 103（幅度 3，
+        # 0.7–0.79 回撤區 = 100.63–100.90）；0925 回踩 100.8 進場；0930 到前高 103
+        bars = [["0900", 100, 10], ["0905", 101, 10], ["0910", 100.5, 10],
+                ["0915", 102, 10], ["0920", 103, 10], ["0925", 100.8, 10],
+                ["0930", 103, 10], ["1300", 102, 10]]
+        r = research.fib_pullback_trade(bars)
+        assert r == round((103 / 100.8 - 1) * 100 - research.COST, 2), r
+
+    def test_no_bos_and_break_low_invalid(self):
+        from dt import research
+        flat = [["0900", 100, 10], ["0905", 100.5, 10], ["0910", 100.2, 10],
+                ["0915", 100.4, 10], ["0920", 100.3, 10], ["1300", 100.1, 10]]
+        assert research.fib_pullback_trade(flat) is None
+        broken = [["0900", 100, 10], ["0905", 101, 10], ["0910", 100.5, 10],
+                  ["0915", 102, 10], ["0920", 103, 10], ["0925", 99.9, 10],
+                  ["1300", 101, 10]]
+        assert research.fib_pullback_trade(broken) is None
+
+    def test_stop_and_close_exit(self):
+        from dt import research
+        bars = [["0900", 100, 10], ["0905", 101, 10], ["0910", 100.5, 10],
+                ["0915", 102, 10], ["0920", 103, 10], ["0925", 100.8, 10],
+                ["0930", 99.9, 10], ["1300", 101, 10]]
+        r = research.fib_pullback_trade(bars)
+        assert r == round((100 / 100.8 - 1) * 100 - research.COST, 2), r

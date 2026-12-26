@@ -1,4 +1,5 @@
-"""影子研究前 4 項（2026-12-24 使用者追加）：Day-type／ORB 回測／VWAP 回踩／盤中 RS。
+"""影子研究（2026-12-24 使用者追加）：Day-type／ORB 回測／VWAP 回踩／盤中 RS；
+2026-12-26 使用者拍板追加斐波回踩（5 分 K BOS＋回踩 0.7–0.79 區）。
 全部影子記錄統計，不改選股、不推播、不佔分倉；用既有 1 分 K 存檔（data/minutes）回推，
 取樣稀疏（約每分鐘一輪全市場掃描），結果只看方向、累積 20 個交易日再議。
 """
@@ -90,6 +91,67 @@ def vwap_pullback_trade(bars):
     return round((rows[-1][1] / entry - 1) * 100 - COST, 2)
 
 
+def _buckets5(rows):
+    """取樣價聚合成 5 分 K：[(bucket_start_min, high, low, close)]。"""
+    out = {}
+    for t, px, _ in rows:
+        try:
+            mins = int(t[:2]) * 60 + int(t[2:4])
+        except (ValueError, IndexError):
+            continue
+        k = mins // 5
+        b = out.get(k)
+        if b is None:
+            out[k] = [px, px, px]
+        else:
+            b[0] = max(b[0], px)
+            b[1] = min(b[1], px)
+            b[2] = px
+    return [(k * 5, v[0], v[1], v[2]) for k, v in sorted(out.items())]
+
+
+def fib_pullback_trade(bars):
+    """斐波回踩影子（2026-12-26）：5 分 K 收盤 BOS 突破波段高點後，
+    價格回踩斐波 0.7–0.79 深回撤區（波段低點＋0.21~0.30×波段幅度）進場，
+    停損波段低點下、目標突破後新高、收盤強制出。回傳報酬%或 None。
+    只記錄統計，不改選股、不推播。"""
+    rows = _clean(bars)
+    bk = _buckets5(rows)
+    if len(bk) < 6:
+        return None
+    # 找第一個 BOS：收盤站上先前波段高點（至少 2 根在前）
+    bos = None
+    for i in range(2, len(bk)):
+        prior_hi = max(b[1] for b in bk[:i])
+        if bk[i][3] > prior_hi:
+            bos = i
+            swing_lo = min(b[2] for b in bk[:i])
+            break
+    if bos is None:
+        return None
+    peak = max(b[1] for b in bk[:bos + 1])
+    if peak <= swing_lo or (peak - swing_lo) / peak < 0.005:
+        return None   # 波段幅度太小，雜訊不計
+    entry = None
+    for _, hi, lo, close in bk[bos + 1:]:
+        if entry is None:
+            if lo < swing_lo:
+                return None   # 回踩前先破波段低點，結構作廢
+            peak = max(peak, hi)
+            rng = peak - swing_lo
+            zone_lo, zone_hi = swing_lo + 0.21 * rng, swing_lo + 0.30 * rng
+            if zone_lo <= close <= zone_hi:
+                entry = close
+            continue
+        if lo < swing_lo:
+            return round((swing_lo / entry - 1) * 100 - COST, 2)   # 停損
+        if hi >= peak:
+            return round((peak / entry - 1) * 100 - COST, 2)       # 到前高止盈
+    if entry is None:
+        return None
+    return round((bk[-1][3] / entry - 1) * 100 - COST, 2)          # 收盤強制出
+
+
 def rs_forward(bars, prev_close, idx_chg, at="1100"):
     """盤中 RS 影子：at 時點個股漲幅−指數當日漲幅（近似）分組，看 at→收盤報酬。回傳 (rs, fwd%) 或 None。"""
     rows = _clean(bars)
@@ -113,11 +175,11 @@ def _agg(rets):
 
 
 def build(minutes_dir="data/minutes", snaps=None, idx_changes=None):
-    """彙總四項影子研究：{dayTypes, orb, vwapPullback, rsStrong, rsWeak, days}。"""
+    """彙總影子研究：{dayTypes, orb, vwapPullback, fibPullback, rsStrong, rsWeak, days}。"""
     snaps = snaps or []
     by_date = {s["date"]: s for s in snaps}
     idx_changes = idx_changes or {}
-    day_types, orb, vwap, rs_s, rs_w = {}, [], [], [], []
+    day_types, orb, vwap, fib, rs_s, rs_w = {}, [], [], [], [], []
     days = 0
     for f in sorted(glob.glob(os.path.join(minutes_dir, "*.json.gz"))):
         day = os.path.basename(f)[:-8]
@@ -140,9 +202,11 @@ def build(minutes_dir="data/minutes", snaps=None, idx_changes=None):
                 continue
             orb.append(orb_trade(bars))
             vwap.append(vwap_pullback_trade(bars))
+            fib.append(fib_pullback_trade(bars))
             prev = (quotes.get(code) or {}).get("prev_close")
             r = rs_forward(bars, prev, idx_changes.get(day))
             if r:
                 (rs_s if r[0] >= 2 else rs_w if r[0] <= -2 else []).append(r[1])
     return {"dayTypes": day_types, "orb": _agg(orb), "vwapPullback": _agg(vwap),
+            "fibPullback": _agg(fib),
             "rsStrong": _agg(rs_s), "rsWeak": _agg(rs_w), "days": days}

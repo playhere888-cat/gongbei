@@ -3251,9 +3251,10 @@ function corePerfTable() {
         "；每日品質分前5：" + sh.sealTop5.n + " 筆" + (sh.sealTop5.n ? "・平均 " + fp(sh.sealTop5.avgPct) : "") +
         " vs 成交值前5：" + sh.valTop5.n + " 筆・平均 " + fp(sh.valTop5.avgPct) +
         "。封板時間/開板/量比/實體/周轉/族群合成，只排序對照不擋單，分點查不到不補值，累積 20 日再議。")) : null,
-    sh.research ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 影子研究（Day-type/ORB/VWAP回踩/盤中RS）"),
+    sh.research ? h("div", {class: "evcard shadowside"}, h("b", {}, "👻 影子研究（Day-type/ORB/VWAP回踩/斐波回踩/盤中RS）"),
       h("div", {class: "evmeta"}, "近 " + sh.research.days + " 日全市場無濾網取樣近似：ORB突破 " + sh.research.orb.n + " 筆・平均 " + fp(sh.research.orb.avgPct) +
         "；VWAP回踩 " + sh.research.vwapPullback.n + " 筆・平均 " + fp(sh.research.vwapPullback.avgPct) +
+        "；斐波回踩 " + ((sh.research.fibPullback || {}).n || 0) + " 筆・平均 " + fp((sh.research.fibPullback || {}).avgPct) +
         "；11:00 RS強(≥+2)後段 " + sh.research.rsStrong.n + " 筆・平均 " + fp(sh.research.rsStrong.avgPct) +
         "；RS弱(≤-2) " + sh.research.rsWeak.n + " 筆・平均 " + fp(sh.research.rsWeak.avgPct) +
         "。只統計不改選股推播，累積 20 日再議。")) : null) : null;
@@ -3330,6 +3331,7 @@ function shadowPage() {
     (rs.dayTypes ? "・最近 " + Object.keys(rs.dayTypes).sort().pop() + " " + rs.dayTypes[Object.keys(rs.dayTypes).sort().pop()] : ""), "累積 20 日再議");
   add("研究", "ORB 回測進場", eta(rd, 20), rstat(rs.orb) + "（無濾網取樣，初步為負）", "累積 20 日再議");
   add("研究", "VWAP 回踩（全市場取樣）", eta(rd, 20), rstat(rs.vwapPullback) + "（無濾網取樣，初步為負）", "累積 20 日再議");
+  add("研究", "斐波回踩（5分BOS＋0.7–0.79區）", eta(rd, 20), rstat(rs.fibPullback) + "（無濾網取樣，12/26 新增）", "累積 20 日再議");
   add("研究", "盤中相對強弱 RS", eta(rd, 20),
     "RS強 " + rstat(rs.rsStrong) + "；RS弱 " + rstat(rs.rsWeak) + "（均值回歸方向）", "累積 20 日再議");
   // 波段影子
